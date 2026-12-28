@@ -1,0 +1,94 @@
+---
+type: reference
+title: Development
+updated: 2026-12-28
+scope: [tooling, testing]
+related: [design, wiki-conventions]
+---
+
+# Development
+
+## Tests
+
+`npm test` builds and then runs `scripts/test.ts`, which uses Node's own test
+runner on the TypeScript files. To run a part, name a piece of the path:
+`npm test -- guards`, or without a build `node scripts/test.ts terminal-safe`.
+
+Node's runner reports success when nothing matched, when a file contains no
+tests and when tests are skipped. `scripts/test.ts` fails in each of those cases.
+
+| Suite | Tests | Sees |
+| --- | --- | --- |
+| `tests/unit` | one module at a time, from source | our code |
+| `tests/integration` | the compiled executable, started as a process | only its input and output |
+| `tests/guards` | [repository rules](#guards) | the files |
+
+- Table-driven where the logic is pure. Every bug fix adds a named test.
+- Say which kind of proof a result is: in-process, subprocess, or a real client.
+- No skipped tests, no real network, no real credentials, no fixed waiting times.
+
+## Contracts
+
+`contracts/v1/` describes public behaviour in words, `tests/fixtures/v1/` in
+cases, and a `*.contract.test.ts` in `tests/integration/` runs the cases. The
+three change together. The runner accepts any trusted executable:
+
+```sh
+TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
+```
+
+## CLI commands
+
+One file in `src/cli/commands/`, one entry in its `index.ts`. A command writes
+only through `CliIo`, which escapes terminal control characters, and returns an
+exit code from `src/cli/exit-code.ts`. Add the command and its cases to the
+[contract](../contracts/v1/cli.md).
+
+## Guards
+
+There is no linter. A repository rule is a test in `tests/guards/`:
+
+| Guard | Holds |
+| --- | --- |
+| `ambient-authority` | no network, code loading or built-ins without an import |
+| `bounded-loops` | every loop has an end condition |
+| `docs-frontmatter` | docs are named, filed and labelled by the [wiki conventions](wiki-conventions.md) |
+| `docs-links` | relative links and anchors in Markdown resolve |
+| `layering` | each folder imports only what [its layer](design.md#layers) allows |
+| `module-state` | no mutable state at module level |
+| `no-skipped-tests` | no skipped, focused or to-do tests |
+| `pure-core` | `src/core` has no clock and no randomness |
+| `repository` | no source file is ignored by git, no test is outside a suite, this table is complete, the contract lists the real exit codes |
+| `roadmap-review` | a complete plan has its [review](roadmap.md#after-each-plan) in the roadmap |
+| `size-budget` | 250 lines per file, 400 per test file, 60 per function |
+| `skills` | each skill has a matching Claude Code stub |
+| `terminal-output` | only the output seam writes to stdout and stderr |
+| `toolchain` | exactly the reviewed packages, pinned; install rules and Node versions agree |
+| `type-safety` | no casts, `!`, `any` or silenced type errors in `src/` |
+
+A rule about code uses `guard()` from `tests/guards/lib/rule.ts`. It reads the
+syntax tree, so comments and strings never count, and it needs bad and good
+samples that prove the rule bites. Its message says what to do instead. An
+exception names the file and the reason, and fails once it is no longer needed.
+
+Guards catch mistakes. They are no protection against someone who sets out to
+get around them.
+
+## Dependencies
+
+No runtime packages. Development needs three, reviewed on 2026-12-24:
+
+| Package | Version | Licence | Why |
+| --- | --- | --- | --- |
+| `typescript` | 7.1.2 | Apache-2.0 | compiler, and parser for the guards; brings one binary package per platform |
+| `@types/node` | 26.6.12 | MIT | types of Node's built-ins |
+| `undici-types` | 8.9.0 | MIT | required by `@types/node` |
+
+To add or bump one: write down why, read what it brings, then change
+`package.json`, the lockfile, `REVIEWED` in `tests/guards/toolchain.test.ts` and
+this table together. `.npmrc` blocks install scripts, Git and URL dependencies,
+and versions younger than seven days. TypeScript 7.1.2 was seven hours short of
+that when it was installed, with a one-time `--min-release-age=6`.
+
+**Node:** `.nvmrc`, `engines`, `devEngines` and `MIN_NODE_MAJOR` move together.
+Users need Node 26; working on the code needs the version in `.nvmrc` or a later 26.

@@ -1,0 +1,6 @@
+{
+  // What ships: src/ → dist/, file by file, no bundler.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "rootDir": "src", "outDir": "dist" },
+  "include": ["src/**/*"]
+}

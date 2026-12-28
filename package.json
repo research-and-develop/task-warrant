@@ -1,0 +1,31 @@
+{
+  "name": "taskwarrant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Time-limited, narrowly scoped grants for AI agents that run scripts against infrastructure.",
+  "engines": {
+    "node": ">=26"
+  },
+  "devEngines": {
+    "runtime": { "name": "node", "version": ">=26.15.1 <27", "onFail": "error" },
+    "packageManager": { "name": "npm", "version": ">=11.18.0 <12", "onFail": "error" }
+  },
+  "bin": {
+    "twarrant": "dist/cli/index.js"
+  },
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "test": "npm run build && node scripts/test.ts",
+    "smoke": "node scripts/smoke.ts",
+    "check": "npm run typecheck && npm test && npm run smoke"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

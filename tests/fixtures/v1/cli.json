@@ -1,0 +1,69 @@
+{
+  "contract": "cli",
+  "contractVersion": 1,
+  "cases": [
+    {
+      "name": "--help lists the commands",
+      "args": ["--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "usage: twarrant <command>[\\s\\S]*\\n  version " },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "help is the same as --help",
+      "args": ["help"],
+      "exitCode": 0,
+      "stdout": { "matches": "usage: twarrant <command>" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "version prints only the version",
+      "args": ["version"],
+      "exitCode": 0,
+      "stdout": { "matches": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?\\n$" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "a command's --help does not run it",
+      "args": ["version", "--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrant version\\n" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "no command",
+      "args": [],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant: [^\\n]+\\n$" }
+    },
+    {
+      "name": "unknown command",
+      "args": ["unlock-everything"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant: [^\\n]*unlock-everything[^\\n]*\\n$" }
+    },
+    {
+      "name": "unknown option",
+      "args": ["version", "--force"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant version: [^\\n]*--force[^\\n]*\\n$" }
+    },
+    {
+      "name": "unexpected argument",
+      "args": ["version", "extra"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant version: [^\\n]*extra[^\\n]*\\n$" }
+    },
+    {
+      "name": "terminal controls in an argument are shown, not sent",
+      "args": ["\u001b[2Jcleared\nsecond line \u202egnp.exe"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant: [ -~]*\\\\u\\{1b\\}\\[2Jcleared\\\\u\\{a\\}second line \\\\u\\{202e\\}gnp\\.exe[ -~]*\\n$" }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+# TaskWarrant: agent instructions
+
+TaskWarrant lets an AI agent run reusable scripts against infrastructure under
+time-limited grants (**warrants**) for named operations on named targets. A
+trusted service checks every call and keeps the credentials. TypeScript 7, Node
+26, no third-party runtime packages.
+
+**Now:** a scaffold with `twarrant --help` and `twarrant version`. What comes
+next: [`docs/roadmap.md`](docs/roadmap.md).
+
+This file holds only what every task needs. The detail is in `docs/`.
+
+## Finding things
+
+- Search first, then read only the lines you need. For a long doc, list its
+  headings (`grep -n '^#'`) and read one section.
+- Why something is the way it is: [`docs/design.md`](docs/design.md). What the
+  product must do: [`docs/project-brief.md`](docs/project-brief.md).
+
+## Read before you act
+
+**Before an action in this table, open what it names, every time, even for a
+small change.** Its rules are not repeated here. Already read it in this
+session? No need to read it again.
+
+| Before you… | Read |
+| --- | --- |
+| add a folder under `src/`, or an import from a new layer or built-in | [`design`](docs/design.md#layers) |
+| change what a user or client sees: commands, output, exit codes | [`contracts/v1/`](contracts/v1/cli.md) and [`development`](docs/development.md#contracts) |
+| add a CLI command | [`development`](docs/development.md#cli-commands) |
+| write or change a test | [`development`](docs/development.md#tests) |
+| add or change a guard | [`development`](docs/development.md#guards) |
+| add, bump or remove a package, or change the Node version | [`development`](docs/development.md#dependencies) |
+| touch sessions, policy, approvals, secrets, isolation or encryption | the matching section of the [`brief`](docs/project-brief.md#3-trust-boundaries-and-data-flow) and [`design`](docs/design.md) |
+| start or finish a plan | [`roadmap`](docs/roadmap.md#after-each-plan) |
+| write a plan, an audit or a reference doc | skills `wiki-plan`, `wiki-audit`, `wiki-doc`; [`wiki-conventions`](docs/wiki-conventions.md) |
+| add or change a project skill | [`wiki-conventions`](docs/wiki-conventions.md#skills): edit `.agents/skills/` only |
+
+## Layout
+
+```
+contracts/v1/   public behaviour, independent of the implementation
+src/core/       pure logic: no Node, no clock, no randomness
+src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, commands/
+tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), fixtures/v1/
+scripts/        build, test, smoke
+docs/           design, roadmap, development, wiki conventions, brief, plans/, audits/
+tmp/            untracked scratch space
+```
+
+## Commands
+
+```sh
+npm run check       # everything below; must be green before work is done
+npm run typecheck   # src/core without Node's types, then everything
+npm test            # build, then all tests; one part: npm test -- guards
+npm run smoke       # after a build: pack, install offline elsewhere, run
+```
+
+npm only, never pnpm or yarn.
+
+## Rules that always apply
+
+- **Deny by default.** A missing, unknown or malformed value never grants
+  anything. Refuse duplicate JSON keys, unknown fields and oversized input.
+- **No live access.** No real infrastructure, credentials or secrets anywhere in
+  this repo, tests included, until the roadmap reaches that phase and the owner
+  agrees. Test data is synthetic.
+- **The agent side can't approve.** Never give an MCP tool, or anything an agent
+  can reach, a way to unlock, approve, or change policy.
+- **Never leak through an error.** A client gets a stable code and a safe
+  message, never the raw error, a path or a secret. Someone else's id is
+  answered exactly like one that doesn't exist.
+- **Untrusted text is escaped before a person sees it.** Write through `CliIo`.
+  Guard: `terminal-output`.
+- **`src/core` is pure.** Time, identity and randomness are arguments. Guards:
+  `pure-core`, `layering`, and `tsconfig.core.json`.
+- **No casts in `src/`.** A value gets its type from the check that proves it.
+  Guard: `type-safety`.
+- **No third-party runtime packages.** Guard: `toolchain`.
+- **Small, reusable modules.** 250 lines per file, 400 per test file, 60 per
+  function. A helper needed twice moves to a shared module. Guard: `size-budget`.
+- **Nothing is declared before it works:** no option, type, error code or folder
+  for later.
+- **There is no linter: repo rules are guard tests.** A new rule is a new guard.
+- **`.gitignore` is an allowlist.** A new kind of file needs a `!` line.
+- **Commit and push only when asked.** Conventional Commits.
+
+## Style
+
+Two spaces, single quotes, kebab-case file names, `.ts` in import paths. A
+comment says why, not what. Error messages say how to fix the problem.

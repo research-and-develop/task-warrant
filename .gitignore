@@ -1,0 +1,50 @@
+# Allowlist: ignore everything, then track only what is listed below. A key, a
+# database or a log dropped in the repo is never picked up by accident.
+# A new kind of file needs its own `!` line; check `git status` after adding one.
+*
+
+# Project config
+!/.editorconfig
+!/.gitattributes
+!/.gitignore
+!/.npmrc
+!/.nvmrc
+!/package.json
+!/package-lock.json
+!/tsconfig*.json
+
+# Agent instructions and docs
+!/AGENTS.md
+!/CLAUDE.md
+!/README.md
+!/docs/
+!/docs/**/
+!/docs/**/*.md
+
+# Project skills: full copies, and the Claude Code stubs (docs/wiki-conventions.md#skills)
+!/.agents/
+!/.agents/skills/
+!/.agents/skills/**/
+!/.agents/skills/**/*.md
+!/.claude/
+!/.claude/skills/
+!/.claude/skills/*/
+!/.claude/skills/*/SKILL.md
+
+# Contracts, sources, tests and scripts
+!/contracts/
+!/contracts/**/
+!/contracts/**/*.md
+!/src/
+!/src/**/
+!/src/**/*.ts
+!/tests/
+!/tests/**/
+!/tests/**/*.ts
+!/tests/fixtures/**/*.json
+!/scripts/
+!/scripts/**/
+!/scripts/**/*.ts
+
+# Scratch space, even inside an allowed directory
+**/tmp/

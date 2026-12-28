@@ -1,0 +1,8 @@
+import type { CliIo } from '../../../src/cli/io.ts';
+
+/** A CliIo that keeps the lines, as the command wrote them. */
+export function bufferIo(): CliIo & { readonly stdout: string[]; readonly stderr: string[] } {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  return { stdout, stderr, out: (line) => void stdout.push(line), err: (line) => void stderr.push(line) };
+}

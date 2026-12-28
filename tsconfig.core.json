@@ -1,0 +1,6 @@
+{
+  // src/core alone, without Node's types: using `process`, `Buffer` or `node:*` there is a compile error.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["src/core/**/*"]
+}
