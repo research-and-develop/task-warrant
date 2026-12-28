@@ -154,6 +154,8 @@ chosen while building and can be changed cheaply.
 | No queue: a job starts at once, or the answer is `busy` (2026-12-28) | A queue would hold work allowed under conditions that may have changed |
 | After a lock a client can't read its earlier jobs; the operator can (2026-12-28) | A lock takes everything back |
 | A job that can't be recorded doesn't start; a lock never waits for the record (2026-12-28) | The audit log of phase 2 is built in from the start |
+| The vault has a simple and a protected mode (2026-12-28) | Setup stays easy, and nobody mistakes the easy mode for the safe one |
+| Three levels per target: look, operate, full (2026-12-28) | Agents can work alone, and the operator decides where they may do anything |
 | `src/cli/` is a folder with one file per command | Commands will grow; small modules are a standing rule |
 | Repository rules are tests over the syntax tree, no linter (*default*) | No extra packages, and a rule can explain itself and prove that it bites |
 | `node:test`, compiled with plain `tsc`, no bundler (*default*) | The packed files map one to one to the sources, which makes them reviewable |
@@ -167,6 +169,7 @@ chosen while building and can be changed cheaply.
 | Tools `operations_list`, `jobs_plan`, … | the same with `twarrant_` in front |
 | 30-minute operator idle lock | none |
 | `jobs_run` takes a plan and an idempotency key | it takes the plan only |
+| Arbitrary shell strings are always rejected | they are possible on targets with the level [`full`](#scripts-and-server-notes), never by default |
 | Eight-hour hard maximum for a session | the default; the operator may choose another end, or none |
 | Compiled tests under `dist/tests/` | Node runs the TypeScript tests directly; only `src/` is compiled |
 
@@ -188,11 +191,8 @@ Before phase 2:
 Before the first live target:
 
 5. Settled on 2026-12-28: one operator and one [local vault](#local-vault) first.
-6. Under which account does the service run on a machine that agents use too?
-7. [Free commands](#scripts-and-server-notes): the brief refuses them, the owner
-   wants them. Proposed: an operation of its own, off by default, granted per
-   target, for a restricted account on the server, each command shown to the
-   operator before it runs.
+6. Settled on 2026-12-28: [two modes](#local-vault), simple and protected.
+7. Settled on 2026-12-28: [three levels](#scripts-and-server-notes) per target.
 
 Open without a deadline: the licence (`private: true` until chosen).
 
@@ -208,11 +208,23 @@ users this is all they ever need, so nothing in it may depend on sharing.
   the operator is shown what is older than before.
 - **Sharing is optional too:** [shared vaults](#shared-vaults) are a later adapter
   behind the same port.
-- **The hard part is the shared machine.** A program can read whatever its
-  operating-system account can read. If the agent runs under the same account as
-  the vault, encryption alone doesn't keep it out: it can read the service's files,
-  and perhaps its memory. The service therefore needs an account of its own, or
-  the agent does. This is open decision 6.
+- **The hard part is the shared machine.** Programs under one account are not
+  separated: an agent the operator starts can read and change whatever the operator
+  can, the service's files and program included. So there are two modes, chosen
+  once at setup, with the same code (owner, 2026-12-28). Agents always run under the
+  operator's own account; only the service may get another.
+
+| | Simple | Protected (recommended) |
+| --- | --- | --- |
+| Setup | nothing extra | one command, confirmed once as administrator |
+| Vault | encrypted, opened with the operator's password | the same, and in files the operator's account can't read |
+| Holds against | secrets in chats, logs, Git and files an agent reads | also an agent that was tricked into attacking the vault |
+| Doesn't hold against | a program of the same account that sets out to get them | an administrator |
+
+  `twarrant status` always names the mode. In both, an unlock needs something no
+  program of the operator's account has: the password and the passkey. **Not tried
+  yet:** whether Windows can run the service under a built-in account through a
+  scheduled task, without extra software. That comes before the first real secret.
 
 ## Shared vaults
 
@@ -296,17 +308,25 @@ overview per server, such as "Docker Swarm, runs these services".
   service.
 - **Notes are information, never permission.** Whoever can edit them can mislead an
   agent, but not widen a warrant.
-- **What a script can do is a set of operations.** Each is a small module with fixed
-  arguments, so it can be granted alone:
 
-| Kind | Examples | Grant |
+The operator gives an agent a **level per target** (owner, 2026-12-28). All three
+work while the operator is away:
+
+| Level | The agent can | Meant for |
 | --- | --- | --- |
-| look | disk, load, services, container list, the last lines of a named log, a prepared database report | by warrant, for the whole session |
-| change | restart a named service, deploy a named stack, run a prepared migration | by warrant, per target; confirmation by the operator where it can't be undone |
-| anything | a free SSH command, free SQL | open decision 7 |
+| look | use operations that only read: disk, load, services, containers, the last lines of a named log, a prepared database report | every server |
+| operate | also use operations that change something defined, such as restarting a named service, and run **scripts the operator approved** | production |
+| full | run any command, with or without a confirmation for each, as the operator chose | new and test servers, building infrastructure |
 
-A free command can't be limited by checking its text: whoever may run any command
-may do all that the account on the server may do. The brief refuses it.
+- **Approved scripts keep it flexible.** When something is missing, the agent writes
+  a script and the operator approves it once. It then runs alone, with the approved
+  arguments, until a byte of it changes. Nobody has to foresee everything.
+- **What `full` still gives:** the agent never sees the login, access ends on time,
+  each command is recorded, a lock stops it.
+- **What it can't give:** a limit on what is done. A command's text can't be checked
+  for that. The agent can read secrets that lie on the server, or leave itself a way
+  back in, such as a new SSH key, and a lock doesn't undo either. The account used
+  on the server should therefore be as small as the job allows.
 
 ## Telegram
 

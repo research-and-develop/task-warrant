@@ -34,8 +34,8 @@ will change them.
 | ---: | --- | --- |
 | 1 | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md), complete | the `host.disk_usage` contract and fixtures, strict JSON, schemas, the pure policy decision |
 | 2 | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md), complete | sessions, jobs, idempotency, cancellation, the first [port](design.md#modules) (the broker) with a fake as its adapter, proof that a refused job never reaches it |
-| 3 | MCP server | protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
-| 4 | Demo and real clients | `twarrant mcp --environment demo`, checked with Claude Code and Codex, threat model written down |
+| 3 | [MCP server](plans/202612/plan-20261228-mcp-server.md), active | `twarrant mcp --environment demo`: protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
+| 4 | Demo and real clients | the demo checked with Claude Code and Codex, threat model written down |
 
 ## Kept in mind
 
@@ -54,8 +54,10 @@ Wanted later, not planned yet. Each plan checks that it doesn't block them.
 Proposed places: the port for operator channels comes with phase 2, where the
 command line is its first adapter; Telegram follows once sign-in works. The
 [local vault](design.md#local-vault) and the end of a secret come with the first
-real target in phase 4, its backup next, and sharing after that. Scripts can use
-operations from phase 3; each further operation is a small plan of its own.
+real target in phase 4, its backup next, and sharing after that. Phase 4 starts
+with a trial of the protected mode on Windows. Of the
+[levels](design.md#scripts-and-server-notes), `look` comes with phase 4, `operate`
+with the approved scripts of phase 5, and `full` after that, in a plan of its own.
 
 ## After each plan
 
