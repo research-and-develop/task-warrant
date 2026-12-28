@@ -22,6 +22,7 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "test": "npm run build && node scripts/test.ts",
     "smoke": "node scripts/smoke.ts",
+    "docs:index": "node scripts/docs-index.ts",
     "check": "npm run typecheck && npm test && npm run smoke"
   },
   "devDependencies": {

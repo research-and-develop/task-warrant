@@ -38,6 +38,7 @@ The first question answered with no decides:
   forbidden one get the same answer.
 - `invalid` says which field is wrong and what is expected. It never repeats
   what was sent.
+- If several warrants cover the request, the one that ends last counts.
 - An end is a time or the word `never`. At the exact time of an end the
   permission is already over. A missing end refuses.
 
@@ -49,9 +50,9 @@ The first question answered with no decides:
 
 | Field | Rule |
 | --- | --- |
-| `mount` | as in the request |
-| `total_bytes`, `available_bytes` | whole numbers from 0 to 9007199254740991 |
-| `measured_at` | UTC, ISO 8601 with exactly three decimals and `Z` |
+| `mount` | the one in the request |
+| `total_bytes`, `available_bytes` | whole numbers from 0 to 9007199254740991; `available_bytes` is not above `total_bytes` |
+| `measured_at` | a time that exists: UTC, ISO 8601 with exactly three decimals and `Z` |
 
 No other field is allowed. A target that answers with anything else has failed.
 
@@ -62,7 +63,7 @@ its own `given`. Times are ISO 8601 in UTC.
 
 - `cases`: `request` is decided in that situation. `status` must be equal.
   `callsTarget` says whether the target may be contacted.
-- `results`: `value` is a target's answer. `valid` says whether it is accepted.
+- `results`: `value` is a target's answer to a request for the mount `/`. `valid` says whether it is accepted.
 
-JSON is compared as values: spaces and the order of fields don't matter. The
-format has no job ids yet; they come with the contract for jobs.
+JSON is compared as values: spaces and the order of fields don't matter. How a
+request is run and its result read is in the [contract for jobs](jobs.md).

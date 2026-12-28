@@ -55,7 +55,7 @@ describe('host.disk_usage contract v1', () => {
 
   for (const { name, value, valid } of fixture.results) {
     it(`result: ${name}`, () => {
-      assert.equal(diskUsage.result.parse(value).ok, valid);
+      assert.equal(diskUsage.checkResult({ mount: '/' }, value) !== null, valid);
     });
   }
 });

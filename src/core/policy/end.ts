@@ -9,3 +9,7 @@ export function isRunning(end: End, now: number): boolean {
   if (!Number.isFinite(now)) return false;
   return end === 'never' || (Number.isFinite(end) && now < end);
 }
+
+export const endsBefore = (a: End, b: End): boolean => a !== 'never' && (b === 'never' || a < b);
+
+export const earlierEnd = (a: End, b: End): End => (endsBefore(b, a) ? b : a);

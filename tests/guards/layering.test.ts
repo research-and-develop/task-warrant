@@ -19,6 +19,11 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   // Reusable modules, one folder each: other projects must be able to take one alone.
   'src/kit': { layers: [], builtins: [] },
   'src/core': { layers: ['src/kit'], builtins: [] },
+  'src/service': { layers: ['src/core', 'src/kit'], builtins: ['node:crypto'] },
+  // Neither side sees the other: whoever connects them passes one to the other.
+  'src/broker': { layers: ['src/core', 'src/kit'], builtins: [] },
+  // Opens its own session, so it must have no way to anything real.
+  'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
   'src/cli': { layers: ['src/kit'], builtins: ['node:fs', 'node:util'] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
@@ -68,6 +73,9 @@ guard({
     kit("import { parseJson } from '../json/index.ts';"),
     kit("import type { Warrant } from '../../core/policy/warrant.ts';"),
     kit("import { readFileSync } from 'node:fs';"),
+    { path: 'src/service/sample.ts', text: "import { createBroker } from '../broker/broker.ts';" },
+    { path: 'src/broker/sample.ts', text: "import type { Limits } from '../service/index.ts';" },
+    { path: 'src/demo/sample.ts', text: "import net from 'node:net';" },
     cli("const net = await import('node:net');"),
     cli('const any = await import(name);'),
     cli("import fs from 'fs';"),

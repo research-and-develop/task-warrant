@@ -1,5 +1,5 @@
 import type { UnknownRecord } from '../../kit/schema/index.ts';
-import type { End } from './end.ts';
+import { type End, isRunning } from './end.ts';
 
 /** A grant for one client in one environment, until its end. */
 export interface Warrant {
@@ -17,6 +17,17 @@ export interface Allowance {
   /** For every argument of the operation, the values that are allowed. */
   readonly arguments: Readonly<Record<string, readonly string[]>>;
 }
+
+export interface Grant {
+  readonly warrant: Warrant;
+  readonly allowance: Allowance;
+}
+
+/** Everything one client may do in one environment right now. */
+export const currentGrants = (warrants: readonly Warrant[], client: string, environment: string, now: number): readonly Grant[] =>
+  warrants
+    .filter((warrant) => warrant.client === client && warrant.environment === environment && isRunning(warrant.end, now))
+    .flatMap((warrant) => warrant.allows.map((allowance) => ({ warrant, allowance })));
 
 /**
  * Every argument needs a list that contains it, and every list an argument: a

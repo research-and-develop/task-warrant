@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Documentation conventions
-updated: 2026-12-24
+updated: 2026-12-28
 scope: [docs, skills]
 related: [roadmap]
 ---
@@ -42,6 +42,12 @@ document's **id**.
 | `related` | all | ids, as `[design]` |
 
 One line per key; no other keys. Guard: `docs-frontmatter`.
+
+## Index
+
+[`docs/README.md`](README.md) lists every document and contract. It is generated
+from the frontmatter: run `npm run docs:index` after adding or changing one, and
+never edit it by hand. Guard: `docs-index`.
 
 ## Status
 

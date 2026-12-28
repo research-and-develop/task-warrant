@@ -17,7 +17,7 @@ agreed to the split of phase 1 and to the review rule on 2026-12-28.
 | Phase | Result | Done when | State |
 | ---: | --- | --- | --- |
 | 0 | Review and scaffold | conventions decided, every check green | complete |
-| 1 | Demonstration with synthetic data | a real MCP client gets one disk report; locked, unauthorized and cancelled jobs are tested | plan 1 of 4 complete |
+| 1 | Demonstration with synthetic data | a real MCP client gets one disk report; locked, unauthorized and cancelled jobs are tested | plans 1 and 2 of 4 complete |
 | 2 | Operator controls: sign-in page, password and passkey, lock, audit log | wrong origin, replay, missing factor, expired session and cross-client access all fail | |
 | 3 | Isolated execution of scripts | two languages can request the same operation; other hosts, files and networks are out of reach | |
 | 4 | First live, read-only target | transport, identity, isolation and cleanup verified; [two decisions](design.md#open-decisions) made | |
@@ -33,7 +33,7 @@ will change them.
 | # | Plan for phase 1 | Delivers |
 | ---: | --- | --- |
 | 1 | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md), complete | the `host.disk_usage` contract and fixtures, strict JSON, schemas, the pure policy decision |
-| 2 | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md), active | sessions, jobs, idempotency, cancellation, the first [port](design.md#modules) (the broker) with a fake as its adapter, proof that a refused job never reaches it |
+| 2 | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md), complete | sessions, jobs, idempotency, cancellation, the first [port](design.md#modules) (the broker) with a fake as its adapter, proof that a refused job never reaches it |
 | 3 | MCP server | protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
 | 4 | Demo and real clients | `twarrant mcp --environment demo`, checked with Claude Code and Codex, threat model written down |
 
@@ -73,3 +73,4 @@ A plan is not complete until the plans after it have been looked at again:
 | --- | --- | --- |
 | 2026-12-24 | Scaffold | first draft of this roadmap |
 | 2026-12-28 | [plan-20261228-contract-and-decisions](plans/202612/plan-20261228-contract-and-decisions.md) | Plan 2: the broker is the first port; the service refuses two operations with one name, checks results against the operation's schema, and the job envelope joins the contract. Plan 3: byte limit before `parseJson`; tools take their JSON Schema from the operations. Plan 4: unchanged. Phases 2 and 4: notices, Telegram, the end of a secret and shared vaults placed as proposals |
+| 2026-12-28 | [plan-20261228-service-and-fake-broker](plans/202612/plan-20261228-service-and-fake-broker.md) | Plan 3: is handed one client's object only, takes the input schemas from `src/core/jobs/client-side.ts`, runs the `jobs` cases over stdio, and locks when its input closes. Plan 4: the threat model includes a client that floods the journal. Phase 2: the audit log must survive that flood. Phase 3: a broker in its own process needs a proof other than the permit. Phases 4 to 6: unchanged |

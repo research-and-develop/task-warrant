@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Service and fake broker
-status: active
+status: complete
 created: 2026-12-28
 updated: 2026-12-28
 scope: [service, jobs, broker]
@@ -117,34 +117,34 @@ jobs per client, entries in the journal, waiting time for a cancelled adapter.
 
 ## Tasks
 
-- [ ] **1. Close the gaps in plan 1's code**
+- [x] **1. Close the gaps in plan 1's code**
   - Files: `src/core/policy/decide.ts`, `src/core/operations/`, contract and fixture
     of `host.disk_usage`
   - Do: among matching warrants take the one that ends last; the permit carries the
     earliest end of warrant and session; an operation can compare a result with its
     arguments (same mount, available not above total, a real date)
   - Proof: table tests; new `results` cases in the fixture
-- [ ] **2. Contract for jobs**
+- [x] **2. Contract for jobs**
   - Files: `contracts/v1/jobs.md`, `tests/fixtures/v1/jobs.json`, `src/core/jobs/`
   - Do: the calls, answers and states above. A fixture case is a list of steps;
     ids and times are matching rules, and a step can use an id from an earlier one.
     States change through one pure function.
   - Proof: every pair of state and event in a table test
-- [ ] **3. Broker**
+- [x] **3. Broker**
   - Files: `src/broker/`, `layering` guard
   - Do: refuse anything that is not a permit, was used, is past its end or names an
     operation without an adapter. Turn every failure of an adapter, also a throw
     before its first `await`, into `target_failed`. Check the result.
   - Proof: a counting adapter: 0 calls for each refusal, 1 for a permit used twice;
     a synthetic secret in an adapter's error never appears in the outcome
-- [ ] **4. Sessions, plans and jobs**
+- [x] **4. Sessions, plans and jobs**
   - Files: `src/service/`
   - Do: `createService` as described, with the ports for broker, journal and runtime
   - Proof: a fake runtime whose time the test moves, so nothing really waits. Each
     race in both orders: cancel and finish, lock and finish, time limit and finish,
     `run` twice at once. Lock with an adapter that never answers and with a journal
     that throws. A session that ends in 30 days and one that never ends.
-- [ ] **5. Demo**
+- [x] **5. Demo**
   - Files: `src/demo/`
   - Do: `web-01` answers with fixed numbers, `slow-01` answers only when cancelled,
     `broken-01` fails with a raw error. `createDemo` connects everything and opens
@@ -152,10 +152,10 @@ jobs per client, entries in the journal, waiting time for a cancelled adapter.
   - Proof: the `jobs.json` cases, and locked, unauthorized target and unknown
     operation with 0 broker calls; the layering guard shows that nothing here can
     reach a network or start a process
-- [ ] **6. Try to break it:** remove each check in turn, as in plan 1, and record
+- [x] **6. Try to break it:** remove each check in turn, as in plan 1, and record
   the result here
-- [ ] **Docs:** layers, jobs and the changes to the brief in `docs/design.md`
-- [ ] **Roadmap review:** pending plans and phases checked against what was learned
+- [x] **Docs:** layers, jobs and the changes to the brief in `docs/design.md`
+- [x] **Roadmap review:** pending plans and phases checked against what was learned
 
 ## Not in this plan
 
@@ -168,6 +168,26 @@ jobs per client, entries in the journal, waiting time for a cancelled adapter.
 - Credentials: the broker has no port for them until phase 4 brings the first one
 
 ## Changes while building
+
+All on 2026-12-28.
+
+- **An answer `unavailable`** for a job that couldn't be recorded. Any existing
+  answer would have been wrong: nothing was denied, and nothing had failed.
+- **`busy` counts adapters that have not returned,** not jobs that say `running`.
+  Otherwise a target that ignores being stopped could be asked again without limit.
+- **`Operation` has `checkResult` instead of a result schema,** because the answer
+  has to fit the arguments too. A new kit module, `time`, knows which dates exist.
+- **A refusal carries the request for the journal,** or nothing if it was malformed.
+- **An index of the documents** ([README](../../README.md)), generated from their
+  frontmatter. The owner asked for it while this plan was being built.
+
+**Result of task 6:** 86 changes, each removing or weakening one check, were tried
+in scratch copies. The first run found nine that no test noticed, among them that
+opening a session must stop the jobs of the one before; all are covered now. Three
+stay unnoticed because they alter no result today: skipping the second decision in
+`run` (a plan never outlives its warrant, and warrants don't change in a session),
+stopping jobs that have already returned, and an order of two equal ends. The
+second decision stays, because phase 2 may change warrants during a session.
 
 ## Review notes
 

@@ -172,6 +172,26 @@
       "name": "a time without a zone",
       "value": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 41500000000, "measured_at": "2026-12-28T09:00:00.000" },
       "valid": false
+    },
+    {
+      "name": "another mount than asked",
+      "value": { "mount": "/var", "total_bytes": 64000000000, "available_bytes": 41500000000, "measured_at": "2026-12-28T09:00:00.000Z" },
+      "valid": false
+    },
+    {
+      "name": "more available than there is",
+      "value": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 64000000001, "measured_at": "2026-12-28T09:00:00.000Z" },
+      "valid": false
+    },
+    {
+      "name": "everything available",
+      "value": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 64000000000, "measured_at": "2026-12-28T09:00:00.000Z" },
+      "valid": true
+    },
+    {
+      "name": "a day that doesn't exist",
+      "value": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 41500000000, "measured_at": "2026-02-29T09:00:00.000Z" },
+      "valid": false
     }
   ]
 }

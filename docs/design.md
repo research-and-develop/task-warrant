@@ -28,13 +28,15 @@ and a new folder under `src/` fails until it has an entry there.
 | --- | --- | --- | --- |
 | `src/kit` | nothing, not even another module of the kit | none | [Reusable modules](#modules): another project can take one folder alone |
 | `src/core` | `src/kit` | none | Decisions are pure functions over plain data, so a test can replay each one and another implementation can copy them |
+| `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
+| `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
+| `src/demo` | all of the above | none | Connects the service to synthetic targets. It opens its own session, so it must have no way to anything real |
 | `src/cli` | `src/kit` | `node:fs`, `node:util` | An operator tool that reads its own package file and prints |
 | `tests/integration` | nothing | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
-Planned, each added with the code that needs it: `src/service` (sessions, jobs),
-`src/broker` (operations on targets), `src/mcp` (the agent's side). `src/mcp`
-will not be allowed to import the service or the broker, because it belongs to
-the untrusted side.
+Planned with plan 3: `src/mcp`, the agent's side. It will not be allowed to import
+the service or the broker, because it belongs to the untrusted side. It is handed
+the object of one client.
 
 ## Modules
 
@@ -88,6 +90,31 @@ session; then the warrant, before the arguments are explained.
 - An allowed request gets a **permit**, the only thing the broker will accept. It
   holds the checked values, is frozen, and a copy of it is not a permit. That
   protects against our own mistakes, not against hostile code in the process.
+
+## Jobs
+
+What a client sees is in the [contract](../contracts/v1/jobs.md). Behind it:
+
+- **Two sides.** `createService` returns `operator` and `forClient(id)`. A client's
+  object holds no way to open, lock or name another client. Plans and jobs are kept
+  per session and client, so a foreign id is simply not there.
+- **A permit works once.** `run` decides again and passes the new permit to the
+  broker, which checks that it is a real one, unused and not past its end. The
+  broker checks the answer too, and drops an adapter's error text.
+- **State first, waiting later.** A lock changes the state, stops the adapters, then
+  writes to the journal. When the call returns it is effective, even if a target
+  never answers or the journal fails. What did not confirm in time stays visible to
+  the operator as `unconfirmed`.
+- **Time.** A job ends at the first of its own limit, its warrant's end and the
+  session's end. Only such short times get a timer: Node fires a timer for 30 days
+  at once (tried on 26.15.1). The service's time never goes back.
+- **Bounded.** Running jobs, plans and jobs are limited per client. A target that
+  ignores being stopped keeps its place among the running ones.
+
+**Not protected yet:** the journal is in memory and forgets its oldest entries, so
+a client that causes many refusals can push earlier ones out. The audit log of
+phase 2 has to prevent that. A permit is an object and can't leave its process:
+when the broker gets a process of its own, it needs another proof.
 
 ## Words
 

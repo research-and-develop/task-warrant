@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { repoFiles } from './lib/files.ts';
-import { documentIds, frontmatter } from './lib/markdown.ts';
+import { frontmatter } from '../../scripts/lib/frontmatter.ts';
+import { documentIds, documents } from './lib/markdown.ts';
 
 const STATUS: Readonly<Record<string, readonly string[]>> = {
   plan: ['draft', 'active', 'blocked', 'complete', 'superseded'],
@@ -41,7 +41,7 @@ function problems(path: string, text: string, ids: readonly string[]): string[] 
 it('every file under docs/ follows the conventions', () => {
   const ids = documentIds();
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
-  assert.deepEqual(repoFiles(['docs/**/*.md']).flatMap((file) => problems(file.path, file.text, ids).map((what) => `${file.path}: ${what}`)), []);
+  assert.deepEqual(documents().flatMap((file) => problems(file.path, file.text, ids).map((what) => `${file.path}: ${what}`)), []);
 });
 
 it('the check itself works', () => {

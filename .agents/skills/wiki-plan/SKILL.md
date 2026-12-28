@@ -29,7 +29,7 @@ Don't open with a file.
 Copy [`template.md`](template.md) to `docs/plans/YYYYMM/plan-YYYYMMDD-<slug>.md`
 with `status: draft`. Link to rules and docs, don't repeat them. Tasks are the
 size of a commit, name their files and say how to prove they are done. Put the
-riskiest task first.
+riskiest task first. After each change of status run `npm run docs:index`.
 
 ## 3. Attack it
 

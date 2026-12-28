@@ -5,14 +5,15 @@ time-limited grants (**warrants**) for named operations on named targets. A
 trusted service checks every call and keeps the credentials. TypeScript 7, Node
 26, no third-party runtime packages.
 
-**Now:** `twarrant --help` and `twarrant version`, and the pure decision about a
-request, which nothing calls yet. What comes next:
-[`docs/roadmap.md`](docs/roadmap.md).
+**Now:** `twarrant --help` and `twarrant version`. Behind them, in-process only: the
+decision about a request, the service with sessions and jobs, and a synthetic demo
+environment. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
 
 ## Finding things
 
+- Every document, with its status and topics: [`docs/README.md`](docs/README.md).
 - Search first, then read only the lines you need. For a long doc, list its
   headings (`grep -n '^#'`) and read one section.
 - Why something is the way it is: [`docs/design.md`](docs/design.md). What the
@@ -42,8 +43,11 @@ session? No need to read it again.
 
 ```
 contracts/v1/   public behaviour, independent of the implementation
-src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text
-src/core/       pure logic: operations/, policy/ (decide.ts is the only place that says yes)
+src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text, time
+src/core/       pure logic: operations/, jobs/, policy/ (decide.ts is the only place that says yes)
+src/service/    sessions, plans, jobs, journal; the operator's side and one side per client
+src/broker/     the gate in front of the targets, and the port for adapters
+src/demo/       synthetic targets, and the one place that connects them to the service
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, commands/
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), fixtures/v1/
 scripts/        build, test, smoke
@@ -57,6 +61,7 @@ tmp/            untracked scratch space
 npm run check       # everything below; must be green before work is done
 npm run typecheck   # src/core and src/kit without Node's types, then everything
 npm test            # build, then all tests; one part: npm test -- guards
+npm run docs:index  # after changing a document: writes docs/README.md
 npm run smoke       # after a build: pack, install offline elsewhere, run
 ```
 

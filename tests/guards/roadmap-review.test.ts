@@ -8,8 +8,8 @@ import { globSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'node:test';
 
+import { frontmatter } from '../../scripts/lib/frontmatter.ts';
 import { readText, ROOT } from './lib/files.ts';
-import { frontmatter } from './lib/markdown.ts';
 
 /** Ids of finished plans whose review is missing or says nothing. */
 function unreviewed(plans: readonly { readonly id: string; readonly text: string }[], roadmap: string): string[] {

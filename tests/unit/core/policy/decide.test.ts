@@ -89,7 +89,11 @@ describe('decide', () => {
     assert.equal(refused(request('web-01', 7), context()), 'invalid: malformed-arguments');
     assert.equal(refused({ ...request(), force: true }, context()), 'invalid: malformed-request');
     const decision = decide(request('web-02'), context());
-    assert.deepEqual(!decision.allowed && decision.answer, { status: 'denied' });
+    assert.ok(!decision.allowed);
+    assert.deepEqual(decision.answer, { status: 'denied' });
+    assert.equal(decision.request?.target, 'web-02');
+    const malformed = decide({ ...request(), force: true }, context());
+    assert.equal(!malformed.allowed && malformed.request, null);
   });
 
   it('allows nothing when a time is broken or missing', () => {
@@ -148,7 +152,7 @@ describe('a permit', () => {
   const permit = allowed(request(), context());
 
   it('holds what was decided and can not be changed', () => {
-    assert.deepEqual({ ...permit }, { client: 'agent-01', environment: 'demo', operation: 'host.disk_usage', target: 'web-01', arguments: { mount: '/' }, warrantId: 'w1', decidedAt: NOW });
+    assert.deepEqual({ ...permit }, { client: 'agent-01', environment: 'demo', operation: 'host.disk_usage', target: 'web-01', arguments: { mount: '/' }, warrantId: 'w1', decidedAt: NOW, end: 2_000 });
     assert.ok(Object.isFrozen(permit) && Object.isFrozen(permit.arguments));
   });
 
@@ -158,6 +162,20 @@ describe('a permit', () => {
     input.target = 'db-01';
     input.arguments.mount = '/etc';
     assert.deepEqual([decided.target, decided.arguments], ['web-01', { mount: '/' }]);
+  });
+
+  it('ends with the warrant or the session, whichever is first', () => {
+    const endOf = (session: End, ...warrants: End[]) =>
+      allowed(request(), context({ session: { state: 'open', end: session }, warrants: warrants.map((end, index) => warrant(`w${index}`, [allowance('web-01', '/')], { end })) }));
+    assert.equal(endOf(9_000, 2_000).end, 2_000);
+    assert.equal(endOf(1_500, 2_000).end, 1_500);
+    assert.equal(endOf('never', 2_000).end, 2_000);
+    assert.equal(endOf(9_000, 'never').end, 9_000);
+    assert.equal(endOf('never', 'never').end, 'never');
+    // Of several warrants that cover it, the last to end counts, wherever it stands.
+    for (const [ends, best] of [[[2_000, 5_000, 3_000], 'w1'], [[2_000, 'never', 5_000], 'w1'], [['never', 5_000], 'w0'], [[5_000, 5_000], 'w0']] as [End[], string][]) {
+      assert.equal(endOf('never', ...ends).warrantId, best);
+    }
   });
 
   it('is not fooled by a copy, a clone or a look-alike', () => {

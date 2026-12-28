@@ -1,0 +1,44 @@
+/**
+ * The demo environment: the one place that connects the service to synthetic
+ * targets. It opens its session by itself, so no real adapter may ever be added here.
+ */
+import { createBroker } from '../broker/broker.ts';
+import { diskUsage } from '../core/operations/disk-usage.ts';
+import type { ClientSide } from '../core/jobs/client-side.ts';
+import type { Warrant } from '../core/policy/warrant.ts';
+import { createService, DEFAULT_LIMITS, MemoryJournal, type OperatorSide, type Runtime, systemRuntime } from '../service/index.ts';
+import { demoDiskUsage } from './disk-usage.ts';
+
+const ENVIRONMENT = 'demo';
+const CLIENT = 'agent-01';
+const HOURS_8 = 8 * 60 * 60_000;
+
+export interface Demo {
+  readonly client: ClientSide;
+  readonly operator: OperatorSide;
+  readonly journal: MemoryJournal;
+}
+
+export function createDemo(runtime: Runtime = systemRuntime): Demo {
+  const now = () => runtime.now();
+  const adapters = [demoDiskUsage(now)];
+  const journal = new MemoryJournal(1_000);
+  const service = createService({
+    environment: ENVIRONMENT,
+    operations: adapters.map(({ operation }) => operation),
+    broker: createBroker(adapters, now),
+    journal,
+    runtime,
+    limits: DEFAULT_LIMITS,
+  });
+  const end = now() + HOURS_8;
+  const warrant: Warrant = {
+    id: 'demo-warrant',
+    client: CLIENT,
+    environment: ENVIRONMENT,
+    end,
+    allows: [{ operation: diskUsage.name, targets: ['web-01', 'slow-01', 'broken-01'], arguments: { mount: ['/'] } }],
+  };
+  service.operator.open(end, [warrant]);
+  return { client: service.forClient(CLIENT), operator: service.operator, journal };
+}

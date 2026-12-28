@@ -5,10 +5,10 @@
  */
 import type { Problem, UnknownRecord } from '../../kit/schema/index.ts';
 import type { Operation } from '../operations/operation.ts';
-import { isRunning } from './end.ts';
+import { earlierEnd, type End, endsBefore } from './end.ts';
 import { type Request, requestSchema } from './request.ts';
 import { isOpen, type Session } from './session.ts';
-import { coversArguments, type Warrant } from './warrant.ts';
+import { coversArguments, currentGrants, type Warrant } from './warrant.ts';
 
 /** What the service knows by itself. Nothing in here may come from the request. */
 export interface Context {
@@ -35,7 +35,15 @@ export type Reason =
   | 'target-not-covered'
   | 'arguments-not-covered';
 
-export type Decision = { readonly allowed: true; readonly permit: Permit } | { readonly allowed: false; readonly answer: Refusal; readonly reason: Reason };
+export type Decision =
+  | { readonly allowed: true; readonly permit: Permit }
+  | {
+      readonly allowed: false;
+      readonly answer: Refusal;
+      /** For the operator, like `request`: what was asked, or null when it was malformed. */
+      readonly reason: Reason;
+      readonly request: Request | null;
+    };
 
 /**
  * Proof that `decide` allowed exactly this. Only this file can create one, and
@@ -51,15 +59,18 @@ class Permit {
   readonly arguments: UnknownRecord;
   readonly warrantId: string;
   readonly decidedAt: number;
+  /** When the warrant or the session ends, whichever is first. */
+  readonly end: End;
 
-  constructor(context: Context, request: Request, args: UnknownRecord, warrantId: string) {
+  constructor(context: Context, request: Request, args: UnknownRecord, warrant: Warrant, end: End) {
     this.client = context.client;
     this.environment = context.environment;
     this.operation = request.operation;
     this.target = request.target;
     this.arguments = args;
-    this.warrantId = warrantId;
+    this.warrantId = warrant.id;
     this.decidedAt = context.now;
+    this.end = end;
     Object.freeze(this);
   }
 
@@ -74,31 +85,33 @@ export const isPermit = (value: unknown): value is Permit => Permit.is(value);
 
 export function decide(input: unknown, context: Context): Decision {
   const request = requestSchema.parse(input);
-  if (!request.ok) return refuse({ status: 'invalid', problems: request.problems }, 'malformed-request');
-  if (!isOpen(context.session, context.now)) return refuse({ status: 'locked' }, 'session-not-open');
-  return decideByWarrant(request.value, context);
+  if (!request.ok) return refuse({ status: 'invalid', problems: request.problems }, 'malformed-request', null);
+  const { session } = context;
+  if (!isOpen(session, context.now)) return refuse({ status: 'locked' }, 'session-not-open', request.value);
+  return decideByWarrant(request.value, context, session.end);
 }
 
-function decideByWarrant(request: Request, context: Context): Decision {
-  const covering = context.warrants
-    .filter((warrant) => warrant.client === context.client && warrant.environment === context.environment && isRunning(warrant.end, context.now))
-    .flatMap((warrant) => warrant.allows.map((allowance) => ({ warrantId: warrant.id, allowance })))
-    .filter(({ allowance }) => allowance.operation === request.operation);
-  if (covering.length === 0) return refuse({ status: 'denied' }, 'operation-not-covered');
+function decideByWarrant(request: Request, context: Context, sessionEnd: End): Decision {
+  const covering = currentGrants(context.warrants, context.client, context.environment, context.now).filter(
+    ({ allowance }) => allowance.operation === request.operation,
+  );
+  if (covering.length === 0) return refuse({ status: 'denied' }, 'operation-not-covered', request);
 
   const operation = context.operations.find(({ name }) => name === request.operation);
-  if (operation === undefined) return refuse({ status: 'denied' }, 'operation-unknown');
+  if (operation === undefined) return refuse({ status: 'denied' }, 'operation-unknown', request);
 
   // Only now: a client without a warrant must not learn what an operation expects.
   const args = operation.arguments.parse(request.arguments, 'arguments');
-  if (!args.ok) return refuse({ status: 'invalid', problems: args.problems }, 'malformed-arguments');
+  if (!args.ok) return refuse({ status: 'invalid', problems: args.problems }, 'malformed-arguments', request);
 
   const onTarget = covering.filter(({ allowance }) => allowance.targets.includes(request.target));
-  if (onTarget.length === 0) return refuse({ status: 'denied' }, 'target-not-covered');
+  if (onTarget.length === 0) return refuse({ status: 'denied' }, 'target-not-covered', request);
 
-  const match = onTarget.find(({ allowance }) => coversArguments(allowance, args.value));
-  if (match === undefined) return refuse({ status: 'denied' }, 'arguments-not-covered');
-  return { allowed: true, permit: new Permit(context, request, args.value, match.warrantId) };
+  const matches = onTarget.filter(({ allowance }) => coversArguments(allowance, args.value)).map(({ warrant }) => warrant);
+  const [first, ...others] = matches;
+  if (first === undefined) return refuse({ status: 'denied' }, 'arguments-not-covered', request);
+  const longest = others.reduce((best, warrant) => (endsBefore(best.end, warrant.end) ? warrant : best), first);
+  return { allowed: true, permit: new Permit(context, request, args.value, longest, earlierEnd(longest.end, sessionEnd)) };
 }
 
-const refuse = (answer: Refusal, reason: Reason): Decision => ({ allowed: false, answer, reason });
+const refuse = (answer: Refusal, reason: Reason, request: Request | null): Decision => ({ allowed: false, answer, reason, request });

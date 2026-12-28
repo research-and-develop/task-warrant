@@ -31,9 +31,10 @@ tests and when tests are skipped. `scripts/test.ts` fails in each of those cases
 
 `contracts/v1/` describes public behaviour in words, `tests/fixtures/v1/` in
 cases, and a `*.contract.test.ts` in `tests/integration/` runs the cases. The
-three change together. `host.disk_usage` can't be reached from outside yet, so
-`tests/unit/core/operations/disk-usage.test.ts` runs its cases in-process until
-the MCP server exists. The runner accepts any trusted executable:
+three change together. The cases of `host.disk_usage` and `jobs` can't be reached
+from outside yet, so `tests/unit/core/operations/disk-usage.test.ts` and
+`tests/unit/demo/demo.test.ts` run them in-process until the MCP server exists.
+The runner accepts any trusted executable:
 
 ```sh
 TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
@@ -51,7 +52,11 @@ exit code from `src/cli/exit-code.ts`. Add the command and its cases to the
 Read [design](design.md#modules) first. A new operation is one file in
 `src/core/operations/` with its contract and fixture. A module that knows nothing
 about TaskWarrant is a folder in `src/kit/` with an `index.ts`; it imports nothing
-outside itself.
+outside itself. An adapter implements `src/broker/adapter.ts` and is listed where
+the program is put together, such as `src/demo/index.ts`.
+
+Tests of the service use `tests/unit/service/fakes.ts`: its time moves only when
+the test says so, and its target answers only when told to.
 
 ## Guards
 
@@ -62,6 +67,7 @@ There is no linter. A repository rule is a test in `tests/guards/`:
 | `ambient-authority` | no network, code loading or built-ins without an import |
 | `bounded-loops` | every loop has an end condition |
 | `docs-frontmatter` | docs are named, filed and labelled by the [wiki conventions](wiki-conventions.md) |
+| `docs-index` | the generated [index](README.md) lists every document as it is now |
 | `docs-links` | relative links and anchors in Markdown resolve |
 | `layering` | each folder imports only what [its layer](design.md#layers) allows; a kit module stands alone |
 | `module-state` | no mutable state at module level |

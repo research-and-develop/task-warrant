@@ -1,0 +1,105 @@
+{
+  "contract": "jobs",
+  "contractVersion": 1,
+  "cases": [
+    {
+      "name": "lists what the client may do",
+      "steps": [
+        { "call": "operations", "input": {}, "expect": { "status": "ok", "operations": [{ "operation": "host.disk_usage", "targets": ["web-01", "slow-01", "broken-01"], "allowed_arguments": { "mount": ["/"] }, "arguments_schema": { "$rule": "any" } }] } }
+      ]
+    },
+    {
+      "name": "plans, runs and reads a disk report",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "web-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "web-01" }, "save": { "job": "job_id" } },
+        { "call": "status", "input": { "job_id": { "$saved": "job" } }, "until": true, "expect": { "status": "succeeded", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "web-01", "result": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 41500000000, "measured_at": { "$rule": "time" } } } }
+      ]
+    },
+    {
+      "name": "running a plan again returns the same job",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "slow-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "slow-01" }, "save": { "job": "job_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "running", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "slow-01" } },
+        { "call": "cancel", "input": { "job_id": { "$saved": "job" } }, "expect": { "status": "cancelling", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "slow-01" } },
+        { "call": "status", "input": { "job_id": { "$saved": "job" } }, "until": true, "expect": { "status": "cancelled", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "slow-01" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "cancelled", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "slow-01" } }
+      ]
+    },
+    {
+      "name": "cancelling a finished job changes nothing",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "web-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "web-01" }, "save": { "job": "job_id" } },
+        { "call": "status", "input": { "job_id": { "$saved": "job" } }, "until": true, "expect": { "status": "succeeded", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "web-01", "result": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 41500000000, "measured_at": { "$rule": "time" } } } },
+        { "call": "cancel", "input": { "job_id": { "$saved": "job" } }, "expect": { "status": "succeeded", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "web-01", "result": { "mount": "/", "total_bytes": 64000000000, "available_bytes": 41500000000, "measured_at": { "$rule": "time" } } } }
+      ]
+    },
+    {
+      "name": "a target's error is not passed on",
+      "never": ["synthetic-password", "192.0.2.10", "login"],
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "broken-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "broken-01" }, "save": { "job": "job_id" } },
+        { "call": "status", "input": { "job_id": { "$saved": "job" } }, "until": true, "expect": { "status": "failed", "job_id": { "$saved": "job" }, "operation": "host.disk_usage", "target": "broken-01", "code": "target_failed" } }
+      ]
+    },
+    {
+      "name": "a fifth job at once is busy, and its plan still works later",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "slow-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan1": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan1" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "slow-01" }, "save": { "job1": "job_id" } },
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "slow-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan2": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan2" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "slow-01" }, "save": { "job2": "job_id" } },
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "slow-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan3": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan3" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "slow-01" }, "save": { "job3": "job_id" } },
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "slow-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan4": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan4" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "slow-01" }, "save": { "job4": "job_id" } },
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "web-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan5": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan5" } }, "expect": { "status": "busy" } },
+        { "call": "cancel", "input": { "job_id": { "$saved": "job1" } }, "expect": { "status": "cancelling", "job_id": { "$saved": "job1" }, "operation": "host.disk_usage", "target": "slow-01" } },
+        { "call": "status", "input": { "job_id": { "$saved": "job1" } }, "until": true, "expect": { "status": "cancelled", "job_id": { "$saved": "job1" }, "operation": "host.disk_usage", "target": "slow-01" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan5" } }, "expect": { "status": "running", "job_id": { "$rule": "id" }, "operation": "host.disk_usage", "target": "web-01" }, "save": { "job5": "job_id" } }
+      ]
+    },
+    {
+      "name": "an unauthorized target can not be planned",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "db-01", "arguments": { "mount": "/" } }, "expect": { "status": "denied" } }
+      ]
+    },
+    {
+      "name": "an unknown operation gets the same answer",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.reboot", "target": "web-01", "arguments": { "mount": "/" } }, "expect": { "status": "denied" } }
+      ]
+    },
+    {
+      "name": "an unknown plan and an unknown job",
+      "steps": [
+        { "call": "run", "input": { "plan_id": "no-such-plan" }, "expect": { "status": "not_found" } },
+        { "call": "status", "input": { "job_id": "no-such-job" }, "expect": { "status": "not_found" } },
+        { "call": "cancel", "input": { "job_id": "no-such-job" }, "expect": { "status": "not_found" } }
+      ]
+    },
+    {
+      "name": "a plan is not a job",
+      "steps": [
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "web-01", "arguments": { "mount": "/" } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" } }, "save": { "plan": "plan_id" } },
+        { "call": "status", "input": { "job_id": { "$saved": "plan" } }, "expect": { "status": "not_found" } }
+      ]
+    },
+    {
+      "name": "malformed input",
+      "steps": [
+        { "call": "operations", "input": { "all": true }, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "plan", "input": { "operation": "host.disk_usage", "target": "web-01", "arguments": { "mount": "/" }, "force": true }, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "run", "input": {}, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "run", "input": { "plan_id": "x", "idempotency_key": "y" }, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "status", "input": { "job_id": "../x" }, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "cancel", "input": { "job_id": 7 }, "partial": true, "expect": { "status": "invalid" } }
+      ]
+    }
+  ]
+}

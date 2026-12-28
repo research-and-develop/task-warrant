@@ -34,5 +34,5 @@ Edit the existing doc on a topic; never add a second one.
 
 ## Before you finish
 
-Update `updated`, link the plan or audit in `related`, and run
-`node scripts/test.ts docs`. Commit only when asked.
+Update `updated`, link the plan or audit in `related`, then run
+`npm run docs:index` and `node scripts/test.ts docs`. Commit only when asked.

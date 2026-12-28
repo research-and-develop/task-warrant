@@ -7,5 +7,6 @@ import type { Schema, UnknownRecord } from '../../kit/schema/index.ts';
 export interface Operation {
   readonly name: string;
   readonly arguments: Schema<UnknownRecord>;
-  readonly result: Schema<UnknownRecord>;
+  /** The result a client may see, or null when the target's answer doesn't fit the contract or the arguments. */
+  readonly checkResult: (args: UnknownRecord, answer: unknown) => UnknownRecord | null;
 }

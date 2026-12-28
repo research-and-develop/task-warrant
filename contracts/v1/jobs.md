@@ -1,0 +1,83 @@
+# Jobs, contract v1
+
+How a client plans, runs, watches and cancels an operation. Any implementation
+must pass the cases in [`tests/fixtures/v1/jobs.json`](../../tests/fixtures/v1/jobs.json)
+([how they are matched](#fixture-format)).
+
+## Calls
+
+Each call takes one object. All fields are required and no other field is accepted.
+
+| Call | Input | Answers besides `invalid` and `locked` |
+| --- | --- | --- |
+| `operations` | `{}` | `ok` with `operations` |
+| `plan` | a request such as that of [`host.disk_usage`](host.disk_usage.md#request) | `planned`, `denied` |
+| `run` | `plan_id` | a [job](#job), `denied`, `not_found`, `busy`, `unavailable` |
+| `status` | `job_id` | a job, `not_found` |
+| `cancel` | `job_id` | a job, `not_found` |
+
+Every answer is an object with a `status`.
+
+| `status` | Means | Other fields |
+| --- | --- | --- |
+| `ok` | what this client may do now | `operations`: a list of `operation`, `targets`, `allowed_arguments`, `arguments_schema` (JSON Schema) |
+| `planned` | nothing has happened yet, and nothing is granted | `plan_id`, `expires_at` |
+| `invalid` | the input is malformed | `problems`: a list of `path` and `expected` |
+| `locked` | no session is open | |
+| `denied` | not allowed; never says why | |
+| `not_found` | the id doesn't exist, has expired, or belongs to another client or an earlier session: never says which | |
+| `busy` | this client already runs as many jobs as it may | |
+| `unavailable` | the service can't keep a record of the job, so it was not started | |
+
+- **`plan`** decides as the [operation's contract](host.disk_usage.md#decision) says.
+- **`run`** decides again. The first `run` of a plan starts one job. Every later one
+  returns that same job, so a retry is always safe. To run something again, plan
+  again. After `busy`, `denied` or `unavailable` the plan can be tried again until
+  `expires_at`.
+- **A lock** ends all jobs. Their ids are `not_found` in every later session.
+- Ids are 1 to 64 characters `A`–`Z`, `a`–`z`, `0`–`9`, `_`, `-`. They grant
+  nothing. Times are UTC, ISO 8601 with exactly three decimals and `Z`.
+
+## Job
+
+`job_id`, `operation`, `target`, `status`, and for some states one more field:
+
+| `status` | Means | Other fields | Can become |
+| --- | --- | --- | --- |
+| `running` | the target was asked | | any other |
+| `cancelling` | told to stop, not confirmed yet | | `cancelled` |
+| `succeeded` | the answer was checked | `result`, as the operation's contract says | |
+| `failed` | there is no result | `code` | |
+| `cancelled` | ended by the client or because the permission ended | | |
+
+`code` is `target_failed` (no answer, or one that breaks the contract) or
+`timed_out`. The target's own error is never passed on.
+
+The first `run` of a plan always answers `running`, and `cancel` on a running job
+`cancelling`; what follows is read with `status`. The first final state stays. A result that arrives after `cancelling` is dropped.
+`cancel` on a finished job changes nothing and returns it.
+
+## Demo environment
+
+Synthetic. One client may ask `host.disk_usage` for the mount `/` of these targets,
+with at most four jobs at once:
+
+| Target | Does |
+| --- | --- |
+| `web-01` | answers at once with fixed sizes and the current time |
+| `slow-01` | answers nothing until it is told to stop |
+| `broken-01` | fails with an error that contains a made-up password |
+
+## Fixture format
+
+Each case starts with a fresh demo environment and runs its `steps` in order.
+
+- A step makes one `call` with `input`. `until: true` repeats it until the answer
+  matches, for at most five seconds.
+- `expect` holds the whole answer. JSON is compared as values. With `partial: true`
+  it holds only the fields named.
+- `save` keeps a field of the answer under a name. `{ "$saved": "name" }` stands for
+  that value, in `input` and in `expect`.
+- `{ "$rule": "id" }` matches any id, `{ "$rule": "time" }` any time and
+  `{ "$rule": "any" }` any value.
+- `never` is a list of texts that must not appear in any answer of the case.
