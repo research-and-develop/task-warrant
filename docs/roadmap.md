@@ -3,7 +3,7 @@ type: reference
 title: Roadmap
 updated: 2026-12-28
 scope: [planning]
-related: [project-brief, design, plan-20261228-contract-and-decisions]
+related: [project-brief, design, plan-20261228-contract-and-decisions, plan-20261228-service-and-fake-broker]
 ---
 
 # Roadmap
@@ -33,7 +33,7 @@ will change them.
 | # | Plan for phase 1 | Delivers |
 | ---: | --- | --- |
 | 1 | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md), complete | the `host.disk_usage` contract and fixtures, strict JSON, schemas, the pure policy decision |
-| 2 | Service and fake broker | sessions, jobs, idempotency, cancellation, the first [port](design.md#modules) (the broker) with a fake as its adapter, proof that a refused job never reaches it |
+| 2 | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md), active | sessions, jobs, idempotency, cancellation, the first [port](design.md#modules) (the broker) with a fake as its adapter, proof that a refused job never reaches it |
 | 3 | MCP server | protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
 | 4 | Demo and real clients | `twarrant mcp --environment demo`, checked with Claude Code and Codex, threat model written down |
 
@@ -48,10 +48,14 @@ Wanted later, not planned yet. Each plan checks that it doesn't block them.
 - **Notices**, first of all before a secret ends.
 - **Several people** using one agent.
 - **[Shared vaults](design.md#shared-vaults)** without a central server.
+- **[A library of scripts](design.md#scripts-and-server-notes)** with an overview
+  of each server, in a private repository of its own.
 
 Proposed places: the port for operator channels comes with phase 2, where the
-command line is its first adapter; Telegram follows once sign-in works. The end
-of a secret comes with the first real secret in phase 4, and sharing after that.
+command line is its first adapter; Telegram follows once sign-in works. The
+[local vault](design.md#local-vault) and the end of a secret come with the first
+real target in phase 4, its backup next, and sharing after that. Scripts can use
+operations from phase 3; each further operation is a small plan of its own.
 
 ## After each plan
 

@@ -121,6 +121,12 @@ chosen while building and can be changed cheaply.
 | One allowance of one warrant must cover the whole request (2026-12-28) | Two grants together could permit what nobody granted |
 | A schema module of our own instead of a port (2026-12-28) | It refuses unknown fields and needs no casts |
 | [Ports and adapters](#modules), listed in the source (2026-12-28; the owner asked for modules, the pattern is a *default*) | New features plug in without touching the decision |
+| Telegram may lock and send notices; an unlock is only requested there and confirmed on the sign-in page (2026-12-28) | [Telegram](#telegram): whoever can write in the chat could otherwise unlock |
+| The first usable version has one [local vault](#local-vault); backup and sharing are optional (2026-12-28) | The common case is one machine, and it must not carry the cost of sync |
+| A plan runs once, and running it again returns the same job (2026-12-28) | An agent that invents a new retry key each time would run a job twice |
+| No queue: a job starts at once, or the answer is `busy` (2026-12-28) | A queue would hold work allowed under conditions that may have changed |
+| After a lock a client can't read its earlier jobs; the operator can (2026-12-28) | A lock takes everything back |
+| A job that can't be recorded doesn't start; a lock never waits for the record (2026-12-28) | The audit log of phase 2 is built in from the start |
 | `src/cli/` is a folder with one file per command | Commands will grow; small modules are a standing rule |
 | Repository rules are tests over the syntax tree, no linter (*default*) | No extra packages, and a rule can explain itself and prove that it bites |
 | `node:test`, compiled with plain `tsc`, no bundler (*default*) | The packed files map one to one to the sources, which makes them reviewable |
@@ -133,6 +139,7 @@ chosen while building and can be changed cheaply.
 | `src/cli.ts` | `src/cli/` |
 | Tools `operations_list`, `jobs_plan`, … | the same with `twarrant_` in front |
 | 30-minute operator idle lock | none |
+| `jobs_run` takes a plan and an idempotency key | it takes the plan only |
 | Eight-hour hard maximum for a session | the default; the operator may choose another end, or none |
 | Compiled tests under `dist/tests/` | Node runs the TypeScript tests directly; only `src/` is compiled |
 
@@ -153,47 +160,126 @@ Before phase 2:
 
 Before the first live target:
 
-5. [Shared vaults](#shared-vaults): is the split into history and values right, and
-   may only the operator's keys add entries?
-
-Before Telegram:
-
-6. [Unlocking](#telegram): is a request by message plus password and passkey on the
-   sign-in page right, or must it work with the phone alone?
+5. Settled on 2026-12-28: one operator and one [local vault](#local-vault) first.
+6. Under which account does the service run on a machine that agents use too?
+7. [Free commands](#scripts-and-server-notes): the brief refuses them, the owner
+   wants them. Proposed: an operation of its own, off by default, granted per
+   target, for a restricted account on the server, each command shown to the
+   operator before it runs.
 
 Open without a deadline: the licence (`private: true` until chosen).
 
+## Local vault
+
+What the first usable version has (owner, 2026-12-28): **one vault on the machine
+where the agents run**, no sync, no server. The operator puts the secrets in, the
+agents on this machine use them through warrants and never see them. For many
+users this is all they ever need, so nothing in it may depend on sharing.
+
+- **Backup is optional** and off until switched on. A backup is encrypted, and its
+  key is never kept beside it. Restoring an old one brings back old secrets, so
+  the operator is shown what is older than before.
+- **Sharing is optional too:** [shared vaults](#shared-vaults) are a later adapter
+  behind the same port.
+- **The hard part is the shared machine.** A program can read whatever its
+  operating-system account can read. If the agent runs under the same account as
+  the vault, encryption alone doesn't keep it out: it can read the service's files,
+  and perhaps its memory. The service therefore needs an account of its own, or
+  the agent does. This is open decision 6.
+
 ## Shared vaults
 
-The owner's direction (2026-12-28): several machines share the same credentials
+Optional, and later than the [local vault](#local-vault). The owner's direction (2026-12-28): several machines share the same credentials
 without a central server, along the lines of a simple blockchain that can be
-changed. Nothing is built yet. This is the proposal to start from.
+changed, and as flexible as possible. Nothing is built yet. This is the proposal.
 
-**What we take from a blockchain:** every machine holds the whole history, each
-entry is signed and contains the hash of the one before, so nobody can quietly
-change or drop one. **What we leave out:** mining, voting and strangers. Only
-the operator's keys may add entries; machines and agents check and read them.
+**Flexible at the edges, fixed in the middle.** Where a secret lives, how changes
+travel and who may make them can each be exchanged. How a change is checked can't.
 
-**The secret itself never goes into the history.** A history that can't be
-changed would keep every old password for ever, on every machine.
+### What can be exchanged
+
+- **Where a secret comes from**, chosen per secret behind one port:
+  - *shared*: an encrypted copy on each machine that needs it, as described below;
+  - *referred to*: it stays in OpenBao, a cloud's secret manager or the system's
+    key store, and only its name is known here;
+  - *made on demand*: a credential that lives for minutes, so there is nothing to
+    share. The best kind wherever a target supports it.
+- **How changes travel.** They are signed and the values encrypted, so the way
+  between machines needs no trust: a shared folder, Git, HTTPS, a USB stick. It
+  can still hold changes back, see "cut off" below.
+- **Who may write.** An operator's key can let another key write, for named secrets
+  and until an end: a colleague, a second device, a service that renews
+  certificates. That is a warrant again. Never an agent.
+- **Which vault.** Many small vaults, for example one per customer or environment.
+  A machine joins those it needs and doesn't learn what else exists.
+
+### How shared secrets work
 
 | Part | Holds | When a secret changes |
 | --- | --- | --- |
-| history, on every machine | "secret X is now version 4, ends on this date, is for machines A and B", revocations, warrants | a new entry replaces the older one |
+| history, on every machine of that vault | "secret X is now version 4, ends on this date, is for machines A and B", permissions to write, revocations | a new entry replaces the older one |
 | values, only on the machines named | the secret, encrypted for each of those machines | the new value arrives, the old one is deleted |
 
-- A machine gets only the credentials it needs. Each copy is one more place to
-  steal them from, and one more to clean up.
-- Removing a machine means changing the secrets it had: it may have kept them.
-- A machine that was cut off can hold an old history without knowing it. It
-  needs a limit on how long it works without hearing from another one. This has
-  to fit with warrants that have no end.
-- No cryptography of our own: an established encryption format and signature
-  scheme, chosen together with open decisions 1 and 2. OpenBao is still compared
-  first, because it may already do enough.
+- **One chain per writer, not one for all.** Each entry is signed and contains the
+  hash of that writer's previous one. Two devices can then work offline at the same
+  time; one common chain would split.
+- **Two changes to one secret at the same time:** both are kept and the operator
+  chooses. Picking the later one would trust a clock. A revocation always wins.
+- **The old and new version may overlap** until a date, so a change needs no
+  downtime.
+- **The history can be shortened:** an operator's key signs the current state, and
+  older entries may go. Otherwise names of old systems would stay for ever.
+- **The format names its algorithms,** so they can be replaced. A machine accepts
+  only those on its own list, never whatever an entry asks for.
 
-**Every secret has an end**, a date or `never`, under the rule sessions follow:
-leaving it out is refused. The operator is told before the date.
+### What stays fixed
+
+- A secret's value is never in the history, which is copied widely and kept long.
+- Every secret has an end, a date or `never`; leaving it out is refused. The
+  operator is told before the date.
+- Removing a machine means changing the secrets it had: it may have kept them.
+- A machine that was **cut off** doesn't know what it missed. Each vault sets how
+  long it may work without news; "without a limit" has to be written out.
+- No cryptography of our own: an established format and signature scheme, chosen
+  together with open decisions 1 and 2.
+
+### In which order
+
+Each step is useful alone, and a later one doesn't change an earlier one:
+
+1. The port with the [local vault](#local-vault) as its first adapter, then its
+   backup. Whether an existing product such as OpenBao can do the storing is
+   compared first.
+2. Shared secrets with one writer and one way to travel. Entries already name
+   their vault and writer, so more can follow without a new format.
+3. More writers, more ways, shortening.
+
+Several writers cost the most: conflicts, permissions and their revocation have to
+be right. If one operator with one device is enough, step 3 can wait for ever.
+
+## Scripts and server notes
+
+The owner will keep the agents' scripts in a **repository of their own**, as the
+[brief](project-brief.md#2-scope-and-decisions) also asks: server statistics,
+diagnosis, nginx logs, Docker, MySQL, PostgreSQL and more. Beside them, one
+overview per server, such as "Docker Swarm, runs these services".
+
+- **Private, and without secrets.** The notes are a map of the infrastructure. A
+  script names a target such as `web-01`; its address and login stay with the
+  service.
+- **Notes are information, never permission.** Whoever can edit them can mislead an
+  agent, but not widen a warrant.
+- **What a script can do is a set of operations.** Each is a small module with fixed
+  arguments, so it can be granted alone:
+
+| Kind | Examples | Grant |
+| --- | --- | --- |
+| look | disk, load, services, container list, the last lines of a named log, a prepared database report | by warrant, for the whole session |
+| change | restart a named service, deploy a named stack, run a prepared migration | by warrant, per target; confirmation by the operator where it can't be undone |
+| anything | a free SSH command, free SQL | open decision 7 |
+
+A free command can't be limited by checking its text: whoever may run any command
+may do all that the account on the server may do. The brief refuses it.
 
 ## Telegram
 
@@ -205,7 +291,7 @@ Telegram encrypts bot chats only between each side and its servers, not from end
 to end ([FAQ](https://telegram.org/faq), read 2026-12-28). So whoever controls
 Telegram, the operator's account or the bot's token can read the chat and write
 in it. An agent on a desktop where Telegram is signed in can do so too. From
-that follows, as a proposal:
+that follows, confirmed by the owner on 2026-12-28:
 
 | Action | Over Telegram | Why |
 | --- | --- | --- |
