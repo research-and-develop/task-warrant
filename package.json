@@ -23,6 +23,7 @@
     "test": "npm run build && node scripts/test.ts",
     "smoke": "node scripts/smoke.ts",
     "docs:index": "node scripts/docs-index.ts",
+    "clients": "node scripts/clients.ts",
     "check": "npm run typecheck && npm test && npm run smoke"
   },
   "devDependencies": {

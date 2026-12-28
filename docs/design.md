@@ -108,9 +108,11 @@ What a client sees is in the [contract](../contracts/v1/jobs.md). Behind it:
   the operator as `unconfirmed`.
 - **Time.** A job ends at the first of its own limit, its warrant's end and the
   session's end. Only such short times get a timer: Node fires a timer for 30 days
-  at once (tried on 26.15.1). The service's time never goes back.
+  at once (tried on 26.15.1). The service's time never goes back, and when the clock
+  is set back it goes on with the time that passes, so a session can't get longer.
 - **Bounded.** Running jobs, plans and jobs are limited per client. A target that
-  ignores being stopped keeps its place among the running ones.
+  ignores being stopped keeps its place among the running ones, also in later
+  sessions, and every lock reports it until it returns.
 
 **Not protected yet:** the journal is in memory and forgets its oldest entries, so
 a client that causes many refusals can push earlier ones out. The audit log of
@@ -163,6 +165,10 @@ chosen while building and can be changed cheaply.
 | The MCP server is modelled on the owner's agent-hub and stricter (2026-12-28) | Known design; a security boundary refuses more |
 | Both MCP generations: 2026-07-28, and 2025-11-25 with 2025-06-18 (2026-12-28) | Clients are moving to the new one, and many know only the older ones |
 | `twarrant_jobs_status` waits up to ten seconds (2026-12-28) | Otherwise an agent asks again and again, and each question costs it tokens |
+| After a restart an agent waits for an unlock, also with a session without an end (2026-12-28) | Otherwise whoever can restart the machine gets a session that works |
+| Who asked the agent doesn't matter (2026-12-28) | An agent can't prove who is talking to it. Rights per colleague need a sign-in for each |
+| Tools declare what they do; `twarrant_jobs_run` declares nothing (2026-12-28) | A client such as Codex asks a person before it, until the user allows it there. Calling it harmless would be false once an operation changes something |
+| Checks run on GitHub for every push, on Windows and Linux (2026-12-28) | Nobody can forget them. The workflow only reads and knows no secret |
 | 50 tool calls at once, then 10 per second (2026-12-28) | MCP demands a limit; it also slows a client that floods the journal |
 | While the session is locked, every well-formed request gets `locked`, whatever it names (2026-12-28) | A locked session reveals nothing about what exists |
 | A refused request gets `denied` without the reason; the reason is kept for the operator (2026-12-28) | The agent can't use refusals to map the infrastructure; it can list what it may do |
@@ -207,10 +213,10 @@ target ([brief, section 6](project-brief.md#6-quantum-resistant-encryption-polic
 
 Before phase 2:
 
-3. After a restart everything is locked. Must a server agent whose session has no
-   end wait for a person then, or may it resume by itself?
-4. When a colleague asks an agent for something, does it matter who asked? Either
-   every colleague may use what the agent may do, or each has rights of their own.
+3. Settled on 2026-12-28: after a restart every agent waits until the operator unlocks,
+   also one whose session has no end.
+4. Settled on 2026-12-28: it doesn't matter who asked an agent. What the agent may do
+   is what everybody who can ask it may do. Rights per colleague can come later.
 
 Before the first live target:
 

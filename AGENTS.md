@@ -34,6 +34,7 @@ session? No need to read it again.
 | write or change a test | [`development`](docs/development.md#tests) |
 | add or change a guard | [`development`](docs/development.md#guards) |
 | add, bump or remove a package, or change the Node version | [`development`](docs/development.md#dependencies) |
+| add a tool, an adapter, a channel or another way in | [`threat-model`](docs/threat-model.md) |
 | touch sessions, policy, approvals, secrets, isolation or encryption | the matching section of the [`brief`](docs/project-brief.md#3-trust-boundaries-and-data-flow) and [`design`](docs/design.md) |
 | start or finish a plan | [`roadmap`](docs/roadmap.md#after-each-plan) |
 | write a plan, an audit or a reference doc | skills `wiki-plan`, `wiki-audit`, `wiki-doc`; [`wiki-conventions`](docs/wiki-conventions.md) |
@@ -51,7 +52,7 @@ src/demo/       synthetic targets, and the one place that connects them to the s
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, stdio.ts, commands/
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), lib/, fixtures/v1/
-scripts/        build, test, smoke
+scripts/        build, test, smoke, clients
 docs/           design, roadmap, development, wiki conventions, brief, plans/, audits/
 tmp/            untracked scratch space
 ```
@@ -64,6 +65,7 @@ npm run typecheck   # src/core and src/kit without Node's types, then everything
 npm test            # build, then all tests; one part: npm test -- guards
 npm run docs:index  # after changing a document: writes docs/README.md
 npm run smoke       # after a build: pack, install offline elsewhere, run
+npm run clients     # after a build, by hand: the demo with real clients; uses the owner's quota
 ```
 
 npm only, never pnpm or yarn.

@@ -15,7 +15,8 @@ runner on the TypeScript files. To run a part, name a piece of the path:
 `npm test -- guards`, or without a build `node scripts/test.ts terminal-safe`.
 
 Node's runner reports success when nothing matched, when a file contains no
-tests and when tests are skipped. `scripts/test.ts` fails in each of those cases.
+tests and when tests are skipped. `scripts/test.ts` fails in each of those cases, and
+when a `describe` block breaks before its tests. It has tests of its own.
 
 | Suite | Tests | Sees |
 | --- | --- | --- |
@@ -40,6 +41,21 @@ trusted executable:
 ```sh
 TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
 ```
+
+## Real clients
+
+`npm run clients`, after a build, connects the demo with Claude Code and Codex if they
+are installed, and checks what they send: a report, a cancelled job, a failure, a
+refusal, a job that needs permission, and a client that is killed. It takes about half
+a minute, uses your quota with both, and depends on a model, so it is not part of
+`npm run check`. Run it after a change to the tools or the protocol.
+
+It judges the recorded messages, never the words of the model. It neither reads nor
+changes your settings of the clients, and deletes the recordings.
+
+## Checks on GitHub
+
+`.github/workflows/check.yml` runs `npm run check` on Windows and Linux for every push.
 
 ## CLI commands
 
@@ -66,7 +82,7 @@ There is no linter. A repository rule is a test in `tests/guards/`:
 
 | Guard | Holds |
 | --- | --- |
-| `ambient-authority` | no network, code loading or built-ins without an import |
+| `ambient-authority` | no network, code loading or built-ins without an import; `process` only in the entry and the output seam |
 | `bounded-loops` | every loop has an end condition |
 | `docs-frontmatter` | docs are named, filed and labelled by the [wiki conventions](wiki-conventions.md) |
 | `docs-index` | the generated [index](README.md) lists every document as it is now |

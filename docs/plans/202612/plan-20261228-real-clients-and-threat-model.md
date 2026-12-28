@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Real clients and threat model
-status: active
+status: complete
 created: 2026-12-28
 updated: 2026-12-28
 scope: [mcp, security, tooling]
@@ -89,12 +89,12 @@ that nothing gets a chance to lock.
 
 ## Tasks
 
-- [ ] **1. Annotations**
+- [x] **1. Annotations**
   - Files: `src/mcp/protocol/tool.ts`, `src/mcp/tools.ts`, `contracts/v1/mcp.md`,
     `tests/fixtures/v1/mcp.json`
   - Do: as decided above
   - Proof: the fixture has them in full; Codex asks only about `twarrant_jobs_run`
-- [ ] **2. Checks on GitHub**
+- [x] **2. Checks on GitHub**
   - Files: `.github/workflows/check.yml`, `.gitignore`, a guard
   - Do: `npm ci` and `npm run check` on Windows and Linux with the version in `.nvmrc`;
     `permissions: contents: read`; checkout leaves no token behind. The guard refuses an
@@ -102,7 +102,7 @@ that nothing gets a chance to lock.
     a secret.
   - Proof: both runs green, seen on GitHub; the tests that WSL couldn't run are among
     them
-- [ ] **3. Check with real clients**
+- [x] **3. Check with real clients**
   - Files: `scripts/clients.ts`, `scripts/lib/`, `package.json`
   - Do: start each installed client in an empty folder, with only the demo connected
     and without the user's configuration, through a recorder. It judges the recorded
@@ -114,18 +114,18 @@ that nothing gets a chance to lock.
     no process of ours is left; Codex without the setting, where nothing may run
   - Proof: a run with both clients, its result in this plan; the recorder and the
     judging have tests with made-up recordings, one of them a failure
-- [ ] **4. Threat model**
+- [x] **4. Threat model**
   - Files: `docs/threat-model.md`
   - Proof: every "stopped" links to a test, which `docs-links` keeps true; every attack
     in the brief's section 3 has a row
-- [ ] **5. Audit of phase 1**
+- [x] **5. Audit of phase 1**
   - Files: `docs/audits/202612/`, with the `wiki-audit` skill
   - Do: an independent reviewer gets the code and the threat model, not our opinion.
     Serious findings are fixed here, each with a test; the rest get a phase.
   - Proof: the audit is `resolved`, or what is open has a place in the roadmap
-- [ ] **Docs:** how to connect Claude Code and Codex in `README.md`, with the one Codex
+- [x] **Docs:** how to connect Claude Code and Codex in `README.md`, with the one Codex
   setting and what it means; design decisions; `docs/development.md`
-- [ ] **Roadmap review:** phase 1 closed against its "done when"; phase 2 split into
+- [x] **Roadmap review:** phase 1 closed against its "done when"; phase 2 split into
   plans together with the owner
 
 ## Security
@@ -146,6 +146,22 @@ that nothing gets a chance to lock.
   by itself and can't count on a clean end.
 
 ## Changes while building
+
+- 2026-12-28: cancel also says that it reaches nothing outside (`openWorldHint` false).
+  Without that Codex still asked about it. The check with real clients found it.
+- 2026-12-28: two reviewers instead of one, each with half of the code. The report is
+  [the audit of phase 1](../../audits/202612/audit-20261228-phase-1.md): 19 findings, 1 of
+  them high, none gives authority or a secret away.
+- 2026-12-28: the test runner has tests of its own, after the audit found that it could
+  pass although tests had not run.
+- **Result with real clients,** `npm run clients` on Windows: Claude Code 2.1.358 passes 7
+  of 7, Codex 0.180.0 passes 8 of 8, in about half a minute. Neither sent
+  `notifications/cancelled`. Claude Code closes our input at the end; Codex doesn't, and
+  its end couldn't be recorded, but no process of ours was left.
+- **Result on GitHub:** Windows and Linux green with Node 26.15.1, including the two
+  tests that WSL couldn't run.
+- Each fix was undone in turn, 31 changes; the tests noticed all but three about the
+  clock, for which tests were added.
 
 ## Review notes
 
