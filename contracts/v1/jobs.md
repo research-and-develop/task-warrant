@@ -8,13 +8,13 @@ must pass the cases in [`tests/fixtures/v1/jobs.json`](../../tests/fixtures/v1/j
 
 Each call takes one object. All fields are required and no other field is accepted.
 
-| Call | Input | Answers besides `invalid` and `locked` |
+| Call | Input | Answers besides `invalid`, `locked` and `unavailable` |
 | --- | --- | --- |
 | `operations` | `{}` | `ok` with `operations` |
 | `plan` | a request such as that of [`host.disk_usage`](host.disk_usage.md#request) | `planned`, `denied` |
-| `run` | `plan_id` | a [job](#job), `denied`, `not_found`, `busy`, `unavailable` |
+| `run` | `plan_id` | a [job](#job), `denied`, `not_found`, `busy`, `unknown` |
 | `status` | `job_id` | a job, `not_found` |
-| `cancel` | `job_id` | a job, `not_found` |
+| `cancel` | `job_id` | a job, `not_found`, `unknown` |
 
 Every answer is an object with a `status`.
 
@@ -27,16 +27,35 @@ Every answer is an object with a `status`.
 | `denied` | not allowed; never says why | |
 | `not_found` | the id doesn't exist, has expired, or belongs to another client or an earlier session: never says which | |
 | `busy` | this client already runs as many jobs as it may | |
-| `unavailable` | the service can't keep a record of the job, so it was not started | |
+| `unavailable` | nothing was done | `reason`, see [below](#a-service-that-cant-be-reached) |
+| `unknown` | the connection was lost after asking: it may have been done | |
 
 - **`plan`** decides as the [operation's contract](host.disk_usage.md#decision) says.
 - **`run`** decides again. The first `run` of a plan starts one job. Every later one
   returns that same job, so a retry is always safe. To run something again, plan
   again. After `busy`, `denied` or `unavailable` the plan can be tried again until
   `expires_at`.
+- **`status`** may wait for the job to end before it answers.
 - **A lock** ends all jobs. Their ids are `not_found` in every later session.
 - Ids are 1 to 64 characters `A`–`Z`, `a`–`z`, `0`–`9`, `_`, `-`. They grant
   nothing. Times are UTC, ISO 8601 with exactly three decimals and `Z`.
+
+## A service that can't be reached
+
+An agent may be a process apart from the [service](service.md). Then these answers are
+possible too:
+
+| `reason` | Means |
+| --- | --- |
+| `not_running` | no service answers |
+| `not_accepted` | this client has no key that the service knows, or something else answers there |
+| `version` | the agent's side and the service are of different versions: restart both |
+| `too_many` | too many calls or connections of this client: wait a few seconds |
+| `not_recorded` | only for `run`: the service can't keep a record of the job, so it didn't start it |
+
+After `unknown` the same call again tells what happened, if it gives a job. Any other
+answer settles nothing about the first call, `unavailable` included: it only says that
+the second one did nothing. Then only the operator can find out. A client that comes back finds its plans and jobs as long as the session is the same.
 
 ## Job
 
@@ -64,7 +83,7 @@ The first `run` of a plan always answers `running`, and `cancel` on a running jo
 
 ## Demo environment
 
-Synthetic. One client may ask `host.disk_usage` for the mount `/` of these targets,
+Synthetic. Every client may ask `host.disk_usage` for the mount `/` of these targets,
 with at most four jobs at once:
 
 | Target | Does |
@@ -75,7 +94,7 @@ with at most four jobs at once:
 
 ## Fixture format
 
-Each case starts with a fresh demo environment and runs its `steps` in order.
+Each case starts with a client that has done nothing yet, in the demo environment, and runs its `steps` in order.
 
 - A step makes one `call` with `input`. `until: true` repeats it until the answer
   matches, for at most five seconds.

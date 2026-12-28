@@ -1,0 +1,34 @@
+import type { Clock } from '../core/jobs/waiting.ts';
+import type { Schema } from '../kit/schema/index.ts';
+import { type Connect, Conversation, type NotConnected } from './conversation.ts';
+import { lockAnswer, type LockAnswer, summaryAnswer, type Summary } from './operator-answers.ts';
+
+/** `no_answer`: somebody is there, and what they do now is not known. */
+export type Answered<T> = { readonly ok: true; readonly answer: T } | { readonly ok: false; readonly reason: NotConnected };
+
+const SUMMARY_MS = 5_000;
+/** Longer than a target may take to confirm that it stopped. */
+const LOCK_MS = 15_000;
+const LOCK_AGAIN_MS = 100;
+
+export const askSummary = (connect: Connect, clock: Clock): Promise<Answered<Summary>> => askOnce(connect, clock, 'summary', SUMMARY_MS, summaryAnswer);
+
+/** Asks again when the answer was lost: locking twice does no harm, and wrongly believing in a lock does. */
+export async function askLock(connect: Connect, clock: Clock, keepTryingMs: number): Promise<Answered<LockAnswer>> {
+  const giveUp = clock.now() + keepTryingMs;
+  let answered = await askOnce(connect, clock, 'lock', LOCK_MS, lockAnswer);
+  while (!answered.ok && answered.reason === 'no_answer' && clock.now() < giveUp) {
+    await new Promise<void>((resolve) => void clock.after(LOCK_AGAIN_MS, resolve));
+    answered = await askOnce(connect, clock, 'lock', LOCK_MS, lockAnswer);
+  }
+  return answered;
+}
+
+async function askOnce<T>(connect: Connect, clock: Clock, call: string, ms: number, schema: Schema<T>): Promise<Answered<T>> {
+  const talk = await Conversation.open(connect, clock);
+  if (typeof talk === 'string') return { ok: false, reason: talk };
+  const answer = await talk.ask(call, {}, { ms });
+  talk.close();
+  const checked = schema.parse(answer);
+  return checked.ok ? { ok: true, answer: checked.value } : { ok: false, reason: 'no_answer' };
+}

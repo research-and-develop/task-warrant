@@ -1,7 +1,7 @@
 /** JSON-RPC 2.0 as MCP uses it: what a line means, and how an answer is written. */
 import { parseJson } from '../../kit/json/index.ts';
 import { record, type UnknownRecord } from '../../kit/schema/index.ts';
-import type { Line } from './lines.ts';
+import type { Line } from '../../wire/index.ts';
 
 export type RequestId = string | number;
 

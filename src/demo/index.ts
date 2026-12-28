@@ -10,16 +10,18 @@ import { createService, DEFAULT_LIMITS, MemoryJournal, type OperatorSide, type R
 import { demoDiskUsage } from './disk-usage.ts';
 
 const ENVIRONMENT = 'demo';
-const CLIENT = 'agent-01';
+/** The one client when nobody says otherwise. */
+export const DEMO_CLIENT = 'agent-01';
 const HOURS_8 = 8 * 60 * 60_000;
 
 export interface Demo {
-  readonly client: ClientSide;
+  /** Everybody has the same targets, and nobody sees another's jobs. */
+  forClient(client: string): ClientSide;
   readonly operator: OperatorSide;
   readonly journal: MemoryJournal;
 }
 
-export function createDemo(runtime: Runtime = systemRuntime): Demo {
+export function createDemo(clients: readonly string[] = [DEMO_CLIENT], runtime: Runtime = systemRuntime): Demo {
   const now = () => runtime.now();
   const adapters = [demoDiskUsage(now)];
   const journal = new MemoryJournal(1_000);
@@ -32,13 +34,13 @@ export function createDemo(runtime: Runtime = systemRuntime): Demo {
     limits: DEFAULT_LIMITS,
   });
   const end = now() + HOURS_8;
-  const warrant: Warrant = {
-    id: 'demo-warrant',
-    client: CLIENT,
+  const warrants = clients.map((client): Warrant => ({
+    id: `demo-${client}`,
+    client,
     environment: ENVIRONMENT,
     end,
     allows: [{ operation: diskUsage.name, targets: ['web-01', 'slow-01', 'broken-01'], arguments: { mount: ['/'] } }],
-  };
-  service.operator.open(end, [warrant]);
-  return { client: service.forClient(CLIENT), operator: service.operator, journal };
+  }));
+  service.operator.open(end, warrants);
+  return { forClient: (client) => service.forClient(client), operator: service.operator, journal };
 }

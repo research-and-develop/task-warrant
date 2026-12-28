@@ -43,6 +43,25 @@ export function record(): Schema<UnknownRecord> {
   };
 }
 
+/** An object with any names, whose values are all of one kind. */
+export function dictionary<T>(item: Schema<T>): Schema<Readonly<Record<string, T>>> {
+  return {
+    jsonSchema: { type: 'object', additionalProperties: item.jsonSchema },
+    parse(value, path = '') {
+      if (!isRecord(value)) return invalid(path, 'an object');
+      const entries: [string, T][] = [];
+      const problems: Problem[] = [];
+      for (const [name, entry] of Object.entries(value)) {
+        // The name comes from the sender, so it is not repeated.
+        const parsed = item.parse(entry, `${path}.*`);
+        if (parsed.ok) entries.push([name, parsed.value]);
+        else problems.push(...parsed.problems);
+      }
+      return problems.length === 0 ? valid(Object.freeze(Object.fromEntries(entries))) : { ok: false, problems };
+    },
+  };
+}
+
 /** A plain object: not a list, not null, not an instance of a class. */
 function isRecord(value: unknown): value is UnknownRecord {
   if (typeof value !== 'object' || value === null) return false;

@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Roadmap
-updated: 2026-12-28
+updated: 2026-12-29
 scope: [planning]
 related: [project-brief, design, plan-20261228-contract-and-decisions, plan-20261228-service-and-fake-broker]
 ---
@@ -40,13 +40,13 @@ will change them.
 | 3 | [MCP server](plans/202612/plan-20261228-mcp-server.md), complete | `twarrant mcp --environment demo`: protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
 | 4 | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md), complete | a repeatable check with Claude Code and Codex, every check on Linux too, the threat model, and an independent audit of phase 1 |
 
-**Phase 2.** The first is written; the others stay a line until their turn:
+**Phase 2.** The second is written next; the others stay a line until their turn:
 
 | # | Plan for phase 2 | Delivers |
 | ---: | --- | --- |
-| 1 | [The service on its own](plans/202612/plan-20261228-separate-service.md), active | `twarrantd` runs apart from the agents; several clients connect, each known by something it can't just claim; a client that goes leaves the others alone; `twarrant status` and `lock` |
-| 2 | The audit log | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit` |
-| 3 | Sign-in | password and passkey on one page; `twarrant unlock` opens a session for chosen warrants |
+| 1 | [The service on its own](plans/202612/plan-20261228-separate-service.md), complete | `twarrantd` runs apart from the agents; several clients connect, each known by something it can't just claim; a client that goes leaves the others alone; `twarrant status` and `lock` |
+| 2 | The audit log | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
+| 3 | Sign-in | password and passkey on one page; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
 | 4 | Notices | the port for operator channels, with the command line as its first adapter |
 
 ## Kept in mind
@@ -90,3 +90,4 @@ A plan is not complete until the plans after it have been looked at again:
 | 2026-12-28 | [plan-20261228-service-and-fake-broker](plans/202612/plan-20261228-service-and-fake-broker.md) | Plan 3: is handed one client's object only, takes the input schemas from `src/core/jobs/client-side.ts`, runs the `jobs` cases over stdio, and locks when its input closes. Plan 4: the threat model includes a client that floods the journal. Phase 2: the audit log must survive that flood. Phase 3: a broker in its own process needs a proof other than the permit. Phases 4 to 6: unchanged |
 | 2026-12-28 | [plan-20261228-mcp-server](plans/202612/plan-20261228-mcp-server.md) | Plan 4: no longer builds the command, adds the Linux run with Node 26, and the threat model covers a client that stops reading. Phase 2: the client process and the service process both need the writer from `src/cli/stdio.ts`, so it moves to a shared place then; a client that goes must not lock the session of others; the tools already wait for each answer, so a connection fits in between; who the client is must be settled before `forClient`. Phases 3 to 6: unchanged |
 | 2026-12-28 | [plan-20261228-real-clients-and-threat-model](plans/202612/plan-20261228-real-clients-and-threat-model.md) | Phase 1 is complete: a real client gets its report, and locked, unauthorized and cancelled jobs are tested. Phase 2: a first split is proposed; warrants are checked strictly when a session opens; the audit log writes before it returns; the operator can see jobs that never confirmed their end; the service can't count on a clean end of a client, because Codex doesn't give one. Every phase: new ways in go into the threat model, and an audit ends the phase. Phases 3 to 6: unchanged |
+| 2026-12-29 | [plan-20261228-separate-service](plans/202612/plan-20261228-separate-service.md) | Plan 2: SQLite is already used for the lock of the service, so it is the first candidate for the log; the log has to answer what became of an `unknown` job, and which jobs never confirmed. Plan 3: warrants are chosen for named agents at the unlock, so that an agent that makes itself a key gains nothing; the demo no longer has to be restarted after a lock; the sign-in can't come over the pipe alone, because every program of the account can read the operator's key. Plan 4: unchanged. Phase 3: a service that is killed must not leave scripts running. Phase 4: the protected mode moves the folder and the start of the service out of the account. Phases 5 and 6: an update must work while old agents still run, which `lock` and the `version` answer allow |

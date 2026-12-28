@@ -1,6 +1,9 @@
-import type { Demo } from '../demo/index.ts';
-import { LineReader, McpServer, Outbox } from '../mcp/protocol/index.ts';
-import { type Clock, createTools, INSTRUCTIONS } from '../mcp/tools.ts';
+import type { AgentSide } from '../core/jobs/agent-side.ts';
+import type { Clock } from '../core/jobs/waiting.ts';
+import { McpServer } from '../mcp/protocol/index.ts';
+import { createTools, INSTRUCTIONS } from '../mcp/tools.ts';
+import { LineReader, Outbox } from '../wire/index.ts';
+import { systemClock } from './clock.ts';
 import { packageVersion } from './package-version.ts';
 import type { Stdio } from './stdio.ts';
 
@@ -10,34 +13,27 @@ const LIMITS = { pace: { burst: 50, perSecond: 10 }, callsInProgress: 32 };
 /** How long the last answers may take to get out. */
 const LAST_WORDS_MS = 1_000;
 
-const steady: Clock = {
-  now: () => performance.now(),
-  after(ms, run) {
-    const timer = setTimeout(run, ms);
-    return () => {
-      clearTimeout(timer);
-    };
-  },
-};
-
 export type Why = 'client-gone' | 'unexpected';
 
-/**
- * Serves one MCP client until it goes, then locks. That is right only for an
- * environment that belongs to this one client, as the demo does.
- */
-export async function serveMcp({ client, operator }: Pick<Demo, 'client' | 'operator'>, stdio: Stdio, clock: Clock = steady): Promise<Why> {
-  const { server, outbox, ended, failed } = connect(client, stdio, clock);
+export interface Served {
+  readonly agent: AgentSide;
+  /** The client is gone. Only an environment of its own may be locked here. */
+  leave(): Promise<unknown>;
+}
+
+/** Serves one MCP client until it goes. */
+export async function serveMcp({ agent, leave }: Served, stdio: Stdio, clock: Clock = systemClock): Promise<Why> {
+  const { server, outbox, ended, failed } = connect(agent, stdio, clock);
   const why = await ended;
   server.close();
   stdio.stopReading();
-  await operator.lock();
+  await leave();
   if (!(await within(LAST_WORDS_MS, outbox.idle()))) stdio.kill();
   // Something can also go wrong while it ends.
   return failed() ? 'unexpected' : why;
 }
 
-function connect(client: Demo['client'], stdio: Stdio, clock: Clock) {
+function connect(agent: AgentSide, stdio: Stdio, clock: Clock) {
   const { promise: ended, resolve: end } = Promise.withResolvers<Why>();
   const clientGone = () => {
     end('client-gone');
@@ -50,7 +46,7 @@ function connect(client: Demo['client'], stdio: Stdio, clock: Clock) {
     name: 'taskwarrant',
     version: packageVersion(),
     instructions: INSTRUCTIONS,
-    tools: createTools(client, clock),
+    tools: createTools(agent),
     limits: LIMITS,
     now: () => clock.now(),
     send: (line) => {
@@ -77,7 +73,7 @@ function connect(client: Demo['client'], stdio: Stdio, clock: Clock) {
 /** Whether `work` was done in time. */
 function within(ms: number, work: Promise<void>): Promise<boolean> {
   return new Promise((resolve) => {
-    const cancel = steady.after(ms, () => {
+    const cancel = systemClock.after(ms, () => {
       resolve(false);
     });
     void work.then(() => {

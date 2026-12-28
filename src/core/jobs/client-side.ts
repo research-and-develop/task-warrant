@@ -25,13 +25,19 @@ export interface OfferedOperation {
 
 export type PlanAnswer = { readonly status: 'planned'; readonly plan_id: string; readonly expires_at: string } | Refusal;
 
-export type RunAnswer = JobView | Refusal | NotFound | { readonly status: 'busy' } | { readonly status: 'unavailable' };
+export type RunAnswer = JobView | Refusal | NotFound | { readonly status: 'busy' } | NotRecorded;
 
 export type JobAnswer = JobView | NotNow | NotFound;
 
 export type JobView = JobState & { readonly job_id: string; readonly operation: string; readonly target: string };
 
 type NotNow = Exclude<Refusal, { readonly status: 'denied' }>;
+
+/** The service can't keep a record of the job, so it was not started. */
+export interface NotRecorded {
+  readonly status: 'unavailable';
+  readonly reason: 'not_recorded';
+}
 
 /** The same for an id of somebody else, an expired one and one that never existed. */
 export interface NotFound {

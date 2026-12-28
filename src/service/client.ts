@@ -83,7 +83,7 @@ export class ServiceClient implements ClientSide {
     if (!decision.allowed) return this.#refuseDecision('run', decision);
     if (this.#runningJobs() >= this.#tools.limits.runningJobs) return this.#refuse('run', 'busy', { status: 'busy' });
     const job = new Job(this.#tools.runtime.newId(), decision.permit, decision.permit.decidedAt, this.#tools);
-    if (!this.#tools.recorder.tryRecord({ type: 'job-started', warrantId: decision.permit.warrantId, ...job.facts })) return { status: 'unavailable' };
+    if (!this.#tools.recorder.tryRecord({ type: 'job-started', warrantId: decision.permit.warrantId, ...job.facts })) return { status: 'unavailable', reason: 'not_recorded' };
     if (this.#work() !== work) {
       // Recording took time or led to a lock: the permission is gone, so nothing starts.
       this.#tools.recorder.note({ type: 'job-ended', status: 'cancelled', problem: null, ...job.facts });

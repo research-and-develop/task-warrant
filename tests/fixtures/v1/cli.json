@@ -52,6 +52,62 @@
       "stderr": { "matches": "^twarrant mcp: [^\\n]*--environment demo\\n$" }
     },
     {
+      "name": "status has a usage line",
+      "args": ["status", "--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrant status " },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "clients shows its arguments in the usage line",
+      "args": ["clients", "-h"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrant clients <add\\|remove\\|list> \\[name\\]" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "clients does not guess what to do",
+      "args": ["clients"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant clients: [^\\n]+\\n$" }
+    },
+    {
+      "name": "clients refuses a name that is none",
+      "args": ["clients", "add", "../operator"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant clients: [^\\n]+\\n$" }
+    },
+    {
+      "name": "a folder must be a full path",
+      "args": ["status", "--data", "relative"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant status: [^\\n]*--data[^\\n]*\\n$" }
+    },
+    {
+      "name": "an empty option is a mistake",
+      "args": ["lock", "--data", ""],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant lock: [^\\n]*--data[^\\n]*\\n$" }
+    },
+    {
+      "name": "lock takes no argument",
+      "args": ["lock", "now"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant lock: [^\\n]*now[^\\n]*\\n$" }
+    },
+    {
+      "name": "mcp needs an agent or the demo, not both",
+      "args": ["mcp", "--client", "a", "--environment", "demo"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant mcp: [^\\n]+\\n$" }
+    },
+    {
       "name": "an option given twice",
       "args": ["mcp", "--environment", "production", "--environment", "demo"],
       "exitCode": 2,

@@ -7,8 +7,9 @@ infrastructure within limits a person sets. A **warrant** is a time-limited
 grant for named operations on named targets, and a trusted service checks it on
 every call. Credentials stay with the service.
 
-**Status: early.** An AI agent can connect over MCP and run one operation, a disk
-report, on made-up servers. There is no sign-in, no vault and no real target yet. Do
+**Status: early.** AI agents can connect over MCP and run one operation, a disk
+report, on made-up servers. You can see how much is going on and lock everything. There
+is no sign-in, no vault and no real target yet. Do
 not use it to protect anything.
 
 ## Try it
@@ -21,20 +22,37 @@ npm run build
 node dist/cli/index.js --help
 ```
 
-### With an agent
+### With your agents
 
-The demo is an MCP server. In a folder of your choice:
+Give each agent a key, then start the service in a terminal of its own and leave it open:
+
+```sh
+node dist/cli/index.js clients add claude
+node dist/cli/index.js clients add codex
+node dist/daemon/index.js --environment demo
+```
+
+Tell the agents where it is, in another terminal:
 
 ```sh
 # Claude Code
-claude mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --environment demo
+claude mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --client claude
 # Codex
-codex mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --environment demo
+codex mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --client codex
 ```
 
 (Replace `$PWD` by this folder if you are elsewhere.) Then ask for the disk usage of
 `web-01`. The other servers are `slow-01`, which never answers, and `broken-01`, which
-fails. All of it is synthetic.
+fails. All of it is synthetic. Meanwhile, from any terminal:
+
+```sh
+node dist/cli/index.js status
+node dist/cli/index.js lock
+```
+
+After a lock, start the service again to go on; an unlock comes with the sign-in. For a
+quick try without a service or a key, use `mcp --environment demo` instead of
+`mcp --client <name>`.
 
 **Codex asks you before each job.** That is right: the same tool will one day start
 things that change a server. Once you trust the warrants more than the question, for

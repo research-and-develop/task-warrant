@@ -1,9 +1,11 @@
 /**
- * Checks the demo with the real clients that are installed: `npm run clients`,
- * after a build. They must be signed in, and this uses their quota. Nothing of
- * the user's settings is read or changed, and nothing recorded is kept.
+ * Checks the real clients that are installed, all with one service that runs for
+ * this check only: `npm run clients`, after a build. They must be signed in, and
+ * this uses their quota. Nothing of the user's settings or of a service of theirs
+ * is read or changed, and nothing recorded is kept.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,6 +23,8 @@ const START = `${TOOLS_ONLY} List the operations, then plan and run host.disk_us
 const WAIT = `${START} Look at its status again and again until it has ended.`;
 
 const work = mkdtempSync(path.join(tmpdir(), 'twarrant-clients-'));
+const DATA = path.join(work, 'data');
+const TWARRANT = path.join(ROOT, 'dist', 'cli', 'index.js');
 let runs = 0;
 let failures = 0;
 
@@ -42,8 +46,8 @@ function start(client: Client, command: readonly [string, ...string[]], prompt: 
   const file = path.join(work, String(runs), 'recording.jsonl');
   mkdirSync(folder, { recursive: true });
   const recorder = path.join(ROOT, 'scripts', 'lib', 'mcp-recorder.ts');
-  const demo = [path.join(ROOT, 'dist', 'cli', 'index.js'), 'mcp', '--environment', 'demo'];
-  const server = [process.execPath, recorder, file, process.execPath, ...demo] as const;
+  const agent = [TWARRANT, 'mcp', '--client', client.id, '--data', DATA];
+  const server = [process.execPath, recorder, file, process.execPath, ...agent] as const;
   const [executable, ...first] = command;
   const child = spawn(executable, [...first, ...client.arguments(server, prompt, mayRun)], { cwd: folder, stdio: 'ignore' });
   const timer = setTimeout(() => child.kill('SIGKILL'), CONVERSATION_MS);
@@ -118,11 +122,26 @@ async function check(client: Client): Promise<void> {
   await Promise.all([conversation(client, command), killedWhileWaiting(client, command), ...(client.asksFirst ? [withoutPermission(client, command)] : [])]);
 }
 
+/** The service that all clients share, once it says that it serves. */
+async function startService(): Promise<ChildProcess> {
+  for (const { id } of CLIENTS) execFileSync(process.execPath, [TWARRANT, 'clients', 'add', id, '--data', DATA], { stdio: 'ignore' });
+  const service = spawn(process.execPath, [path.join(ROOT, 'dist', 'daemon', 'index.js'), '--environment', 'demo', '--data', DATA], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await once(service.stdout, 'data', { signal: AbortSignal.timeout(GONE_MS) });
+  return service;
+}
+
+let service: ChildProcess | null = null;
 try {
-  if (!existsSync(path.join(ROOT, 'dist', 'cli', 'index.js'))) throw new Error('dist/ is missing: run "npm run build" first');
+  if (!existsSync(TWARRANT)) throw new Error('dist/ is missing: run "npm run build" first');
+  service = await startService();
   await Promise.all(CLIENTS.map(check));
+  console.log(execFileSync(process.execPath, [TWARRANT, 'status', '--data', DATA], { encoding: 'utf8' }).trim().replaceAll(/^/gm, '     service: '));
   console.log(runs === 0 ? 'nothing was checked' : `${failures} failed`);
   if (runs === 0 || failures > 0) process.exitCode = 1;
 } finally {
+  if (service !== null && service.exitCode === null) {
+    service.kill('SIGKILL');
+    await once(service, 'exit');
+  }
   rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

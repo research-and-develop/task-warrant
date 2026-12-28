@@ -11,9 +11,9 @@ export function printUsage(io: CliIo, commands: readonly CliCommand[]): void {
   io.out('  --help     show this help, or the help of a command');
 }
 
-export function printCommandUsage(io: CliIo, command: CliCommand): void {
-  const options = Object.entries(command.options).map(([name, { type }]) => (type === 'string' ? ` --${name} <${name}>` : ` [--${name}]`));
-  io.out(`usage: twarrant ${command.name}${options.join('')}`);
+export function printCommandUsage(io: CliIo, title: string, command: CliCommand): void {
+  const options = Object.entries(command.options).map(([name, { type }]) => ` [--${name}${type === 'string' ? ` <${name}>` : ''}]`);
+  io.out(`usage: ${title}${command.takes === undefined ? '' : ` ${command.takes}`}${options.join('')}`);
   io.out('');
   io.out(`  ${command.summary}`);
 }

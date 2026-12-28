@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { type Line, LineReader } from '../../../../src/mcp/protocol/index.ts';
+import { type Line, LineReader } from '../../../src/wire/index.ts';
 
 function reader(maxBytes = 100) {
   const lines: (string | null)[] = [];

@@ -12,7 +12,8 @@
     "packageManager": { "name": "npm", "version": ">=11.18.0 <12", "onFail": "error" }
   },
   "bin": {
-    "twarrant": "dist/cli/index.js"
+    "twarrant": "dist/cli/index.js",
+    "twarrantd": "dist/daemon/index.js"
   },
   "files": [
     "dist/"

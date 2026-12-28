@@ -1,9 +1,9 @@
 ---
 type: plan
 title: The service on its own
-status: active
+status: complete
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 scope: [service, cli, mcp, security]
 related: [roadmap, design, threat-model, audit-20261228-phase-1]
 ---
@@ -143,37 +143,37 @@ audit log of plan 2 will.
 
 ## Tasks
 
-- [ ] **1. The pipe and the folder** (first, because it carries the most risk)
+- [x] **1. The pipe and the folder** (first, because it carries the most risk)
   - Files: `src/local/`, guards
   - Do: as above
   - Proof on Windows and on Linux with Node 26: ten starts at once over a file left by a
     crash, many times, never two services; a wrong key, a false service and a silent one;
     100 connections that say nothing, and a lock gets through; modes of files; the group
     and the cipher that were agreed on
-- [ ] **2. Two ends**
+- [x] **2. Two ends**
   - Files: `src/wire/`, `src/link/`, `src/mcp/tools.ts`, `contracts/v1/jobs.md`
   - Do: move the three modules; the format; `ClientSide` with answers that come later;
     waiting and limits in the service; the two new answers
   - Proof: `jobs.json` through both ends in memory; random and damaged lines; `lock` from a
     client's connection; a connection lost before, during and after `run`; another version
-- [ ] **3. `twarrantd`**
+- [x] **3. `twarrantd`**
   - Files: `src/daemon/`, `package.json`, `src/demo/`
   - Do: locks and ends on SIGINT, SIGTERM, SIGHUP and SIGBREAK. The demo gives its warrant
     to every client that has a key when it starts.
   - Proof as processes, each with its own `--data`: two agents see only their own; one is
     killed, floods or stops reading while the other works; the service is killed and
     started again while an agent stays connected
-- [ ] **4. The commands**
+- [x] **4. The commands**
   - Files: `src/cli/`, contracts and fixtures
   - Do: `mcp --client`, `status`, `lock`, `clients add|list|remove`; a command can take
     arguments. `lock` ends with 0 when everything is locked and warns with the number of
     jobs that did not confirm; without a service, `status` and `lock` end with 1.
   - Proof: contract cases; `mcp.json` and `jobs.json` also through the service; a lock
     during a job of another process
-- [ ] **5. Try to break it:** remove each check in turn; random bytes before and inside
+- [x] **5. Try to break it:** remove each check in turn; random bytes before and inside
   TLS; both real clients through the service, in `npm run clients`
-- [ ] **Docs:** contracts, design, threat model with the pipe as a new way in, `README.md`
-- [ ] **Roadmap review:** pending plans and phases checked against what was learned
+- [x] **Docs:** contracts, design, threat model with the pipe as a new way in, `README.md`
+- [x] **Roadmap review:** pending plans and phases checked against what was learned
 
 ## Not in this plan
 
@@ -185,6 +185,18 @@ audit log of plan 2 will.
 - Starting at login, another account for the service: phase 4
 
 ## Changes while building
+
+- **At the door:** 64 places instead of 16, and one more set for each name whose key was
+  asked for. With 16, most locks failed against a flood; with 64, none did.
+- **Connections:** 16 per agent, 128 for all agents. The operator is never turned away.
+- **`lock` has no limit on calls** and tries for 30 seconds. It says "nothing to lock"
+  only if nobody is there at all.
+- **A kept TLS session** lets a client in on Linux without its key being asked for. Such
+  a connection has no name and is closed.
+- `src/daemon` and `src/cli` may import `src/core`, for the waiting they share.
+- The integration tests need no `node:net`. The floods run in `tests/unit`, where a test
+  can hold a key.
+- The operator's two messages may get more fields, but never lose or change one.
 
 ## Review notes
 
@@ -198,7 +210,20 @@ audit log of plan 2 will.
 - **Round 3, the answers tried out:** the SQLite lock and TLS with a shared key replace a
   file check and a home-made proof, which the [brief](../../project-brief.md) forbids.
   An unknown name must fail like a wrong key; the first try told them apart.
-- **Not tried:** Node 26 on Linux (task 1, on GitHub); another account on the same
-  computer; what Windows does when the terminal is closed (task 3).
+- **After building, another reviewer read the code:** 5 findings, all fixed. Asking for the
+  status in a loop kept a lock out; a hanging service was reported as absent; with
+  `NODE_TLS_REJECT_UNAUTHORIZED=0` a certificate would have passed for the key; a
+  waiting lock could lose its answer; an agent could take the second answer after
+  `unknown` for the first.
+- **Each protection removed in turn,** over 120 changes: 30 of the first 111 went
+  unnoticed, which led to more tests. Now two do, and both protect twice.
+- **Random bytes** for nine seconds, before and inside TLS, on both systems: nothing
+  uncaught, and another agent was served all the while.
+- **Claude Code and Codex** at the same time through one service: 15 of 15 checks.
+- **Found beside the way:** `JSON.parse` in Node 24.13.0 and 24.16.0 sometimes returns a
+  wrong key when keys contain escaped characters. 24.24.0 and 26.15.1 don't.
+- **Not tried:** another account on the same computer; what Windows does when the
+  terminal is closed. A service that dies without locking takes the demo's jobs with it,
+  so this matters from phase 3 on.
 
 **Confirmed** by the owner on 2026-12-28, all six decisions.

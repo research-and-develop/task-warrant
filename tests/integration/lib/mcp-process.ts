@@ -1,11 +1,11 @@
-/** `twarrant mcp --environment demo` as a child process, with full control over both pipes. */
+/** `twarrant mcp` as a child process, with full control over both pipes. */
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
 import type { JsonObject } from '../../lib/matching.ts';
 import type { Peer } from '../../lib/mcp-cases.ts';
-import { commandUnderTest } from './executable.ts';
+import { type Command, commandUnderTest, emptyEnvironment } from './executable.ts';
 
 const TOO_LONG_MS = 20_000;
 
@@ -23,16 +23,17 @@ export interface McpProcess extends Peer {
 }
 
 interface Options {
-  readonly command?: readonly [string, ...string[]];
+  readonly command?: Command;
+  /** Left out: a demo of its own. */
+  readonly args?: readonly string[];
   readonly env?: NodeJS.ProcessEnv;
   /** False: nobody reads what it writes. */
   readonly read?: boolean;
 }
 
-export function startMcp({ command = commandUnderTest(), env = {}, read = true }: Options = {}): McpProcess {
+export function startMcp({ command = commandUnderTest(), args: options = ['--environment', 'demo'], env = {}, read = true }: Options = {}): McpProcess {
   const [executable, ...args] = command;
-  const base = process.platform === 'win32' ? { SystemRoot: process.env['SystemRoot'] } : {};
-  const child = spawn(executable, [...args, 'mcp', '--environment', 'demo'], { cwd: tmpdir(), env: { ...base, ...env }, stdio: 'pipe' });
+  const child = spawn(executable, [...args, 'mcp', ...options], { cwd: tmpdir(), env: { ...emptyEnvironment(), ...env }, stdio: 'pipe' });
   const { stdin, stdout, stderr } = child;
   // It may be gone while we still write.
   stdin.on('error', () => {});

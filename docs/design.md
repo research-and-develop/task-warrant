@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Design
-updated: 2026-12-28
+updated: 2026-12-29
 scope: [architecture, decisions, modules]
 related: [project-brief, roadmap, development, plan-20261228-contract-and-decisions]
 ---
@@ -28,12 +28,16 @@ and a new folder under `src/` fails until it has an entry there.
 | --- | --- | --- | --- |
 | `src/kit` | nothing, not even another module of the kit | none | [Reusable modules](#modules): another project can take one folder alone |
 | `src/core` | `src/kit` | none | Decisions are pure functions over plain data, so a test can replay each one and another implementation can copy them |
+| `src/wire` | nothing | none | Lines, a queue for a slow reader, and a pace: what both sides of a connection need. Apart from the kit, which has to do without `TextDecoder` |
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
 | `src/demo` | all of the above | none | Connects the service to synthetic targets. It opens its own session, so it must have no way to anything real |
-| `src/mcp/protocol` | `src/kit` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with `src/kit` |
-| `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the object of one client. It belongs to the untrusted side, so it can't see the service or the broker |
-| `src/cli` | `src/kit`, `src/mcp`, `src/mcp/protocol`, `src/demo` | `node:fs`, `node:util` | The executable: reads its own package file, prints, and connects an MCP client with an environment |
+| `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
+| `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
+| `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
+| `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket, and only on this machine |
+| `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
+| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
 `tests/lib` holds what unit and integration tests share about the contracts. It
@@ -73,7 +77,7 @@ run code beside the credentials.
 it, its shape is a guess.
 
 `src/kit` holds what knows nothing about warrants: `json` (strict parsing),
-`schema` (checks and JSON Schema) and `text` (safe terminal output). Others use a
+`schema` (checks and JSON Schema), `text` (safe terminal output) and `time`. Others use a
 module only through its `index.ts`. They become packages of their own when a
 second project needs one. Guard: `layering`.
 
@@ -134,10 +138,46 @@ What a client sees is in the [contract](../contracts/v1/mcp.md). Behind it:
 - **The way out.** A stuck write also blocks `process.exit`. After a second of grace
   the process kills itself.
 - **Arguments are checked once,** by the client's object. The tools only describe them.
-- **Waiting for a job** is asking the client's object again every 100 ms. So a lock is
-  noticed like any other change, and the service needs no second way to report one.
-- **Only an environment of its own is locked when the client goes.** That is right for
-  the demo and wrong for a service that others use too (phase 2).
+- **Waiting for a job** is asking the client's object again every 100 ms, in the process
+  where that object is. So a lock is noticed like any other change, and the service needs
+  no second way to report one.
+- **Only an environment of its own is locked when the client goes.** With a service, the
+  jobs go on, and an agent that comes back finds them.
+
+## Between the agents and the service
+
+What a user sees is in the [contract](../contracts/v1/service.md). Behind it, all tried on
+2026-12-28 with Node 26.15.1 on Windows and 24.16.0 on Linux:
+
+- **A local pipe with TLS 1.3 and a shared key.** Both sides prove that they have the key
+  and never send it, so a program that takes the name of the service learns nothing. One
+  suite only: `TLS_CHACHA20_POLY1305_SHA256` with `X25519MLKEM768`. The brief forbids a
+  proof of our own, and Node offers no AES-256 with shared keys.
+- **A name counts only if its key was asked for on that very connection.** On Linux, TLS
+  lets a client in with a session kept from before, without asking, also after its key
+  was removed. Such a connection has no name and is closed.
+- **The key files are the list of agents.** The service looks at the file before each
+  call, so removing a key needs no message to the service.
+- **One service per folder,** held by an SQLite lock. Two that both clean up after a crash
+  would otherwise both run on Linux, and a lock would reach only one. The system frees
+  the lock when its process dies, so nobody has to judge whether a leftover is alive.
+- **An open connection proves nothing.** It also opens while a service is suspended or
+  dying. So the first answer counts, and has five seconds.
+- **At the door,** 64 strangers have a place, and so has each name whose key was asked
+  for. The oldest makes room. Against 900 connections that came again and again, every
+  lock got through, the slowest after 3.3 seconds; with 16 places many did not.
+- **A lock is never refused for asking too often,** and asks again when its answer is
+  lost. Any program of the account can ask for the status in a loop, and that must not
+  keep a lock out.
+- **Limits count in the service and per name.** Those in `twarrant mcp` only protect the
+  process itself: an agent can leave it out.
+- **The operator's two calls never change,** nor does the way to say them. After an
+  update, the new `twarrant lock` still has to stop the old service. An agent instead
+  greets with the number of the format, and is told when it doesn't fit.
+- **`unknown` is an answer.** When the connection breaks after a `run`, nobody knows
+  whether the job started. Saying "not started" would make an agent run it twice.
+- **The service writes nothing while it serves.** A Windows terminal in which somebody
+  marks text takes no output, and that would hold up the lock.
 
 ## Words
 
@@ -186,6 +226,12 @@ chosen while building and can be changed cheaply.
 | A job that can't be recorded doesn't start; a lock never waits for the record (2026-12-28) | The audit log of phase 2 is built in from the start |
 | The vault has a simple and a protected mode (2026-12-28) | Setup stays easy, and nobody mistakes the easy mode for the safe one |
 | Three levels per target: look, operate, full (2026-12-28) | Agents can work alone, and the operator decides where they may do anything |
+| The service is started by hand until the protected mode exists (2026-12-28) | An agent must not start it: it would run in the agent's process tree, with its environment |
+| Each agent has a key; the same name is the same client (2026-12-28) | Agents can't be mixed up by mistake. Under one account, a key can't stop a program that looks for it |
+| Jobs go on when their agent leaves (2026-12-28) | Otherwise each restart of an agent would throw work away |
+| Without a service the tools stay and say so (2026-12-28) | An agent that runs for months survives a restart of the service |
+| `lock` and `status` never need a sign-in; `status` shows only numbers (2026-12-28) | A lock only takes away, and an agent with a shell can ask for the status too |
+| Everything of a service is in one folder, `~/.taskwarrant` (2026-12-28) | One place to look, to back up and to remove |
 | `src/cli/` is a folder with one file per command | Commands will grow; small modules are a standing rule |
 | Repository rules are tests over the syntax tree, no linter (*default*) | No extra packages, and a rule can explain itself and prove that it bites |
 | `node:test`, compiled with plain `tsc`, no bundler (*default*) | The packed files map one to one to the sources, which makes them reviewable |

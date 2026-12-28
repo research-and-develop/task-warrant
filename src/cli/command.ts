@@ -13,6 +13,8 @@ export interface CliProcess {
 export interface CommandCall extends CliProcess {
   /** The options as given, checked against the command's `options`. */
   readonly options: Readonly<Record<string, unknown>>;
+  /** What stands there without a name. Always empty unless the command `takes` something. */
+  readonly args: readonly string[];
 }
 
 /** One `twarrant <name>` command: one file in ./commands, one entry in its index. */
@@ -20,5 +22,7 @@ export interface CliCommand {
   readonly name: string;
   readonly summary: string;
   readonly options: ParseArgsOptionsConfig;
+  /** Its arguments without a name, as the usage line shows them. Left out: it takes none. */
+  readonly takes?: string;
   run(call: CommandCall): ExitCode | Promise<ExitCode>;
 }

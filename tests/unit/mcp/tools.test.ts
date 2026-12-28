@@ -3,12 +3,13 @@ import { getEventListeners } from 'node:events';
 import { it } from 'node:test';
 
 import type { ClientSide } from '../../../src/core/jobs/client-side.ts';
+import { waitingSide } from '../../../src/core/jobs/waiting.ts';
 import { createTools } from '../../../src/mcp/tools.ts';
-import { planned, request, setUp as setUpService, settle, started } from '../service/fakes.ts';
+import { clockOf, planned, request, setUp as setUpService, settle, started } from '../service/fakes.ts';
 
 function setUp(limits = {}) {
   const service = setUpService({ limits: { jobMs: 60_000, ...limits } });
-  const tools = createTools(service.client, service.runtime);
+  const tools = createTools(waitingSide(service.client, clockOf(service.runtime)));
   const call = (name: string, args: object, signal = new AbortController().signal) => {
     const tool = tools.find((candidate) => candidate.name === `twarrant_${name}`) ?? assert.fail(name);
     return tool.call({ ...args }, signal);
@@ -129,7 +130,7 @@ it('it asks every 100 ms, holds one listener at a time, and never asks for someb
     return { status: 'running', job_id: 'x', operation: 'host.disk_usage', target: 'web-01' };
   };
   const other = () => assert.fail('only status is asked');
-  const tool = createTools({ operations: other, plan: other, run: other, status, cancel: other }, runtime).find(({ name }) => name === 'twarrant_jobs_status');
+  const tool = createTools(waitingSide({ operations: other, plan: other, run: other, status, cancel: other }, clockOf(runtime))).find(({ name }) => name === 'twarrant_jobs_status');
   const request = new AbortController();
   const answer = tool?.call({ job_id: 'x' }, request.signal);
   await settle();

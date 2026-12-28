@@ -9,10 +9,10 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| active | [The service on its own](plans/202612/plan-20261228-separate-service.md) | service, cli, mcp, security | 2026-12-28 |
 | complete | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md) | contract, policy, input | 2026-12-28 |
 | complete | [MCP server](plans/202612/plan-20261228-mcp-server.md) | mcp, protocol, cli | 2026-12-28 |
 | complete | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md) | mcp, security, tooling | 2026-12-28 |
+| complete | [The service on its own](plans/202612/plan-20261228-separate-service.md) | service, cli, mcp, security | 2026-12-29 |
 | complete | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md) | service, jobs, broker | 2026-12-28 |
 
 ## Audits
@@ -25,11 +25,11 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Title | Topics | Updated |
 | --- | --- | --- |
-| [Design](design.md) | architecture, decisions, modules | 2026-12-28 |
-| [Development](development.md) | tooling, testing | 2026-12-28 |
+| [Design](design.md) | architecture, decisions, modules | 2026-12-29 |
+| [Development](development.md) | tooling, testing | 2026-12-29 |
 | [Project brief](project-brief.md) | product, security | 2026-12-24 |
-| [Roadmap](roadmap.md) | planning | 2026-12-28 |
-| [Threat model](threat-model.md) | security | 2026-12-28 |
+| [Roadmap](roadmap.md) | planning | 2026-12-29 |
+| [Threat model](threat-model.md) | security | 2026-12-29 |
 | [Documentation conventions](wiki-conventions.md) | docs, skills | 2026-12-28 |
 
 ## Contracts
@@ -40,3 +40,4 @@ Work in progress comes first. How documents are named and labelled is in the
 | [Operation host.disk_usage, contract v1](../contracts/v1/host.disk_usage.md) |
 | [Jobs, contract v1](../contracts/v1/jobs.md) |
 | [MCP server, contract v1](../contracts/v1/mcp.md) |
+| [The service, contract v1](../contracts/v1/service.md) |

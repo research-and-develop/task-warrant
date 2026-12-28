@@ -1,6 +1,7 @@
 # MCP server, contract v1
 
-What an AI agent's client gets from `twarrant mcp --environment demo`. Any
+What an AI agent's client gets from `twarrant mcp`: with `--client <name>` through the
+[service](service.md), with `--environment demo` from a demo of its own. Any
 implementation must pass the cases in
 [`tests/fixtures/v1/mcp.json`](../../tests/fixtures/v1/mcp.json)
 ([how they are matched](#fixture-format)) and those of the [jobs contract](jobs.md),
@@ -20,8 +21,9 @@ written to stdout. Answers come in any order; the `id` says which is which.
 A request that names no version before `initialize` is an error, except `ping`.
 Who the client says it is changes nothing: a name grants nothing.
 
-The process ends when stdin ends or its output can no longer be written. It then
-locks the demo session, which stops all jobs, waits for that, and exits with code 0.
+The process ends when stdin ends or its output can no longer be written. A demo of its
+own is then locked, which stops all jobs, and the process waits for that. With a service,
+the jobs go on to their own end. Either way it exits with code 0.
 A client that leaves more than 8 MiB of answers unread counts as gone too. If the
 last answers can't be written within a second, the process is killed, and its exit
 status says nothing.
@@ -60,7 +62,10 @@ version in `_meta`. Unknown fields of a message and unknown notifications are ig
 - **Cancelling a request** means that no answer comes. It never cancels a job.
 - **Too many calls:** a client can make 50 calls at once and then 10 per second, and
   have 32 without an answer. A call beyond that does nothing and gets `isError` with
-  a text and no `structuredContent`.
+  a text and no `structuredContent`. A service counts the same for all processes of one
+  client together, and then answers `unavailable` with `too_many`.
+- **Without a service** the tools stay, answer `unavailable`, and work again as soon as
+  it is there.
 
 ## Errors
 
@@ -79,7 +84,7 @@ reworded within v1; codes may not change.
 
 ## Fixture format
 
-Each case is one connection to a new process. Each step of `exchange` sends one line
+Each case is one connection to a new process, as a client that has done nothing yet. Each step of `exchange` sends one line
 and waits for the messages in `receive`; at the end stdin closes, and nothing more may
 have come.
 

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { LineReader, McpServer, type Tool, type ToolAnswer } from '../../../../src/mcp/protocol/index.ts';
+import { McpServer, type Tool, type ToolAnswer } from '../../../../src/mcp/protocol/index.ts';
+import { LineReader } from '../../../../src/wire/index.ts';
 import { settle } from '../../service/fakes.ts';
 
 interface Sent {

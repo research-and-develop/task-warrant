@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { integer, list, literal, object, record, type Schema, string } from '../../../../src/kit/schema/index.ts';
+import { anything, choice, dictionary, integer, list, literal, object, oneOf, record, type Schema, string } from '../../../../src/kit/schema/index.ts';
 
 const word = string({ maxLength: 3, pattern: '^\\p{L}+$', description: 'letters' });
 const size = integer({ min: 0, max: 10 });
@@ -19,6 +19,13 @@ const cases: readonly (readonly [kind: string, schema: Schema<unknown>, good: re
   ['object', point, [{ x: 1, y: 2 }, Object.assign(Object.create(null), { x: 1, y: 2 })], [
     {}, { x: 1 }, { x: 1, y: '2' }, { x: 1, y: 2, z: 3 }, { x: 1, y: undefined }, inherited, withSymbol, [1, 2], null, 'x', new Map(),
     JSON.parse('{"x":1,"y":2,"__proto__":{}}'), { x: 1, y: 2, constructor: 1 },
+  ]],
+  ['one of', oneOf('a', 'b'), ['a', 'b'], ['c', '', 'A', null, undefined, ['a'], 0]],
+  ['nothing', literal(null), [null], [undefined, 0, '', 'null', {}]],
+  ['anything', anything(), [1, null, undefined, {}, 'x'], []],
+  ['dictionary', dictionary(size), [{}, { a: 1, b: 2 }], [{ a: '1' }, { a: 1, b: 11 }, [], null, 'a', new Map()]],
+  ['choice', choice<unknown>('kind', { a: object({ kind: literal('a'), x: size }), b: object({ kind: literal('b') }) }), [{ kind: 'a', x: 1 }, { kind: 'b' }], [
+    {}, { kind: 'c' }, { kind: 'a' }, { kind: 'b', x: 1 }, { kind: 'constructor' }, { kind: '__proto__' }, { kind: 1 }, Object.create({ kind: 'b' }), null, 'a', [],
   ]],
   ['record', record(), [{}, { a: 1 }], [[], null, 'a', new Date(0)]],
 ];

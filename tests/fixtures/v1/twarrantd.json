@@ -1,0 +1,41 @@
+{
+  "contract": "twarrantd",
+  "contractVersion": 1,
+  "cases": [
+    {
+      "name": "--help shows the usage",
+      "args": ["--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrantd " },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "it does not guess the environment",
+      "args": [],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrantd: [^\\n]*--environment demo\\n$" }
+    },
+    {
+      "name": "it knows no other environment",
+      "args": ["--environment", "production"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrantd: [^\\n]*--environment demo\\n$" }
+    },
+    {
+      "name": "the environment is an option",
+      "args": ["demo"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrantd: [^\\n]*demo[^\\n]*\\n$" }
+    },
+    {
+      "name": "a folder must be a full path",
+      "args": ["--environment", "demo", "--data", "relative"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrantd: [^\\n]*--data[^\\n]*\\n$" }
+    }
+  ]
+}

@@ -34,6 +34,7 @@ guard({
   find: (file) => named(file, new Set(['process'])),
   except: {
     'src/cli/index.ts': 'the entry: arguments, exit code, and hands the process to Stdio',
+    'src/daemon/index.ts': 'the entry of the service: the same, and the signals that end it',
     'src/cli/io.ts': 'the seam for what a person reads',
   },
   advice: 'take what you need as an argument, as stdioOf() does',

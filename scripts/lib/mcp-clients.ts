@@ -6,6 +6,8 @@ type Command = readonly [string, ...string[]];
 
 export interface Client {
   readonly name: string;
+  /** Its name for `twarrant clients add`. */
+  readonly id: string;
   /** How to start it, or null when it isn't installed. */
   find(): Command | null;
   /** `mayRun`: nobody has to be asked before a job starts. */
@@ -36,6 +38,7 @@ function installed(name: string, script: string): Command | null {
 
 const claude: Client = {
   name: 'Claude Code',
+  id: 'claude',
   asksFirst: false,
   find: () => installed('claude', '@anthropic-ai/claude-code/cli.js'),
   arguments: ([command, ...args], prompt) => [
@@ -53,6 +56,7 @@ const setting = (name: string, value: string | readonly string[]): string[] => [
 
 const codex: Client = {
   name: 'Codex',
+  id: 'codex',
   asksFirst: true,
   find: () => installed('codex', '@openai/codex/bin/codex.js'),
   arguments: ([command, ...args], prompt, mayRun) => [

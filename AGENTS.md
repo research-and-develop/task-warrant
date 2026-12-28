@@ -5,9 +5,9 @@ time-limited grants (**warrants**) for named operations on named targets. A
 trusted service checks every call and keeps the credentials. TypeScript 7, Node
 26, no third-party runtime packages.
 
-**Now:** `twarrant mcp --environment demo` serves an MCP client five tools over a
-synthetic environment; the service behind it decides, runs jobs and keeps sessions, all
-in that one process. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
+**Now:** `twarrantd` decides, runs jobs and keeps sessions over a synthetic environment.
+Agents reach it with `twarrant mcp --client <name>`, which serves an MCP client five
+tools; the operator has `twarrant status`, `lock` and `clients`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
 
@@ -46,11 +46,15 @@ session? No need to read it again.
 contracts/v1/   public behaviour, independent of the implementation
 src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text, time
 src/core/       pure logic: operations/, jobs/, policy/ (decide.ts is the only place that says yes)
+src/wire/       lines, outbox and pace: for both sides of a connection
 src/service/    sessions, plans, jobs, journal; the operator's side and one side per client
 src/broker/     the gate in front of the targets, and the port for adapters
 src/demo/       synthetic targets, and the one place that connects them to the service
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools
+src/link/       what agents, the operator's commands and the service say to each other; both ends, no socket
+src/local/      the data folder, the keys and the encrypted pipe: the only way to a socket
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, stdio.ts, commands/
+src/daemon/     the `twarrantd` executable: connects everybody who comes with the service
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), lib/, fixtures/v1/
 scripts/        build, test, smoke, clients
 docs/           design, roadmap, development, wiki conventions, brief, plans/, audits/
@@ -65,7 +69,7 @@ npm run typecheck   # src/core and src/kit without Node's types, then everything
 npm test            # build, then all tests; one part: npm test -- guards
 npm run docs:index  # after changing a document: writes docs/README.md
 npm run smoke       # after a build: pack, install offline elsewhere, run
-npm run clients     # after a build, by hand: the demo with real clients; uses the owner's quota
+npm run clients     # after a build, by hand: a service with real clients; uses the owner's quota
 ```
 
 npm only, never pnpm or yarn.

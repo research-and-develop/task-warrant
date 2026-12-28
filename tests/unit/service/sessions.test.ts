@@ -75,7 +75,7 @@ describe('a lock', () => {
     });
     const [job, plan] = [started(client), planned(client)];
     broken = true;
-    assert.deepEqual(client.run(plan), { status: 'unavailable' }, 'not recorded, so not started');
+    assert.deepEqual(client.run(plan), { status: 'unavailable', reason: 'not_recorded' }, 'not recorded, so not started');
     assert.equal(target.calls.length, 1);
     void operator.lock();
     assert.equal(client.status(job).status, 'locked');

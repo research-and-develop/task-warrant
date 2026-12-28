@@ -1,7 +1,6 @@
 import type { UnknownRecord } from '../../kit/schema/index.ts';
-import type { Line } from './lines.ts';
+import { type Line, Pace, type PaceLimit } from '../../wire/index.ts';
 import { asRecord, ERROR, errorLine, type Message, readId, readMessage, type RequestId, resultLine, type RpcError } from './messages.ts';
-import { Pace, type PaceLimit } from './pace.ts';
 import { agreedVersion, MISSING_VERSION, MODERN_VERSIONS, type Revision, revisionOf } from './revision.ts';
 import { TOO_MANY_CALLS, type Tool, toolResult } from './tool.ts';
 

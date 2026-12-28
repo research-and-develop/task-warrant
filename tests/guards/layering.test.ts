@@ -19,20 +19,33 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   // Reusable modules, one folder each: other projects must be able to take one alone.
   'src/kit': { layers: [], builtins: [] },
   'src/core': { layers: ['src/kit'], builtins: [] },
+  // Bytes and lines, for both sides. Apart from the kit, which has to do without TextDecoder.
+  'src/wire': { layers: [], builtins: [] },
   'src/service': { layers: ['src/core', 'src/kit'], builtins: ['node:crypto'] },
   // Neither side sees the other: whoever connects them passes one to the other.
   'src/broker': { layers: ['src/core', 'src/kit'], builtins: [] },
   // Opens its own session, so it must have no way to anything real.
   'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
   // Any MCP server with tools: other projects can take it together with src/kit.
-  'src/mcp/protocol': { layers: ['src/kit'], builtins: [] },
+  'src/mcp/protocol': { layers: ['src/kit', 'src/wire'], builtins: [] },
   // The agent's side. It is handed one client's object and must have no way to the operator's.
   'src/mcp': { layers: ['src/core', 'src/kit', 'src/mcp/protocol'], builtins: [] },
-  'src/cli': { layers: ['src/kit', 'src/mcp', 'src/mcp/protocol', 'src/demo'], builtins: ['node:fs', 'node:util'] },
+  // What an agent, the operator's commands and the service say to each other. Never sees a socket or a service.
+  'src/link': { layers: ['src/core', 'src/kit', 'src/wire'], builtins: [] },
+  // The only way to a socket, and only to one on this machine. It holds keys, so it can't see who uses it.
+  'src/local': {
+    layers: [],
+    builtins: ['node:crypto', 'node:fs', 'node:net', 'node:os', 'node:path', 'node:sqlite', 'node:timers/promises', 'node:tls'],
+  },
+  'src/cli': {
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local'],
+    builtins: ['node:fs', 'node:util'],
+  },
+  'src/daemon': { layers: ['src/core', 'src/link', 'src/local', 'src/service', 'src/demo', 'src/cli'], builtins: [] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],
-    builtins: ['node:assert/strict', 'node:child_process', 'node:fs', 'node:os', 'node:path', 'node:test'],
+    builtins: ['node:assert/strict', 'node:child_process', 'node:fs', 'node:net', 'node:os', 'node:path', 'node:test'],
   },
   // What unit and integration tests share about the contracts, so it sees no code either.
   'tests/lib': { layers: [], builtins: ['node:assert/strict', 'node:fs'] },
@@ -95,6 +108,11 @@ guard({
     { path: 'src/mcp/sample.ts', text: "import { createDemo } from '../demo/index.ts';" },
     { path: 'src/mcp/sample.ts', text: "import type { OperatorSide } from '../service/index.ts';" },
     { path: 'src/core/sample.ts', text: "import type { Tool } from '../mcp/protocol/index.ts';" },
+    { path: 'src/link/sample.ts', text: "import { connect } from '../local/index.ts';" },
+    { path: 'src/link/sample.ts', text: "import type { OperatorSide } from '../service/index.ts';" },
+    { path: 'src/local/sample.ts', text: "import http from 'node:http';" },
+    { path: 'src/mcp/sample.ts', text: "import { askLock } from '../link/index.ts';" },
+    { path: 'src/cli/sample.ts', text: "import type { OperatorSide } from '../service/index.ts';" },
     { path: 'src/new-folder/index.ts', text: 'export const x = 1;' },
     { path: 'tests/integration/sample.test.ts', text: "import { main } from '../../src/cli/main.ts';" },
   ],

@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+/** Entry point of `twarrantd`, the service. Like the entry of `twarrant`, it loads the rest only after the Node check. */
+import { processIo } from '../cli/io.ts';
+import { oldNodeLine } from '../cli/node-version.ts';
+
+const problem = oldNodeLine(process.versions.node);
+if (problem === null) {
+  const [{ runCommand }, { stdioOf }, { daemonCommand }] = await Promise.all([import('../cli/run-command.ts'), import('../cli/stdio.ts'), import('./command.ts')]);
+  const command = daemonCommand((run) => {
+    // Ctrl+C, a polite kill, a closed terminal, and Ctrl+Break on Windows.
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, run);
+  });
+  process.exitCode = await runCommand(command.name, command, process.argv.slice(2), { io: processIo, stdio: stdioOf(process) });
+} else {
+  processIo.err(problem);
+  process.exitCode = 1;
+}

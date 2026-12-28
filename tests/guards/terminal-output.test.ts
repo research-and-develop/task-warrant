@@ -12,7 +12,10 @@ guard({
   name: 'only the output seam writes to stdout and stderr',
   files: ['src/**/*.ts'],
   find: (file) => named(file, OUTPUT),
-  except: { 'src/cli/io.ts': 'the seam: escapes every line and writes it' },
+  except: {
+    'src/cli/io.ts': 'the seam: escapes every line and writes it',
+    'src/local/keys.ts': 'makes the file of a new key, in a folder that was checked, and never replaces one',
+  },
   advice: 'write through CliIo (src/cli/io.ts)',
   bad: ["console.log('x');", "process.stdout.write('x');", "process['stderr'].write('x');", 'const { stdout } = process;', 'writeSync(1, text);', "writeFileSync('/dev/stderr', text);", 'process.emitWarning(text);'],
   good: ["io.out('stdout');", '// console.log'],

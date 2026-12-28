@@ -1,6 +1,6 @@
 /**
  * Packs the package, checks what is in it, installs it offline into an empty
- * project and runs the installed `twarrant` there. Run it through npm
+ * project and runs the installed programs there. Run it through npm
  * (`npm run smoke`) after a build.
  */
 import assert from 'node:assert/strict';
@@ -40,12 +40,13 @@ try {
   const installed = path.join(modules, 'taskwarrant');
   assert.deepEqual(readdirSync(modules).filter((name) => !name.startsWith('.')), ['taskwarrant'], 'the package brings no other package');
   assert.deepEqual(posix(globSync('**/*.*', { cwd: installed })), expected, 'the packed files');
-  assert.ok(readdirSync(path.join(modules, '.bin')).includes('twarrant'), 'npm links the twarrant command');
+  for (const command of ['twarrant', 'twarrantd']) assert.ok(readdirSync(path.join(modules, '.bin')).includes(command), `npm links ${command}`);
 
-  const manifest = JSON.parse(readFileSync(path.join(installed, 'package.json'), 'utf8')) as { version: string; bin: { twarrant: string } };
-  const twarrant = (...args: string[]) => execFileSync(process.execPath, [path.join(installed, manifest.bin.twarrant), ...args], { cwd: consumer, encoding: 'utf8' });
-  assert.equal(twarrant('version'), `${manifest.version}\n`);
-  assert.match(twarrant('--help'), /usage: twarrant/);
+  const manifest = JSON.parse(readFileSync(path.join(installed, 'package.json'), 'utf8')) as { version: string; bin: { twarrant: string; twarrantd: string } };
+  const run = (file: string, ...args: string[]) => execFileSync(process.execPath, [path.join(installed, file), ...args], { cwd: consumer, encoding: 'utf8' });
+  assert.equal(run(manifest.bin.twarrant, 'version'), `${manifest.version}\n`);
+  assert.match(run(manifest.bin.twarrant, '--help'), /usage: twarrant/);
+  assert.match(run(manifest.bin.twarrantd, '--help'), /usage: twarrantd/);
   console.log(`smoke: ${tarball} installs offline and runs (${expected.length} files)`);
 } finally {
   rmSync(work, { recursive: true, force: true });

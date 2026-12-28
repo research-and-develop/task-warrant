@@ -32,7 +32,18 @@ export function integer({ min, max = Number.MAX_SAFE_INTEGER }: { readonly min: 
   };
 }
 
-export function literal<const T extends string | number | boolean>(only: T): Schema<T> {
+/** One of a few texts. */
+export function oneOf<const T extends string>(...texts: readonly T[]): Schema<T> {
+  return {
+    jsonSchema: { enum: texts },
+    parse(value, path = '') {
+      const found = texts.find((text) => text === value);
+      return found === undefined ? invalid(path, `one of ${texts.join(', ')}`) : valid(found);
+    },
+  };
+}
+
+export function literal<const T extends string | number | boolean | null>(only: T): Schema<T> {
   return {
     jsonSchema: { const: only },
     parse: (value, path = '') => (value === only ? valid(only) : invalid(path, JSON.stringify(only))),

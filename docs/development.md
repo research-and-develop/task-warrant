@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Development
-updated: 2026-12-28
+updated: 2026-12-29
 scope: [tooling, testing]
 related: [design, wiki-conventions]
 ---
@@ -39,13 +39,14 @@ is easier to find; `tests/lib/` holds what both runs share. The cases of
 trusted executable:
 
 ```sh
-TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
+TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' TWARRANTD_TEST_COMMAND='["/path/to/twarrantd"]' node scripts/test.ts contract
 ```
 
 ## Real clients
 
-`npm run clients`, after a build, connects the demo with Claude Code and Codex if they
-are installed, and checks what they send: a report, a cancelled job, a failure, a
+`npm run clients`, after a build, starts a service in a folder of its own, connects
+Claude Code and Codex with it at the same time if they are installed, and checks what
+they send: a report, a cancelled job, a failure, a
 refusal, a job that needs permission, and a client that is killed. It takes about half
 a minute, uses your quota with both, and depends on a model, so it is not part of
 `npm run check`. Run it after a change to the tools or the protocol.
@@ -73,6 +74,10 @@ about TaskWarrant is a folder in `src/kit/` with an `index.ts`; it imports nothi
 outside itself. An adapter implements `src/broker/adapter.ts` and is listed where
 the program is put together, such as `src/demo/index.ts`.
 
+Tests of the pipe use `tests/unit/local/support.ts`, those of what is said over it
+`tests/unit/link/support.ts`, which joins both ends without one. Every test has a data
+folder of its own and never touches the usual one.
+
 Tests of the service use `tests/unit/service/fakes.ts`: its time moves only when
 the test says so, and its target answers only when told to.
 
@@ -82,7 +87,7 @@ There is no linter. A repository rule is a test in `tests/guards/`:
 
 | Guard | Holds |
 | --- | --- |
-| `ambient-authority` | no network, code loading or built-ins without an import; `process` only in the entry and the output seam |
+| `ambient-authority` | no network, code loading or built-ins without an import; `process` only in the entries and the output seam |
 | `bounded-loops` | every loop has an end condition |
 | `docs-frontmatter` | docs are named, filed and labelled by the [wiki conventions](wiki-conventions.md) |
 | `docs-index` | the generated [index](README.md) lists every document as it is now |

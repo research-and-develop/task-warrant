@@ -5,6 +5,7 @@ import type { Adapter } from '../../../src/broker/adapter.ts';
 import { createBroker } from '../../../src/broker/broker.ts';
 import { diskUsage } from '../../../src/core/operations/disk-usage.ts';
 import type { ClientSide, JobView } from '../../../src/core/jobs/client-side.ts';
+import type { Clock } from '../../../src/core/jobs/waiting.ts';
 import type { End } from '../../../src/core/policy/end.ts';
 import type { Warrant } from '../../../src/core/policy/warrant.ts';
 import { createService, type JournalEntry, type Limits, type Runtime } from '../../../src/service/index.ts';
@@ -68,6 +69,9 @@ export class FakeRuntime implements Runtime {
     return this.#timers.filter(({ at }) => at <= end).sort((a, b) => a.at - b.at)[0];
   }
 }
+
+/** The same time as an agent's side needs it. */
+export const clockOf = (runtime: FakeRuntime): Clock => ({ now: () => runtime.elapsed(), after: (ms, run) => runtime.after(ms, run) });
 
 /** A target that answers when the test tells it to, and ignores being stopped unless told. */
 export class ManualTarget implements Adapter {

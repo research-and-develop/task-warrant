@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { Outbox } from '../../../../src/mcp/protocol/index.ts';
-import { settle } from '../../service/fakes.ts';
+import { Outbox } from '../../../src/wire/index.ts';
+import { settle } from '../service/fakes.ts';
 
 /** A reader that takes a write only when the test says so. */
 function setUp(maxWaitingBytes = 1_000) {

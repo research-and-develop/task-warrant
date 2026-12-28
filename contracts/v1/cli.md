@@ -10,10 +10,16 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | --- | --- |
 | `twarrant --help`, `-h`, `help` | what TaskWarrant is, the usage line and one line per command |
 | `twarrant version` | the version and nothing else, on one line |
-| `twarrant mcp --environment demo` | an [MCP server](mcp.md) for one client, until that client goes. `demo` is the only environment, and it must be named |
+| `twarrant mcp --client <name>` | an [MCP server](mcp.md) for one client, until that client goes, connected with the [service](service.md) |
+| `twarrant mcp --environment demo` | the same without a service, for trying it: a demo in its own process |
+| `twarrant status` | whether the [service](service.md) is open, and how much is going on |
+| `twarrant lock` | `locked`, once it is |
+| `twarrant clients add <name>`, `remove <name>`, `list` | which agents have a [key](service.md#agents) |
 | `twarrant <command> --help`, `-h` | the usage of that command; the command does not run |
 
-All of these work offline, without configuration and without a service.
+All of these work offline and without configuration. `status` and `lock` need a running
+service. `--data <folder>`, for all that use a service, names its folder by a full path;
+left out, it is `.taskwarrant` in the user's home.
 
 ## Exit codes
 

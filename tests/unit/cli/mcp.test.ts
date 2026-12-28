@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { createDemo, type Demo } from '../../../src/demo/index.ts';
+import { systemClock } from '../../../src/cli/clock.ts';
+import { waitingSide } from '../../../src/core/jobs/waiting.ts';
+import { createDemo, type Demo, DEMO_CLIENT } from '../../../src/demo/index.ts';
 import { main } from '../../../src/cli/main.ts';
 import { serveMcp } from '../../../src/cli/serve-mcp.ts';
 import type { Stdio } from '../../../src/cli/stdio.ts';
@@ -10,6 +12,8 @@ import type { JsonObject } from '../../lib/matching.ts';
 import { mcpCases, type Peer, runMcpCase } from '../../lib/mcp-cases.ts';
 import { settle } from '../service/fakes.ts';
 import { bufferIo, printing } from './buffer-io.ts';
+
+const agentOf = (demo: Demo) => waitingSide(demo.forClient(DEMO_CLIENT), systemClock);
 
 /** The process as the command sees it. */
 function standIn(write?: Stdio['write']) {
@@ -85,8 +89,7 @@ it('an error nobody caught: INTERNAL without its text, exit code 1', async () =>
 it('a client that goes away: the session is locked, once', async () => {
   const { stdio, process } = standIn();
   let locked = 0;
-  const operator = { lock: () => { locked += 1; return Promise.resolve({ unconfirmed: 0 }); }, open: assert.fail, view: assert.fail } as unknown as Demo['operator'];
-  const why = serveMcp({ client: createDemo().client, operator }, stdio);
+  const why = serveMcp({ agent: agentOf(createDemo()), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
   process.end();
   assert.equal(await why, 'client-gone');
   assert.equal(locked, 1);
@@ -96,9 +99,8 @@ it('a service that throws: no answer, the session is locked, and the caller is t
   const { stdio, process, received } = standIn();
   const broken = () => { throw new Error('password=hunter2'); };
   let locked = 0;
-  const lock = () => { locked += 1; return Promise.resolve({ unconfirmed: 0 }); };
   const client = { operations: broken, plan: broken, run: broken, status: broken, cancel: broken };
-  const why = serveMcp({ client, operator: { lock, open: broken, view: broken } }, stdio);
+  const why = serveMcp({ agent: waitingSide(client, systemClock), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
   process.bytes(Buffer.from('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n'));
   process.bytes(Buffer.from('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"twarrant_operations_list"}}\n'));
   assert.equal(await why, 'unexpected');
@@ -107,9 +109,7 @@ it('a service that throws: no answer, the session is locked, and the caller is t
 
 it('an error nobody caught while it ends is reported all the same', async () => {
   const { stdio, process } = standIn();
-  const demo = createDemo();
-  const operator = { ...demo.operator, lock: () => { process.uncaught(); return Promise.resolve({ unconfirmed: 0 }); } } as Demo['operator'];
-  const why = serveMcp({ client: demo.client, operator }, stdio);
+  const why = serveMcp({ agent: agentOf(createDemo()), leave: () => { process.uncaught(); return Promise.resolve(); } }, stdio);
   process.end();
   assert.equal(await why, 'unexpected');
 });
@@ -118,8 +118,10 @@ describe('the limits of the program', () => {
   /** A connection whose time stands still, so no call is given back. */
   async function connection() {
     const { stdio, process, received } = standIn();
-    const { client, operator } = createDemo();
-    const why = serveMcp({ client, operator }, stdio, { now: () => 0, after: () => () => {} });
+    const demo = createDemo();
+    const client = demo.forClient(DEMO_CLIENT);
+    const standing = { now: () => 0, after: () => () => {} };
+    const why = serveMcp({ agent: waitingSide(client, standing), leave: () => demo.operator.lock() }, stdio, standing);
     let id = 0;
     const call = async (name: string, args: object): Promise<string> => {
       id += 1;
@@ -157,10 +159,15 @@ it('a write that is stuck: killed after the grace period', async () => {
   assert.equal(process.kills, 1);
 });
 
-for (const args of [[], ['--environment', 'prod'], ['--environment', '']]) {
-  it(`no environment is guessed: ${JSON.stringify(args)}`, async () => {
+const WRONG = [
+  [], ['--environment', 'prod'], ['--environment', ''], ['--client', ''], ['--client', 'A'], ['--client', '../operator'], ['--data', '/x'],
+  ['--client', 'a', '--environment', 'demo'], ['--environment', 'demo', '--data', '/x'], ['--client', 'a', '--data', 'relative'], ['--client', 'a', '--data', ''], ['a'],
+];
+for (const args of WRONG) {
+  it(`nothing is guessed: ${JSON.stringify(args)}`, async () => {
     const io = bufferIo();
     assert.equal(await main(['mcp', ...args], printing(io)), 2);
-    assert.deepEqual(io.stderr, ['twarrant mcp: say which environment: --environment demo']);
+    assert.equal(io.stderr.length, 1);
+    assert.match(io.stderr[0] ?? '', /^twarrant mcp: /);
   });
 }
