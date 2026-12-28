@@ -1,8 +1,12 @@
-/** stdout will carry the MCP protocol, and untrusted text must be escaped: only the output seams may write. */
+/** stdout carries the MCP protocol, and untrusted text must be escaped: only the output seams may write. */
 import { guard } from './lib/rule.ts';
 import { named } from './lib/syntax.ts';
 
-const OUTPUT: ReadonlySet<string> = new Set(['console', 'stdout', 'stderr']);
+const OUTPUT: ReadonlySet<string> = new Set([
+  ...['console', 'stdout', 'stderr', 'emitWarning'],
+  // With descriptor 1 or 2 these write there too. `write` itself is in src/cli/stdio.ts.
+  ...['writeSync', 'writevSync', 'writev', 'writeFile', 'writeFileSync', 'appendFile', 'appendFileSync', 'createWriteStream'],
+]);
 
 guard({
   name: 'only the output seam writes to stdout and stderr',
@@ -10,6 +14,6 @@ guard({
   find: (file) => named(file, OUTPUT),
   except: { 'src/cli/io.ts': 'the seam: escapes every line and writes it' },
   advice: 'write through CliIo (src/cli/io.ts)',
-  bad: ["console.log('x');", "process.stdout.write('x');", "process['stderr'].write('x');", 'const { stdout } = process;'],
+  bad: ["console.log('x');", "process.stdout.write('x');", "process['stderr'].write('x');", 'const { stdout } = process;', 'writeSync(1, text);', "writeFileSync('/dev/stderr', text);", 'process.emitWarning(text);'],
   good: ["io.out('stdout');", '// console.log'],
 });

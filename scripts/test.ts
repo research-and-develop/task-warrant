@@ -10,7 +10,10 @@ import path from 'node:path';
 import { run } from 'node:test';
 import { dot } from 'node:test/reporters';
 
-import { ROOT } from './lib/paths.ts';
+import { ROOT as REPOSITORY } from './lib/paths.ts';
+
+/** Another folder with tests in it, to test this script itself. */
+const ROOT = process.env['TWARRANT_TEST_ROOT'] ?? REPOSITORY;
 
 const SUITES = ['guards', 'unit', 'integration'];
 const FILE_TIMEOUT_MS = 60_000;
@@ -32,6 +35,8 @@ let failed = 0;
 const stream = run({ files: files.map((file) => path.join(ROOT, file)), concurrency: true, timeout: FILE_TIMEOUT_MS });
 stream.on('test:fail', (event) => {
   if (event.details.type !== 'suite') failed += 1;
+  // A describe block can also fail by itself, and then none of its tests ever ran.
+  else problems.push(`failed: ${event.name}`);
 });
 stream.on('test:pass', (event) => {
   // A file without tests is reported as one passed test named after the file.

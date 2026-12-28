@@ -64,11 +64,15 @@ it('every package comes from the npm registry, with a SHA-512 hash and without a
   assert.deepEqual(doubtful, []);
 });
 
-it('.npmrc keeps the install rules', () => {
-  const settings = readText('.npmrc').split('\n');
-  for (const rule of ['ignore-scripts=true', 'save-exact=true', 'engine-strict=true', 'allow-git=none', 'allow-remote=none', 'min-release-age=7']) {
-    assert.ok(settings.includes(rule), `.npmrc must say ${rule}`);
-  }
+/** What a line-based file sets, without comments. */
+const settings = (text: string): string[] => text.split('\n').filter((line) => line.trim() !== '' && !/^\s*[#;]/.test(line));
+/** All of them, in this order: npm lets a later line win over an earlier one. */
+const INSTALL_RULES = ['ignore-scripts=true', 'save-exact=true', 'engine-strict=true', 'allow-git=none', 'allow-remote=none', 'min-release-age=7', 'fund=false'];
+
+it('.npmrc holds the install rules and nothing that could undo one', () => {
+  const npmrc = readText('.npmrc');
+  assert.deepEqual(settings(npmrc), INSTALL_RULES);
+  for (const line of ['ignore-scripts=false', 'registry=https://example.test/', ' min-release-age=0']) assert.notDeepEqual(settings(`${npmrc}${line}\n`), INSTALL_RULES);
 });
 
 it('.nvmrc, engines and devEngines name the same Node', () => {
