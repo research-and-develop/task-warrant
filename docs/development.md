@@ -82,6 +82,7 @@ There is no linter. A repository rule is a test in `tests/guards/`:
 | `terminal-output` | only the output seam writes to stdout and stderr |
 | `toolchain` | exactly the reviewed packages, pinned; install rules and Node versions agree |
 | `type-safety` | no casts, `!`, `any` or silenced type errors in `src/` |
+| `workflows` | the checks on GitHub read only, use pinned actions and know no secret |
 
 A rule about code uses `guard()` from `tests/guards/lib/rule.ts`. It reads the
 syntax tree, so comments and strings never count, and it needs bad and good

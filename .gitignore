@@ -13,6 +13,11 @@
 !/package-lock.json
 !/tsconfig*.json
 
+# Checks on GitHub
+!/.github/
+!/.github/workflows/
+!/.github/workflows/*.yml
+
 # Agent instructions and docs
 !/AGENTS.md
 !/CLAUDE.md
