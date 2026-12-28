@@ -26,11 +26,11 @@
             "result": {
               "resultType": "complete",
               "tools": [
-                { "name": "twarrant_operations_list", "title": { "$rule": "any" }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false } },
-                { "name": "twarrant_jobs_plan", "title": { "$rule": "any" }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "operation": { "$rule": "any" }, "target": { "$rule": "any" }, "arguments": { "type": "object" } }, "required": ["operation", "target", "arguments"], "additionalProperties": false } },
-                { "name": "twarrant_jobs_run", "title": { "$rule": "any" }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "plan_id": { "$rule": "any" } }, "required": ["plan_id"], "additionalProperties": false } },
-                { "name": "twarrant_jobs_status", "title": { "$rule": "any" }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } },
-                { "name": "twarrant_jobs_cancel", "title": { "$rule": "any" }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } }
+                { "name": "twarrant_operations_list", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": true }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": {}, "required": [], "additionalProperties": false } },
+                { "name": "twarrant_jobs_plan", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": true }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "operation": { "$rule": "any" }, "target": { "$rule": "any" }, "arguments": { "type": "object" } }, "required": ["operation", "target", "arguments"], "additionalProperties": false } },
+                { "name": "twarrant_jobs_run", "title": { "$rule": "any" }, "annotations": {}, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "plan_id": { "$rule": "any" } }, "required": ["plan_id"], "additionalProperties": false } },
+                { "name": "twarrant_jobs_status", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": true }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } },
+                { "name": "twarrant_jobs_cancel", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": false, "destructiveHint": false }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } }
               ],
               "ttlMs": 0,
               "cacheScope": "private",

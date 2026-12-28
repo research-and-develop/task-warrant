@@ -1,10 +1,20 @@
 import type { JsonSchema, UnknownRecord } from '../../kit/schema/index.ts';
 
+/**
+ * What a client may believe about a tool, so it can decide when to ask a person.
+ * A hint that isn't given means the worst: it changes and destroys something.
+ */
+export interface ToolAnnotations {
+  readonly readOnlyHint?: boolean;
+  readonly destructiveHint?: boolean;
+}
+
 export interface Tool {
   readonly name: string;
   readonly title: string;
   readonly description: string;
   readonly inputSchema: JsonSchema;
+  readonly annotations: ToolAnnotations;
   /**
    * Checks its arguments itself. A refusal is an answer, never an exception. When
    * `signal` aborts, nobody waits for the answer any more: return soon.

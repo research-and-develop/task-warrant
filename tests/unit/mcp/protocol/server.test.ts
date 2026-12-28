@@ -22,6 +22,7 @@ function setUp({ burst = 50, perSecond = 10, callsInProgress = 32 } = {}) {
     title: 'Slow',
     description: 'answers when told to',
     inputSchema: { type: 'object' },
+    annotations: {},
     call: (_, signal) => {
       const { promise, resolve, reject } = Promise.withResolvers<ToolAnswer>();
       calls.push({ signal, answer: (word) => { resolve({ answer: { word }, isError: false }); }, fail: () => { reject(new Error('password=hunter2')); } });

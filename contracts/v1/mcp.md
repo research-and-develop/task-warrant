@@ -41,13 +41,13 @@ version in `_meta`. Unknown fields of a message and unknown notifications are ig
 
 ## Tools
 
-| Tool | Call of the [jobs contract](jobs.md#calls) |
-| --- | --- |
-| `twarrant_operations_list` | `operations` |
-| `twarrant_jobs_plan` | `plan` |
-| `twarrant_jobs_run` | `run` |
-| `twarrant_jobs_status` | `status` |
-| `twarrant_jobs_cancel` | `cancel` |
+| Tool | Call of the [jobs contract](jobs.md#calls) | `annotations` |
+| --- | --- | --- |
+| `twarrant_operations_list` | `operations` | `readOnlyHint` |
+| `twarrant_jobs_plan` | `plan` | `readOnlyHint` |
+| `twarrant_jobs_run` | `run` | none: it starts whatever was planned, and that may change something |
+| `twarrant_jobs_status` | `status` | `readOnlyHint` |
+| `twarrant_jobs_cancel` | `cancel` | not `readOnlyHint`, not `destructiveHint` |
 
 - The list is always the same, also while the session is locked. There is no tool to
   open a session, unlock or approve.

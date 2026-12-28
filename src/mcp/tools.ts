@@ -5,7 +5,7 @@
 import { type ClientSide, jobInput, noInput, planInput } from '../core/jobs/client-side.ts';
 import { requestSchema } from '../core/policy/request.ts';
 import type { Schema, UnknownRecord } from '../kit/schema/index.ts';
-import type { Tool } from './protocol/index.ts';
+import type { Tool, ToolAnnotations } from './protocol/index.ts';
 
 export interface Clock {
   /** Milliseconds that never go back. */
@@ -23,6 +23,11 @@ export const INSTRUCTIONS = [
 const WAIT_MS = 10_000;
 const ASK_AGAIN_MS = 100;
 
+const READS: ToolAnnotations = { readOnlyHint: true };
+const UNDOES: ToolAnnotations = { readOnlyHint: false, destructiveHint: false };
+/** One tool starts every operation, also those that will change something. So it promises nothing. */
+const MAY_CHANGE: ToolAnnotations = {};
+
 type Answer = { readonly status: string };
 
 export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
@@ -32,6 +37,7 @@ export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
       title: 'List allowed operations',
       description: 'Lists the operations you may run now, with their targets, the argument values you are allowed to use and the JSON Schema of the arguments. Start here.',
       input: noInput,
+      annotations: READS,
       call: (args) => client.operations(args),
     }),
     tool({
@@ -40,6 +46,7 @@ export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
       description:
         'Checks one operation on one target without doing anything. "planned" gives a plan_id for twarrant_jobs_run, valid until expires_at. "denied" means not allowed; it never says why. "invalid" lists what to correct.',
       input: requestSchema,
+      annotations: READS,
       call: (args) => client.plan(args),
     }),
     tool({
@@ -48,6 +55,7 @@ export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
       description:
         'Starts the job of a plan and returns its job_id at once; read the result with twarrant_jobs_status. A plan runs once: calling this again with the same plan_id returns the same job, so it is safe to repeat. "busy" means that too many of your jobs are running: wait for one to end, then use the same plan again.',
       input: planInput,
+      annotations: MAY_CHANGE,
       call: (args) => client.run(args),
     }),
     tool({
@@ -56,6 +64,7 @@ export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
       description:
         'Returns a job. While it runs, this waits up to ten seconds for it to end; if it is still "running" or "cancelling" after that, call again. "succeeded" has the result, "failed" a code.',
       input: jobInput,
+      annotations: READS,
       call: (args, signal) => untilEnded(() => client.status(args), signal, clock),
     }),
     tool({
@@ -63,21 +72,23 @@ export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
       title: 'Cancel a job',
       description: 'Tells a running job to stop. "cancelling" means that it was told but has not confirmed yet: read the end with twarrant_jobs_status. A job that has ended does not change.',
       input: jobInput,
+      annotations: UNDOES,
       call: (args) => client.cancel(args),
     }),
   ];
 }
 
-interface Definition extends Pick<Tool, 'name' | 'title' | 'description'> {
+interface Definition extends Pick<Tool, 'name' | 'title' | 'description' | 'annotations'> {
   readonly input: Schema<unknown>;
   readonly call: (args: UnknownRecord, signal: AbortSignal) => Answer | Promise<Answer>;
 }
 
 /** The input is only described here. The client's object checks it, so that there is one check and not two. */
-const tool = ({ name, title, description, input, call }: Definition): Tool => ({
+const tool = ({ name, title, description, annotations, input, call }: Definition): Tool => ({
   name,
   title,
   description,
+  annotations,
   inputSchema: input.jsonSchema,
   async call(args, signal) {
     const answer = await call(args, signal);

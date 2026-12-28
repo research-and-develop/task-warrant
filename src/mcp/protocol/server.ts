@@ -103,7 +103,7 @@ export class McpServer {
     if (method === 'tools/list') {
       // We never hand out a cursor, so none can be right.
       if (params['cursor'] !== undefined) return refuse(ERROR.invalidParams, 'unknown "cursor"');
-      const tools = [...this.#tools.values()].map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema }));
+      const tools = [...this.#tools.values()].map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
       return { result: { tools, ...(revision === 'modern' ? NOT_CACHED : {}) } };
     }
     return refuse(ERROR.methodNotFound, 'Method not found');
