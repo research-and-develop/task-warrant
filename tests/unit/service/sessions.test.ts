@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { createService, DEFAULT_LIMITS, MemoryJournal } from '../../../src/service/index.ts';
+import { createService, DEFAULT_LIMITS, type Journal, MemoryJournal, systemRuntime } from '../../../src/service/index.ts';
 import { diskUsage } from '../../../src/core/operations/disk-usage.ts';
 import type { End } from '../../../src/core/policy/end.ts';
 import { checkLimits } from '../../../src/service/limits.ts';
@@ -86,6 +86,93 @@ describe('a lock', () => {
   });
 });
 
+describe('a target that ignores being stopped', () => {
+  const stuck = async () => {
+    const all = setUp();
+    all.operator.open(START + 50, [warrant()]);
+    started(all.client);
+    return all;
+  };
+
+  it('is in the report of every lock until it returns, whoever closed its session', async () => {
+    const again = await stuck();
+    const first = again.operator.lock();
+    const second = again.operator.lock();
+    await again.runtime.advance(20);
+    assert.deepEqual([await first, await second], [{ unconfirmed: 1 }, { unconfirmed: 1 }], 'locked twice');
+
+    const ended = await stuck();
+    await ended.runtime.advance(50);
+    assert.equal(ended.client.operations({}).status, 'locked');
+    const late = ended.operator.lock();
+    await ended.runtime.advance(20);
+    assert.deepEqual(await late, { unconfirmed: 1 }, 'the end came first');
+
+    const replaced = await stuck();
+    replaced.operator.open('never', [warrant()]);
+    await replaced.runtime.advance(20);
+    assert.deepEqual(await replaced.operator.lock(), { unconfirmed: 1 }, 'another session came first');
+    replaced.target.last.answer();
+    await settle();
+    assert.deepEqual(await replaced.operator.lock(), { unconfirmed: 0 });
+  });
+
+  it('keeps its place among the running ones, also in the next session', async () => {
+    const { client, operator, target, other } = setUp();
+    started(client);
+    started(client);
+    operator.open('never', [warrant(), warrant('agent-02')]);
+    assert.deepEqual(client.run(planned(client)), { status: 'busy' });
+    assert.equal(other.run(planned(other)).status, 'running', 'only for its own client');
+    target.calls[0]?.answer();
+    await settle();
+    assert.equal(client.run(planned(client)).status, 'running');
+  });
+
+  it('stays in the view of the operator, however many jobs follow', async () => {
+    const { client, operator, target } = setUp({ limits: { history: 2 } });
+    const job = started(client);
+    client.cancel(job);
+    for (let count = 0; count < 4; count += 1) {
+      started(client);
+      target.last.answer();
+      await settle();
+    }
+    assert.equal(operator.view().jobs[0]?.job, job.job_id);
+    assert.equal(operator.view().jobs.length, 2);
+  });
+});
+
+it('a lock that comes while a job is being recorded: it does not start', async () => {
+  const types: string[] = [];
+  const { client, operator, target } = setUp({
+    record: ({ type }) => {
+      types.push(type);
+      if (type === 'job-started') void operator.lock();
+    },
+  });
+  assert.deepEqual(client.run(planned(client)), { status: 'locked' });
+  assert.equal(target.calls.length, 0);
+  assert.deepEqual(types.slice(-3), ['job-started', 'session-closed', 'job-ended'], 'the journal does not leave it open');
+  assert.deepEqual(await operator.lock(), { unconfirmed: 0 });
+});
+
+it('a journal that answers later is refused by the compiler: nobody would see it fail', () => {
+  // @ts-expect-error: a promise can still fail after the job has started
+  const later: Journal = { record: async () => {} };
+  assert.ok(later);
+});
+
+it('the clock follows the wall, never goes back, and goes on when the wall is set back', () => {
+  const moments = [[5, 0], [3, 0], [3, 2], [Number.NaN, 3], [50, 4], [50.9, 4], [1, 4.5], [1, Number.NaN], [1, 3]] as const;
+  let index = 0;
+  const clock = steadyClock(() => moments[index]?.[0] ?? 0, () => moments[index]?.[1] ?? 0);
+  assert.deepEqual(moments.map((_, at) => { index = at; return clock(); }), [5, 5, 7, Number.NaN, 50, 50, 51, Number.NaN, 51]);
+  const before = performance.now();
+  const elapsed = systemRuntime.elapsed();
+  assert.ok(before <= elapsed && elapsed <= performance.now(), 'the real one counts the time that passes');
+});
+
 describe('the end', () => {
   it('of a session stops its job and locks', async () => {
     const { client, operator, target, runtime } = setUp();
@@ -151,9 +238,16 @@ describe('the end', () => {
     assert.deepEqual(client.plan(request()), { status: 'denied' });
     runtime.time = START;
     assert.deepEqual(client.plan(request()), { status: 'denied' }, 'an ended warrant stays ended');
-    const time = [5, 3, Number.NaN, 7];
-    const clock = steadyClock(() => time.shift() ?? 0);
-    assert.deepEqual([clock(), clock(), clock(), clock()], [5, 5, Number.NaN, 7]);
+  });
+
+  it('is not put off by a clock that is set back: time that passes counts', async () => {
+    const { client, operator, runtime } = setUp();
+    operator.open(START + 100, [warrant()]);
+    runtime.time -= 1_000;
+    await runtime.advance(99);
+    assert.equal(client.operations({}).status, 'ok');
+    await runtime.advance(1);
+    assert.equal(client.operations({}).status, 'locked');
   });
 });
 

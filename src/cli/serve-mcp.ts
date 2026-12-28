@@ -26,17 +26,18 @@ export type Why = 'client-gone' | 'unexpected';
  * Serves one MCP client until it goes, then locks. That is right only for an
  * environment that belongs to this one client, as the demo does.
  */
-export async function serveMcp({ client, operator }: Pick<Demo, 'client' | 'operator'>, stdio: Stdio): Promise<Why> {
-  const { server, outbox, ended } = connect(client, stdio);
+export async function serveMcp({ client, operator }: Pick<Demo, 'client' | 'operator'>, stdio: Stdio, clock: Clock = steady): Promise<Why> {
+  const { server, outbox, ended, failed } = connect(client, stdio, clock);
   const why = await ended;
   server.close();
   stdio.stopReading();
   await operator.lock();
   if (!(await within(LAST_WORDS_MS, outbox.idle()))) stdio.kill();
-  return why;
+  // Something can also go wrong while it ends.
+  return failed() ? 'unexpected' : why;
 }
 
-function connect(client: Demo['client'], stdio: Stdio) {
+function connect(client: Demo['client'], stdio: Stdio, clock: Clock) {
   const { promise: ended, resolve: end } = Promise.withResolvers<Why>();
   const clientGone = () => {
     end('client-gone');
@@ -49,9 +50,9 @@ function connect(client: Demo['client'], stdio: Stdio) {
     name: 'taskwarrant',
     version: packageVersion(),
     instructions: INSTRUCTIONS,
-    tools: createTools(client, steady),
+    tools: createTools(client, clock),
     limits: LIMITS,
-    now: () => steady.now(),
+    now: () => clock.now(),
     send: (line) => {
       outbox.send(line);
     },
@@ -70,7 +71,7 @@ function connect(client: Demo['client'], stdio: Stdio) {
   stdio.read((bytes) => {
     lines.push(bytes);
   }, clientGone);
-  return { server, outbox, ended };
+  return { server, outbox, ended, failed: () => uncaught };
 }
 
 /** Whether `work` was done in time. */

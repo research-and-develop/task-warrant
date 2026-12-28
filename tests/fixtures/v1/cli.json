@@ -52,6 +52,20 @@
       "stderr": { "matches": "^twarrant mcp: [^\\n]*--environment demo\\n$" }
     },
     {
+      "name": "an option given twice",
+      "args": ["mcp", "--environment", "production", "--environment", "demo"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant mcp: [^\\n]*--environment[^\\n]*\\n$" }
+    },
+    {
+      "name": "an argument after --help",
+      "args": ["--help", "version"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant: [^\\n]*version[^\\n]*\\n$" }
+    },
+    {
       "name": "no command",
       "args": [],
       "exitCode": 2,

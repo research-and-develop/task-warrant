@@ -25,10 +25,7 @@ export class WorkSession {
     return created;
   }
 
-  /** Stops every job and returns those whose adapter is still at work. */
-  stopAll(): readonly { readonly quiet: Promise<void>; readonly returned: boolean }[] {
-    const active = [...this.#clients.values()].flatMap(({ jobs }) => jobs).filter((job) => !job.returned);
-    for (const job of active) job.stop();
-    return active;
+  stopAll(): void {
+    for (const { jobs } of this.#clients.values()) for (const job of jobs) job.stop();
   }
 }

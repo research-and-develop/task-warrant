@@ -24,7 +24,8 @@ const WAIT_MS = 10_000;
 const ASK_AGAIN_MS = 100;
 
 const READS: ToolAnnotations = { readOnlyHint: true };
-const UNDOES: ToolAnnotations = { readOnlyHint: false, destructiveHint: false };
+/** Reaches only a job this client started. */
+const UNDOES: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 /** One tool starts every operation, also those that will change something. So it promises nothing. */
 const MAY_CHANGE: ToolAnnotations = {};
 
@@ -62,7 +63,7 @@ export function createTools(client: ClientSide, clock: Clock): readonly Tool[] {
       name: 'twarrant_jobs_status',
       title: 'Wait for a job',
       description:
-        'Returns a job. While it runs, this waits up to ten seconds for it to end; if it is still "running" or "cancelling" after that, call again. "succeeded" has the result, "failed" a code.',
+        'Returns a job. While it runs, this waits up to ten seconds for it to end; if it is still "running" or "cancelling" after that, call again. "succeeded" has the result, "failed" a code. After "cancelled" or the code "timed_out" the target may still be at work.',
       input: jobInput,
       annotations: READS,
       call: (args, signal) => untilEnded(() => client.status(args), signal, clock),

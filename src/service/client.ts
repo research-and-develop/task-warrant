@@ -81,11 +81,16 @@ export class ServiceClient implements ClientSide {
     // Decided again: the plan only remembers what was asked.
     const decision = this.#decide(plan.request);
     if (!decision.allowed) return this.#refuseDecision('run', decision);
-    if (work.isBusy) return this.#refuse('run', 'busy', { status: 'busy' });
+    if (this.#runningJobs() >= this.#tools.limits.runningJobs) return this.#refuse('run', 'busy', { status: 'busy' });
     const job = new Job(this.#tools.runtime.newId(), decision.permit, decision.permit.decidedAt, this.#tools);
     if (!this.#tools.recorder.tryRecord({ type: 'job-started', warrantId: decision.permit.warrantId, ...job.facts })) return { status: 'unavailable' };
+    if (this.#work() !== work) {
+      // Recording took time or led to a lock: the permission is gone, so nothing starts.
+      this.#tools.recorder.note({ type: 'job-ended', status: 'cancelled', problem: null, ...job.facts });
+      return { status: 'locked' };
+    }
     work.addJob(plan, job);
-    this.#tools.sessions.remember(job);
+    this.#tools.sessions.jobs.add(job);
     job.start();
     return job.view();
   }
@@ -108,6 +113,11 @@ export class ServiceClient implements ClientSide {
     if (work === null) return this.#refuse(call, 'session-not-open', { status: 'locked' });
     const job = work.job(parsed.value.job_id);
     return job === undefined ? this.#refuse(call, 'not-found', NOT_FOUND) : use(job);
+  }
+
+  /** Over all sessions: a target that ignores being stopped keeps its place. */
+  #runningJobs(): number {
+    return this.#tools.sessions.jobs.unreturned.filter(({ facts }) => facts.client === this.#client).length;
   }
 
   #work(): ClientWork | null {

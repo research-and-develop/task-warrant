@@ -48,10 +48,15 @@ Every answer is an object with a `status`.
 | `cancelling` | told to stop, not confirmed yet | | `cancelled` |
 | `succeeded` | the answer was checked | `result`, as the operation's contract says | |
 | `failed` | there is no result | `code` | |
-| `cancelled` | ended by the client or because the permission ended | | |
+| `cancelled` | ended by the client or because the permission ended; we no longer wait for the target | | |
 
 `code` is `target_failed` (no answer, or one that breaks the contract) or
 `timed_out`. The target's own error is never passed on.
+
+A target that is told to stop has five seconds to confirm it. After that the job is
+`cancelled` all the same, and after `timed_out` nobody waits either. **Both can mean
+that something still runs on the target;** the operator sees which jobs did not
+confirm. Such a job still counts as running when the next one is started.
 
 The first `run` of a plan always answers `running`, and `cancel` on a running job
 `cancelling`; what follows is read with `status`. The first final state stays. A result that arrives after `cancelling` is dropped.

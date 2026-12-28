@@ -35,7 +35,8 @@ export function createService(parts: ServiceParts): Service {
   const limits = checkLimits(parts.limits);
   if (new Set(parts.operations.map(({ name }) => name)).size !== parts.operations.length) throw new Error('two operations have the same name; rename one');
   const runtime: Runtime = {
-    now: steadyClock(() => parts.runtime.now()),
+    now: steadyClock(() => parts.runtime.now(), () => parts.runtime.elapsed()),
+    elapsed: () => parts.runtime.elapsed(),
     newId: () => parts.runtime.newId(),
     after: (ms, run) => parts.runtime.after(ms, run),
   };

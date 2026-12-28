@@ -23,8 +23,8 @@ export interface RpcError {
 export type Message =
   | { readonly kind: 'request'; readonly id: RequestId; readonly method: string; readonly params: UnknownRecord }
   | { readonly kind: 'notification'; readonly method: string; readonly params: UnknownRecord }
-  /** An answer to a question we never asked. */
-  | { readonly kind: 'response' }
+  /** Needs no answer and does nothing: an answer to a question we never asked, or a notification we can't read. */
+  | { readonly kind: 'ignored' }
   | { readonly kind: 'bad'; readonly id: RequestId | null; readonly error: RpcError };
 
 const MAX_DEPTH = 32;
@@ -45,13 +45,14 @@ export function readMessage(line: Line): Message {
   if (!json.ok) return bad(ERROR.parse, `not a JSON message: ${json.problem}`);
   const message = asRecord(json.value);
   if (message === null) return bad(ERROR.invalidRequest, 'a message is one JSON object');
-  if (message['method'] === undefined && ('result' in message || 'error' in message)) return { kind: 'response' };
+  if (message['method'] === undefined && ('result' in message || 'error' in message)) return { kind: 'ignored' };
 
   const id = 'id' in message ? readId(message['id']) : undefined;
   if (id === null) return bad(ERROR.invalidRequest, `an id is a whole number or a text of at most ${MAX_ID_LENGTH} characters`);
   const { jsonrpc, method } = message;
   if (jsonrpc !== '2.0' || typeof method !== 'string') return bad(ERROR.invalidRequest, 'a message has "jsonrpc": "2.0" and a "method"', id);
   const params = message['params'] === undefined ? {} : asRecord(message['params']);
+  if (params === null && id === undefined) return { kind: 'ignored' };
   if (params === null) return bad(ERROR.invalidParams, '"params" is an object', id);
   return id === undefined ? { kind: 'notification', method, params } : { kind: 'request', id, method, params };
 }

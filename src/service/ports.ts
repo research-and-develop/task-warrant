@@ -10,17 +10,22 @@ export interface BrokerPort {
 
 /** Port: the parts of the machine that a test replaces. */
 export interface Runtime {
-  /** Milliseconds since 1970 in UTC. */
+  /** Milliseconds since 1970 in UTC, by the clock that people can set. */
   now(): number;
+  /** Milliseconds since any fixed moment. Goes on when the clock is changed. */
+  elapsed(): number;
   /** Unique and not guessable. */
   newId(): string;
   /** Calls `run` once after `ms`, at most 2^31-1. The returned function cancels that. */
   after(ms: number, run: () => void): () => void;
 }
 
-/** Port: keeps what happened, for the operator. Throws when it can't. */
+/**
+ * Port: keeps what happened, for the operator. Throws when it can't, and has kept
+ * it when it returns: a promise, which could still fail, is not accepted.
+ */
 export interface Journal {
-  record(entry: JournalEntry): void;
+  record(entry: JournalEntry): undefined;
 }
 
 export type JournalEntry = { readonly at: number } & JournalEvent;

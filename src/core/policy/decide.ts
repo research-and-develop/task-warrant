@@ -104,7 +104,7 @@ function decideByWarrant(request: Request, context: Context, sessionEnd: End): D
   const args = operation.arguments.parse(request.arguments, 'arguments');
   if (!args.ok) return refuse({ status: 'invalid', problems: args.problems }, 'malformed-arguments', request);
 
-  const onTarget = covering.filter(({ allowance }) => allowance.targets.includes(request.target));
+  const onTarget = covering.filter(({ allowance }) => allowance.targets.some((target) => target === request.target));
   if (onTarget.length === 0) return refuse({ status: 'denied' }, 'target-not-covered', request);
 
   const matches = onTarget.filter(({ allowance }) => coversArguments(allowance, args.value)).map(({ warrant }) => warrant);

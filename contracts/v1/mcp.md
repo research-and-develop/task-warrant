@@ -47,7 +47,7 @@ version in `_meta`. Unknown fields of a message and unknown notifications are ig
 | `twarrant_jobs_plan` | `plan` | `readOnlyHint` |
 | `twarrant_jobs_run` | `run` | none: it starts whatever was planned, and that may change something |
 | `twarrant_jobs_status` | `status` | `readOnlyHint` |
-| `twarrant_jobs_cancel` | `cancel` | not `readOnlyHint`, not `destructiveHint` |
+| `twarrant_jobs_cancel` | `cancel` | `readOnlyHint`, `destructiveHint` and `openWorldHint` are false |
 
 - The list is always the same, also while the session is locked. There is no tool to
   open a session, unlock or approve.

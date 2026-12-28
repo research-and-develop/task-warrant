@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { createDemo, type Demo } from '../../../src/demo/index.ts';
 import { main } from '../../../src/cli/main.ts';
 import { serveMcp } from '../../../src/cli/serve-mcp.ts';
 import type { Stdio } from '../../../src/cli/stdio.ts';
@@ -81,6 +82,16 @@ it('an error nobody caught: INTERNAL without its text, exit code 1', async () =>
   assert.equal(process.kills, 1, 'a second one ends it on the spot');
 });
 
+it('a client that goes away: the session is locked, once', async () => {
+  const { stdio, process } = standIn();
+  let locked = 0;
+  const operator = { lock: () => { locked += 1; return Promise.resolve({ unconfirmed: 0 }); }, open: assert.fail, view: assert.fail } as unknown as Demo['operator'];
+  const why = serveMcp({ client: createDemo().client, operator }, stdio);
+  process.end();
+  assert.equal(await why, 'client-gone');
+  assert.equal(locked, 1);
+});
+
 it('a service that throws: no answer, the session is locked, and the caller is told', async () => {
   const { stdio, process, received } = standIn();
   const broken = () => { throw new Error('password=hunter2'); };
@@ -92,6 +103,50 @@ it('a service that throws: no answer, the session is locked, and the caller is t
   process.bytes(Buffer.from('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"twarrant_operations_list"}}\n'));
   assert.equal(await why, 'unexpected');
   assert.deepEqual({ locked, answers: received.map(({ id }) => id) }, { locked: 1, answers: [1] });
+});
+
+it('an error nobody caught while it ends is reported all the same', async () => {
+  const { stdio, process } = standIn();
+  const demo = createDemo();
+  const operator = { ...demo.operator, lock: () => { process.uncaught(); return Promise.resolve({ unconfirmed: 0 }); } } as Demo['operator'];
+  const why = serveMcp({ client: demo.client, operator }, stdio);
+  process.end();
+  assert.equal(await why, 'unexpected');
+});
+
+describe('the limits of the program', () => {
+  /** A connection whose time stands still, so no call is given back. */
+  async function connection() {
+    const { stdio, process, received } = standIn();
+    const { client, operator } = createDemo();
+    const why = serveMcp({ client, operator }, stdio, { now: () => 0, after: () => () => {} });
+    let id = 0;
+    const call = async (name: string, args: object): Promise<string> => {
+      id += 1;
+      process.bytes(Buffer.from(`${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: `twarrant_${name}`, arguments: args } })}\n`));
+      await settle();
+      return JSON.stringify(received.find((message) => message['id'] === id) ?? 'waiting');
+    };
+    process.bytes(Buffer.from('{"jsonrpc":"2.0","id":"open","method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n'));
+    return { client, call, close: () => { process.end(); return why; } };
+  }
+
+  it('50 calls, one after the other, and not one more', async () => {
+    const { call, close } = await connection();
+    for (let count = 0; count < 50; count++) assert.doesNotMatch(await call('operations_list', {}), /Too many calls/);
+    assert.match(await call('operations_list', {}), /Too many calls/);
+    await close();
+  });
+
+  it('32 calls that wait, and not one more', async () => {
+    const { client, call, close } = await connection();
+    const plan = client.plan({ operation: 'host.disk_usage', target: 'slow-01', arguments: { mount: '/' } });
+    const job = client.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
+    const args = { job_id: 'job_id' in job ? job.job_id : '' };
+    for (let count = 0; count < 32; count++) assert.equal(await call('jobs_status', args), '"waiting"');
+    assert.match(await call('jobs_status', args), /Too many calls/);
+    assert.equal(await close(), 'client-gone');
+  });
 });
 
 it('a write that is stuck: killed after the grace period', async () => {

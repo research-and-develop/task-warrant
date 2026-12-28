@@ -1,4 +1,4 @@
-/** Stand-ins for the service's ports. Time moves only when the test says so. */
+/** Stand-ins for the service's ports. Time moves only when the test says so; setting `time` is somebody changing the clock. */
 import { setImmediate } from 'node:timers/promises';
 
 import type { Adapter } from '../../../src/broker/adapter.ts';
@@ -17,11 +17,16 @@ export const settle = (): Promise<void> => setImmediate();
 
 export class FakeRuntime implements Runtime {
   time = START;
+  #elapsed = 0;
   #ids = 0;
   #timers: { readonly at: number; readonly run: () => void }[] = [];
 
   now(): number {
     return this.time;
+  }
+
+  elapsed(): number {
+    return this.#elapsed;
   }
 
   newId(): string {
@@ -31,7 +36,7 @@ export class FakeRuntime implements Runtime {
 
   after(ms: number, run: () => void): () => void {
     if (!(ms >= 0 && ms < 2 ** 31)) throw new RangeError(`a real timer can't wait ${ms} ms`);
-    const timer = { at: this.time + ms, run };
+    const timer = { at: this.#elapsed + ms, run };
     this.#timers.push(timer);
     return () => {
       this.#timers = this.#timers.filter((other) => other !== timer);
@@ -44,14 +49,19 @@ export class FakeRuntime implements Runtime {
 
   /** Moves the time and runs what is due, in order. */
   async advance(ms: number): Promise<void> {
-    const end = this.time + ms;
+    const end = this.#elapsed + ms;
     for (let due = this.#next(end); due !== undefined; due = this.#next(end)) {
       this.#timers = this.#timers.filter((other) => other !== due);
-      this.time = Math.max(this.time, due.at);
+      this.#pass(due.at);
       due.run();
       await settle();
     }
-    this.time = end;
+    this.#pass(end);
+  }
+
+  #pass(until: number): void {
+    this.time += until - this.#elapsed;
+    this.#elapsed = until;
   }
 
   #next(end: number) {
@@ -95,7 +105,7 @@ export function setUp({ limits = {}, record }: { readonly limits?: Partial<Limit
   const runtime = new FakeRuntime();
   const target = new ManualTarget();
   const entries: JournalEntry[] = [];
-  const journal = { record: record ?? ((entry: JournalEntry) => void entries.push(entry)) };
+  const journal = { record: (entry: JournalEntry): undefined => { (record ?? ((kept) => void entries.push(kept)))(entry); } };
   const service = createService({
     environment: 'test',
     operations: [diskUsage],

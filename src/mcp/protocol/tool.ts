@@ -2,11 +2,13 @@ import type { JsonSchema, UnknownRecord } from '../../kit/schema/index.ts';
 
 /**
  * What a client may believe about a tool, so it can decide when to ask a person.
- * A hint that isn't given means the worst: it changes and destroys something.
+ * A hint that isn't given means the worst: it changes and destroys something, and
+ * reaches things nobody listed.
  */
 export interface ToolAnnotations {
   readonly readOnlyHint?: boolean;
   readonly destructiveHint?: boolean;
+  readonly openWorldHint?: boolean;
 }
 
 export interface Tool {

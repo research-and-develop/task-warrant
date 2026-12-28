@@ -11,6 +11,16 @@ export interface CliIo {
 }
 
 export const processIo: CliIo = {
-  out: (line) => void process.stdout.write(`${terminalSafe(line)}\n`),
-  err: (line) => void process.stderr.write(`${terminalSafe(line)}\n`),
+  out: (line) => {
+    write(process.stdout, line);
+  },
+  err: (line) => {
+    write(process.stderr, line);
+  },
 };
+
+/** Whoever read this may be gone, as in `twarrant --help | head -1`. That is no error, and Node would print its own text about it. */
+function write(stream: NodeJS.WriteStream, line: string): void {
+  if (stream.listenerCount('error') === 0) stream.on('error', () => {});
+  stream.write(`${terminalSafe(line)}\n`);
+}

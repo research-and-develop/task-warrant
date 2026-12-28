@@ -21,7 +21,7 @@ All of these work offline, without configuration and without a service.
 | ---: | --- |
 | 0 | done |
 | 1 | the command was understood and failed |
-| 2 | the command line is wrong (no command, unknown command, unknown option, missing or unknown value, unexpected argument); nothing was done |
+| 2 | the command line is wrong (no command, unknown command, unknown option, an option given twice, missing or unknown value, unexpected argument); nothing was done |
 
 ## Output
 
@@ -32,6 +32,7 @@ All of these work offline, without configuration and without a service.
 - Text from outside (arguments, later also targets and scripts) is never printed
   raw: every control, format and line-separator character appears as `\u{…}`
   with its code point in hexadecimal.
+- If nobody reads the output any more, that is not an error: the exit code stays.
 - Wording may change within v1. Exit codes, the stream used and the output of
   `version` may not.
 

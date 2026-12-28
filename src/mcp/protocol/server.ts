@@ -68,7 +68,7 @@ export class McpServer {
       case 'bad':
         this.#parts.send(errorLine(this.#isTaken(message.id) ? null : message.id, message.error));
         return;
-      case 'response':
+      case 'ignored':
         return;
     }
   }

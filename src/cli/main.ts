@@ -16,6 +16,10 @@ export async function main(argv: readonly string[], host: CliProcess, commands =
     return EXIT.usage;
   }
   if (HELP.has(name)) {
+    if (rest.length > 0) {
+      io.err(`twarrant: unexpected argument "${rest[0] ?? ''}" after "${name}". For a command, run "twarrant <command> --help".`);
+      return EXIT.usage;
+    }
     printUsage(io, commands);
     return EXIT.ok;
   }
@@ -30,7 +34,14 @@ export async function main(argv: readonly string[], host: CliProcess, commands =
 async function runCommand(command: CliCommand, args: string[], { io, stdio }: CliProcess): Promise<ExitCode> {
   try {
     const options = { ...command.options, help: { type: 'boolean', short: 'h' } } as const;
-    const { values } = parseArgs({ args, options, strict: true, allowPositionals: false });
+    const { values, tokens } = parseArgs({ args, options, strict: true, allowPositionals: false, tokens: true });
+    const given = tokens.flatMap((token) => (token.kind === 'option' ? [token.name] : []));
+    const twice = given.find((option, index) => given.indexOf(option) !== index);
+    if (twice !== undefined) {
+      // Node would let the last one win, without a word.
+      io.err(`twarrant ${command.name}: --${twice} is given twice`);
+      return EXIT.usage;
+    }
     if (values.help === true) {
       printCommandUsage(io, command);
       return EXIT.ok;

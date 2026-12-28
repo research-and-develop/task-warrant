@@ -27,10 +27,6 @@ export class ClientWork {
     return [...this.#jobs.values()];
   }
 
-  get isBusy(): boolean {
-    return this.jobs.filter((job) => !job.returned).length >= this.#limits.runningJobs;
-  }
-
   job(id: string): Job | undefined {
     return this.#jobs.get(id);
   }
@@ -54,7 +50,7 @@ export class ClientWork {
     this.#jobs.set(job.id, job);
   }
 
-  /** There is always one that has returned: fewer may run than may be stored, and `isBusy` came first. */
+  /** There is always one that has returned: fewer may run than may be stored, and that was checked first. */
   #forgetOldestJob(): void {
     const oldest = this.jobs.find((job) => job.returned);
     if (oldest === undefined) return;

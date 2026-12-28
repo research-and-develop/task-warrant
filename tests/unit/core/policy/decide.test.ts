@@ -142,6 +142,11 @@ describe('decide', () => {
     assert.match(refused(JSON.parse('{"operation":"host.disk_usage","target":"web-01","arguments":{"mount":"/"},"__proto__":{}}'), context()), /^invalid/);
   });
 
+  it('allows nothing when a list of a warrant is a text that happens to contain the value', () => {
+    const texts = [{ targets: 'web-01-old' }, { arguments: { mount: '/var' } }] as unknown as Partial<Allowance>[];
+    for (const wrong of texts) assert.throws(() => decide(request(), context({ warrants: [warrant('w1', [{ ...allowance('web-01', '/'), ...wrong }])] })), TypeError);
+  });
+
   it('compares names exactly', () => {
     for (const target of ['web-0', 'web-011', 'web.01']) assert.match(refused(request(target), context()), /^denied/);
     for (const target of ['WEB-01', 'web-01 ', '*', '', 'web-01\n', `w${'e'.repeat(63)}`]) assert.match(refused(request(target), context()), /^invalid/);

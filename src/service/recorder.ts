@@ -9,7 +9,7 @@ export class MemoryJournal implements Journal {
     this.#max = max;
   }
 
-  record(entry: JournalEntry): void {
+  record(entry: JournalEntry): undefined {
     this.#entries.push(entry);
     if (this.#entries.length > this.#max) this.#entries.shift();
   }

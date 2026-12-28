@@ -1,13 +1,14 @@
 import { type End, isRunning } from '../core/policy/end.ts';
 import { isOpen, type Session } from '../core/policy/session.ts';
 import type { Warrant } from '../core/policy/warrant.ts';
-import type { Job, OperatorJobView } from './job.ts';
+import type { OperatorJobView } from './job.ts';
+import { JobHistory } from './job-history.ts';
 import type { Limits } from './limits.ts';
 import type { Recorder } from './recorder.ts';
 import { WorkSession } from './work-session.ts';
 
 export interface LockReport {
-  /** Jobs whose adapter didn't confirm that it stopped. */
+  /** Jobs whose adapter didn't confirm that it stopped, those of earlier sessions included. */
   readonly unconfirmed: number;
 }
 
@@ -23,13 +24,14 @@ export class Sessions {
   readonly #limits: Limits;
   readonly #recorder: Recorder;
   readonly #now: () => number;
+  readonly jobs: JobHistory;
   #open: WorkSession | null = null;
-  #history: Job[] = [];
 
   constructor(limits: Limits, recorder: Recorder, now: () => number) {
     this.#limits = limits;
     this.#recorder = recorder;
     this.#now = now;
+    this.jobs = new JobHistory(limits.history);
   }
 
   /** Closes the session before it, if there is one. */
@@ -43,10 +45,12 @@ export class Sessions {
     this.#open = next;
   }
 
-  /** The session is locked when this returns. The promise only reports how the running jobs ended. */
-  lock(): Promise<LockReport> {
-    const active = this.#close('locked');
-    return Promise.all(active.map(({ quiet }) => quiet)).then(() => ({ unconfirmed: active.filter(({ returned }) => !returned).length }));
+  /** The session is locked when this returns. The promise only reports how the jobs ended that still ran. */
+  async lock(): Promise<LockReport> {
+    this.#close('locked');
+    const active = this.jobs.unreturned;
+    await Promise.all(active.map(({ quiet }) => quiet));
+    return { unconfirmed: active.filter(({ returned }) => !returned).length };
   }
 
   /** The open session, or null. Closes one whose end has passed. */
@@ -55,25 +59,19 @@ export class Sessions {
     return this.#open;
   }
 
-  remember(job: Job): void {
-    this.#history.push(job);
-    if (this.#history.length > this.#limits.history) this.#history.shift();
-  }
-
   view(): OperatorView {
     return {
       session: this.current()?.session ?? { state: 'locked' },
-      jobs: this.#history.map((job) => job.operatorView()),
+      jobs: this.jobs.views(),
       unrecorded: this.#recorder.lost,
     };
   }
 
-  #close(why: 'locked' | 'ended'): ReturnType<WorkSession['stopAll']> {
+  #close(why: 'locked' | 'ended'): void {
     const closing = this.#open;
-    if (closing === null) return [];
+    if (closing === null) return;
     this.#open = null;
-    const active = closing.stopAll();
+    closing.stopAll();
     this.#recorder.note({ type: 'session-closed', why });
-    return active;
   }
 }

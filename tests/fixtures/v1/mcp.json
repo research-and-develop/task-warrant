@@ -30,7 +30,7 @@
                 { "name": "twarrant_jobs_plan", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": true }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "operation": { "$rule": "any" }, "target": { "$rule": "any" }, "arguments": { "type": "object" } }, "required": ["operation", "target", "arguments"], "additionalProperties": false } },
                 { "name": "twarrant_jobs_run", "title": { "$rule": "any" }, "annotations": {}, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "plan_id": { "$rule": "any" } }, "required": ["plan_id"], "additionalProperties": false } },
                 { "name": "twarrant_jobs_status", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": true }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } },
-                { "name": "twarrant_jobs_cancel", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": false, "destructiveHint": false }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } }
+                { "name": "twarrant_jobs_cancel", "title": { "$rule": "any" }, "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }, "description": { "$rule": "any" }, "inputSchema": { "type": "object", "properties": { "job_id": { "$rule": "any" } }, "required": ["job_id"], "additionalProperties": false } }
               ],
               "ttlMs": 0,
               "cacheScope": "private",
@@ -170,6 +170,7 @@
         { "send": { "jsonrpc": "2.0", "id": 1, "result": {} }, "receive": [] },
         { "send": { "jsonrpc": "2.0", "id": 1, "error": { "code": 1, "message": "x" } }, "receive": [] },
         { "send": { "jsonrpc": "2.0", "method": "notifications/unknown" }, "receive": [] },
+        { "send": { "jsonrpc": "2.0", "method": "notifications/unknown", "params": [1] }, "receive": [] },
         { "send": { "jsonrpc": "2.0", "method": "tools/call", "params": { "name": "twarrant_operations_list" } }, "receive": [] },
         { "send": { "jsonrpc": "2.0", "method": "notifications/cancelled" }, "receive": [] },
         { "send": { "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": "unknown" } }, "receive": [] },
