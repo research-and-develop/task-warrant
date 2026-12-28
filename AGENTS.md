@@ -5,8 +5,9 @@ time-limited grants (**warrants**) for named operations on named targets. A
 trusted service checks every call and keeps the credentials. TypeScript 7, Node
 26, no third-party runtime packages.
 
-**Now:** a scaffold with `twarrant --help` and `twarrant version`. What comes
-next: [`docs/roadmap.md`](docs/roadmap.md).
+**Now:** `twarrant --help` and `twarrant version`, and the pure decision about a
+request, which nothing calls yet. What comes next:
+[`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
 
@@ -26,6 +27,7 @@ session? No need to read it again.
 | Before you… | Read |
 | --- | --- |
 | add a folder under `src/`, or an import from a new layer or built-in | [`design`](docs/design.md#layers) |
+| add a module, a port or an adapter, or something other projects could use | [`design`](docs/design.md#modules) |
 | change what a user or client sees: commands, output, exit codes | [`contracts/v1/`](contracts/v1/cli.md) and [`development`](docs/development.md#contracts) |
 | add a CLI command | [`development`](docs/development.md#cli-commands) |
 | write or change a test | [`development`](docs/development.md#tests) |
@@ -40,7 +42,8 @@ session? No need to read it again.
 
 ```
 contracts/v1/   public behaviour, independent of the implementation
-src/core/       pure logic: no Node, no clock, no randomness
+src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text
+src/core/       pure logic: operations/, policy/ (decide.ts is the only place that says yes)
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, commands/
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), fixtures/v1/
 scripts/        build, test, smoke
@@ -52,7 +55,7 @@ tmp/            untracked scratch space
 
 ```sh
 npm run check       # everything below; must be green before work is done
-npm run typecheck   # src/core without Node's types, then everything
+npm run typecheck   # src/core and src/kit without Node's types, then everything
 npm test            # build, then all tests; one part: npm test -- guards
 npm run smoke       # after a build: pack, install offline elsewhere, run
 ```
@@ -73,7 +76,7 @@ npm only, never pnpm or yarn.
   answered exactly like one that doesn't exist.
 - **Untrusted text is escaped before a person sees it.** Write through `CliIo`.
   Guard: `terminal-output`.
-- **`src/core` is pure.** Time, identity and randomness are arguments. Guards:
+- **`src/core` and `src/kit` are pure.** Time, identity and randomness are arguments. Guards:
   `pure-core`, `layering`, and `tsconfig.core.json`.
 - **No casts in `src/`.** A value gets its type from the check that proves it.
   Guard: `type-safety`.

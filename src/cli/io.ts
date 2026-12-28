@@ -1,4 +1,4 @@
-import { terminalSafe } from '../core/text/terminal-safe.ts';
+import { terminalSafe } from '../kit/text/index.ts';
 
 /**
  * The only way a command writes to the terminal. One call is one line: anything

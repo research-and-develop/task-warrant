@@ -7,8 +7,9 @@ infrastructure within limits a person sets. A **warrant** is a time-limited
 grant for named operations on named targets, and a trusted service checks it on
 every call. Credentials stay with the service.
 
-**Status: scaffold.** Only `twarrant --help` and `twarrant version` exist. There
-is no service, no MCP server and no access control yet. Do not use it to protect
+**Status: early.** Only `twarrant --help` and `twarrant version` can be used. The
+logic that allows or refuses a request exists, but nothing calls it yet: there is
+no service, no MCP server and no access control. Do not use it to protect
 anything.
 
 ## Try it

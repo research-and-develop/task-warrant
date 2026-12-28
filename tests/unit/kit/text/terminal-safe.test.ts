@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { terminalSafe } from '../../../../src/core/text/terminal-safe.ts';
+import { terminalSafe } from '../../../../src/kit/text/index.ts';
 
 const cases: readonly (readonly [why: string, input: string, expected: string])[] = [
   ['plain text is unchanged', 'web-01 /var/log 100%', 'web-01 /var/log 100%'],

@@ -31,7 +31,9 @@ tests and when tests are skipped. `scripts/test.ts` fails in each of those cases
 
 `contracts/v1/` describes public behaviour in words, `tests/fixtures/v1/` in
 cases, and a `*.contract.test.ts` in `tests/integration/` runs the cases. The
-three change together. The runner accepts any trusted executable:
+three change together. `host.disk_usage` can't be reached from outside yet, so
+`tests/unit/core/operations/disk-usage.test.ts` runs its cases in-process until
+the MCP server exists. The runner accepts any trusted executable:
 
 ```sh
 TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
@@ -44,6 +46,13 @@ only through `CliIo`, which escapes terminal control characters, and returns an
 exit code from `src/cli/exit-code.ts`. Add the command and its cases to the
 [contract](../contracts/v1/cli.md).
 
+## Modules
+
+Read [design](design.md#modules) first. A new operation is one file in
+`src/core/operations/` with its contract and fixture. A module that knows nothing
+about TaskWarrant is a folder in `src/kit/` with an `index.ts`; it imports nothing
+outside itself.
+
 ## Guards
 
 There is no linter. A repository rule is a test in `tests/guards/`:
@@ -54,10 +63,10 @@ There is no linter. A repository rule is a test in `tests/guards/`:
 | `bounded-loops` | every loop has an end condition |
 | `docs-frontmatter` | docs are named, filed and labelled by the [wiki conventions](wiki-conventions.md) |
 | `docs-links` | relative links and anchors in Markdown resolve |
-| `layering` | each folder imports only what [its layer](design.md#layers) allows |
+| `layering` | each folder imports only what [its layer](design.md#layers) allows; a kit module stands alone |
 | `module-state` | no mutable state at module level |
 | `no-skipped-tests` | no skipped, focused or to-do tests |
-| `pure-core` | `src/core` has no clock and no randomness |
+| `pure-core` | `src/core` and `src/kit` have no clock and no randomness |
 | `repository` | no source file is ignored by git, no test is outside a suite, this table is complete, the contract lists the real exit codes |
 | `roadmap-review` | a complete plan has its [review](roadmap.md#after-each-plan) in the roadmap |
 | `size-budget` | 250 lines per file, 400 per test file, 60 per function |

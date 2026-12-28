@@ -16,8 +16,10 @@ interface Layer {
 }
 
 const LAYERS: Readonly<Record<string, Layer>> = {
-  'src/core': { layers: [], builtins: [] },
-  'src/cli': { layers: ['src/core'], builtins: ['node:fs', 'node:util'] },
+  // Reusable modules, one folder each: other projects must be able to take one alone.
+  'src/kit': { layers: [], builtins: [] },
+  'src/core': { layers: ['src/kit'], builtins: [] },
+  'src/cli': { layers: ['src/kit'], builtins: ['node:fs', 'node:util'] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: [],
@@ -27,17 +29,25 @@ const LAYERS: Readonly<Record<string, Layer>> = {
 
 const layerOf = (file: string): string => file.split('/').slice(0, 2).join('/');
 
+/** `src/kit/json` for a file of that module, null outside src/kit. */
+const kitModuleOf = (file: string): string | null => (layerOf(file) === 'src/kit' ? file.split('/').slice(0, 3).join('/') : null);
+
 function allowed(file: ParsedFile, specifier: string | null): boolean {
   const own = layerOf(file.path);
   const layer = LAYERS[own];
   if (layer === undefined || specifier === null) return false;
   if (specifier.startsWith('node:')) return layer.builtins.includes(specifier);
   if (!specifier.startsWith('.')) return false;
-  const target = layerOf(path.posix.join(path.posix.dirname(file.path), specifier));
-  return target === own || layer.layers.includes(target);
+  const target = path.posix.join(path.posix.dirname(file.path), specifier);
+  const kitModule = kitModuleOf(target);
+  if (kitModule !== null && kitModule === kitModuleOf(file.path)) return true;
+  // From outside, a kit module is its index.ts; the rest of it is private.
+  if (kitModule !== null) return layer.layers.includes('src/kit') && target === `${kitModule}/index.ts`;
+  return layerOf(target) === own || layer.layers.includes(layerOf(target));
 }
 
 const core = (text: string) => ({ path: 'src/core/policy/sample.ts', text });
+const kit = (text: string) => ({ path: 'src/kit/schema/sample.ts', text });
 const cli = (text: string) => ({ path: 'src/cli/commands/sample.ts', text });
 
 guard({
@@ -54,6 +64,10 @@ guard({
     core("export * from '../../cli/io.ts';"),
     core("type Io = import('../../cli/io.ts').CliIo;"),
     core("import 'left-pad';"),
+    core("import { scan } from '../../kit/json/scan.ts';"),
+    kit("import { parseJson } from '../json/index.ts';"),
+    kit("import type { Warrant } from '../../core/policy/warrant.ts';"),
+    kit("import { readFileSync } from 'node:fs';"),
     cli("const net = await import('node:net');"),
     cli('const any = await import(name);'),
     cli("import fs from 'fs';"),
@@ -61,8 +75,9 @@ guard({
     { path: 'tests/integration/sample.test.ts', text: "import { main } from '../../src/cli/main.ts';" },
   ],
   good: [
-    core("import { terminalSafe } from '../text/terminal-safe.ts';"),
-    cli("import { terminalSafe } from '../../core/text/terminal-safe.ts';\nimport { parseArgs } from 'node:util';"),
+    core("import { isRunning } from './end.ts';\nimport { object } from '../../kit/schema/index.ts';"),
+    kit("import { valid } from './schema.ts';"),
+    cli("import { terminalSafe } from '../../kit/text/index.ts';\nimport { parseArgs } from 'node:util';"),
     core("// import 'node:fs';\nconst text = \"import 'node:fs'\";"),
   ],
 });
