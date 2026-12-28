@@ -35,7 +35,7 @@ will change them.
 | 1 | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md), complete | the `host.disk_usage` contract and fixtures, strict JSON, schemas, the pure policy decision |
 | 2 | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md), complete | sessions, jobs, idempotency, cancellation, the first [port](design.md#modules) (the broker) with a fake as its adapter, proof that a refused job never reaches it |
 | 3 | [MCP server](plans/202612/plan-20261228-mcp-server.md), complete | `twarrant mcp --environment demo`: protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
-| 4 | Demo and real clients | the demo checked with Claude Code and Codex: do they use the tools as described, wait, cancel and stop cleanly; the threat model written down; the process tests on Linux with Node 26 |
+| 4 | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md), active | a repeatable check with Claude Code and Codex, every check on Linux too, the threat model, and an independent audit of phase 1 |
 
 ## Kept in mind
 

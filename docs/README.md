@@ -9,6 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
+| active | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md) | mcp, security, tooling | 2026-12-28 |
 | complete | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md) | contract, policy, input | 2026-12-28 |
 | complete | [MCP server](plans/202612/plan-20261228-mcp-server.md) | mcp, protocol, cli | 2026-12-28 |
 | complete | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md) | service, jobs, broker | 2026-12-28 |
