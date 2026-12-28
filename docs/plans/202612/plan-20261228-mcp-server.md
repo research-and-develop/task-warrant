@@ -1,7 +1,7 @@
 ---
 type: plan
 title: MCP server
-status: active
+status: complete
 created: 2026-12-28
 updated: 2026-12-28
 scope: [mcp, protocol, cli]
@@ -137,7 +137,7 @@ from the specification and the recording, not from what our code prints.
 
 ## Tasks
 
-- [ ] **1. Bytes and lines**
+- [x] **1. Bytes and lines**
   - Files: `src/mcp/protocol/lines.ts`, `src/cli/stdio.ts`,
     `tests/guards/layering.test.ts`
   - Do: bytes in, whole lines out, split at LF only. A line over the limit is dropped
@@ -147,21 +147,21 @@ from the specification and the recording, not from what our code prints.
   - Proof: a message cut at every byte position; characters of several bytes; U+2028;
     a line of 100 MiB with bounded memory; as a process, a client that never reads: a
     timer still fires and the process ends by itself
-- [ ] **2. Protocol**
+- [x] **2. Protocol**
   - Files: `src/mcp/protocol/`, `contracts/v1/mcp.md`, `tests/fixtures/v1/mcp.json`
   - Do: `server/discover`, `initialize`, `ping`, `tools/list`, `tools/call`,
     cancellation, errors as above
   - Proof: fixture cases of messages in and out for both generations; the messages
     recorded from Claude Code; ids `0`, `""`, `null`, 2^53 + 1, one in progress and
     one used before; a method that is an object; a tool called `__proto__`
-- [ ] **3. Tools**
+- [x] **3. Tools**
   - Files: `src/mcp/tools.ts`
   - Do: five tools over `ClientSide`, with descriptions that say when to use which
     and what each status means; waiting in `status`; both limits. The tools await
     every answer, so that phase 2 can put a connection in between.
   - Proof: with a fake clock that also drives the service; each end of the waiting;
     a locked session; 33 calls in progress
-- [ ] **4. Command**
+- [x] **4. Command**
   - Files: `src/cli/command.ts`, `src/cli/commands/mcp.ts`, `contracts/v1/cli.md`
   - Do: a command receives its options and the byte streams. `--environment` is
     required and must be `demo`. The end as described above. The contract says how
@@ -171,11 +171,11 @@ from the specification and the recording, not from what our code prints.
     stdout is a message; a client that closes either pipe gets exit code 0; nothing
     is left running; the same under Node's permission model without network, writing
     or child processes; a made-up secret in the environment appears nowhere
-- [ ] **5. Try to break it:** remove each check in turn, as before, and send random
+- [x] **5. Try to break it:** remove each check in turn, as before, and send random
   bytes and random valid messages to the process, on Windows and in WSL
-- [ ] **Docs:** contract, layers and protocol in `docs/design.md`, how to try it in
+- [x] **Docs:** contract, layers and protocol in `docs/design.md`, how to try it in
   `README.md`
-- [ ] **Roadmap review:** pending plans and phases checked against what was learned
+- [x] **Roadmap review:** pending plans and phases checked against what was learned
 
 ## Not in this plan
 
@@ -187,6 +187,26 @@ from the specification and the recording, not from what our code prints.
 - Resources, prompts, notifications about changes, HTTP: nobody needs them yet
 
 ## Changes while building
+
+- 2026-12-28: the pace and the limit on calls in progress are in `src/mcp/protocol/`
+  and not in the tools: the specification asks for them from any server.
+- 2026-12-28: serving a client is `src/cli/serve-mcp.ts`, apart from the command, so
+  that a test can give it a service that fails.
+- 2026-12-28: calls that arrive in one piece count as in progress together, so a
+  client that sends more than 32 at once meets that limit before the pace.
+- 2026-12-28: each result of 2026-07-28 carries the server's name in `_meta`, as the
+  specification recommends.
+- 2026-12-28: `tests/lib/` is new. The same cases run in-process and against the
+  executable.
+- Task 5: 94 checks removed one by one, each noticed by a test; the first round found
+  12 gaps. 96,000 random and damaged messages, half on Windows and half in WSL: no
+  crash, no line that isn't a message, no leak. The same again on the final build.
+- In WSL the process tests ran with Node 24.16.0 through a small entry file without our
+  check for Node 26. The test under Node's permission model and the one with an error
+  nobody caught ran on Windows only.
+- One run with Claude Code 2.1.358 on Windows: it listed, planned, ran and read a job by
+  itself, reported the failure of `broken-01`, and explained the refusal of a target that
+  isn't allowed. The thorough check with real clients is plan 4.
 
 ## Review notes
 

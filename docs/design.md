@@ -31,12 +31,13 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
 | `src/demo` | all of the above | none | Connects the service to synthetic targets. It opens its own session, so it must have no way to anything real |
-| `src/cli` | `src/kit` | `node:fs`, `node:util` | An operator tool that reads its own package file and prints |
-| `tests/integration` | nothing | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
+| `src/mcp/protocol` | `src/kit` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with `src/kit` |
+| `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the object of one client. It belongs to the untrusted side, so it can't see the service or the broker |
+| `src/cli` | `src/kit`, `src/mcp`, `src/mcp/protocol`, `src/demo` | `node:fs`, `node:util` | The executable: reads its own package file, prints, and connects an MCP client with an environment |
+| `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
-Planned with plan 3: `src/mcp`, the agent's side. It will not be allowed to import
-the service or the broker, because it belongs to the untrusted side. It is handed
-the object of one client.
+`tests/lib` holds what unit and integration tests share about the contracts. It
+imports nothing of ours either.
 
 ## Modules
 
@@ -116,6 +117,26 @@ a client that causes many refusals can push earlier ones out. The audit log of
 phase 2 has to prevent that. A permit is an object and can't leave its process:
 when the broker gets a process of its own, it needs another proof.
 
+## The agent's connection
+
+What a client sees is in the [contract](../contracts/v1/mcp.md). Behind it:
+
+- **A client can't hold anything up.** Reading never pauses, so the end of input and a
+  cancellation are always seen. Answers wait in a bounded queue, and whoever lets it
+  overflow counts as gone.
+- **Never `process.stdout`.** On Windows, writing to a client that doesn't read
+  freezes the whole process, and with it every time limit and the lock.
+  `src/cli/stdio.ts` writes with `fs.write` instead, one write at a time, and tries
+  again after `EAGAIN`, which a non-blocking pipe on Linux gives. Tried on 2026-12-28
+  with Node 26.15.1 on Windows and 24.16.0 on Linux.
+- **The way out.** A stuck write also blocks `process.exit`. After a second of grace
+  the process kills itself.
+- **Arguments are checked once,** by the client's object. The tools only describe them.
+- **Waiting for a job** is asking the client's object again every 100 ms. So a lock is
+  noticed like any other change, and the service needs no second way to report one.
+- **Only an environment of its own is locked when the client goes.** That is right for
+  the demo and wrong for a service that others use too (phase 2).
+
 ## Words
 
 | Word | Means |
@@ -139,7 +160,10 @@ chosen while building and can be changed cheaply.
 | TypeScript 7.1 from the start | Fast enough to check everything every time; its parser API runs the guards |
 | No third-party runtime packages; three reviewed development packages | Smallest supply chain; see [Dependencies](development.md#dependencies) |
 | MCP tools carry the prefix `twarrant_`: `twarrant_operations_list`, `twarrant_jobs_plan`, `twarrant_jobs_run`, `twarrant_jobs_status`, `twarrant_jobs_cancel` | A harness shows tools of many servers side by side |
-| The MCP server will be ported from the owner's agent-hub and tightened | Known code; a security boundary needs the stricter behaviour |
+| The MCP server is modelled on the owner's agent-hub and stricter (2026-12-28) | Known design; a security boundary refuses more |
+| Both MCP generations: 2026-07-28, and 2025-11-25 with 2025-06-18 (2026-12-28) | Clients are moving to the new one, and many know only the older ones |
+| `twarrant_jobs_status` waits up to ten seconds (2026-12-28) | Otherwise an agent asks again and again, and each question costs it tokens |
+| 50 tool calls at once, then 10 per second (2026-12-28) | MCP demands a limit; it also slows a client that floods the journal |
 | While the session is locked, every well-formed request gets `locked`, whatever it names (2026-12-28) | A locked session reveals nothing about what exists |
 | A refused request gets `denied` without the reason; the reason is kept for the operator (2026-12-28) | The agent can't use refusals to map the infrastructure; it can list what it may do |
 | An open session stays open until its end or a lock. There is no idle lock (2026-12-28) | Agents must be able to work alone for the whole period, also when the operator is away |

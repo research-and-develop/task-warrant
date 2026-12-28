@@ -10,6 +10,7 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | --- | --- |
 | `twarrant --help`, `-h`, `help` | what TaskWarrant is, the usage line and one line per command |
 | `twarrant version` | the version and nothing else, on one line |
+| `twarrant mcp --environment demo` | an [MCP server](mcp.md) for one client, until that client goes. `demo` is the only environment, and it must be named |
 | `twarrant <command> --help`, `-h` | the usage of that command; the command does not run |
 
 All of these work offline, without configuration and without a service.
@@ -20,11 +21,12 @@ All of these work offline, without configuration and without a service.
 | ---: | --- |
 | 0 | done |
 | 1 | the command was understood and failed |
-| 2 | the command line is wrong (no command, unknown command, unknown option, unexpected argument); nothing was done |
+| 2 | the command line is wrong (no command, unknown command, unknown option, missing or unknown value, unexpected argument); nothing was done |
 
 ## Output
 
-- Results go to stdout, problems to stderr. On exit codes 1 and 2 stdout is empty.
+- Results go to stdout, problems to stderr. On exit codes 1 and 2 stdout is empty,
+  except that `mcp` may have answered before it failed with 1.
 - An error is one line that starts with `twarrant`. An unexpected failure says
   `INTERNAL` and never repeats the underlying error's text.
 - Text from outside (arguments, later also targets and scripts) is never printed

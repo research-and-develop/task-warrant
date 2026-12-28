@@ -12,7 +12,7 @@ export function printUsage(io: CliIo, commands: readonly CliCommand[]): void {
 }
 
 export function printCommandUsage(io: CliIo, command: CliCommand): void {
-  const options = Object.keys(command.options).map((name) => ` [--${name}]`);
+  const options = Object.entries(command.options).map(([name, { type }]) => (type === 'string' ? ` --${name} <${name}>` : ` [--${name}]`));
   io.out(`usage: twarrant ${command.name}${options.join('')}`);
   io.out('');
   io.out(`  ${command.summary}`);

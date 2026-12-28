@@ -6,7 +6,7 @@ export const version: CliCommand = {
   name: 'version',
   summary: 'print the version',
   options: {},
-  run(io) {
+  run({ io }) {
     io.out(packageVersion());
     return EXIT.ok;
   },

@@ -6,7 +6,7 @@
       "name": "--help lists the commands",
       "args": ["--help"],
       "exitCode": 0,
-      "stdout": { "matches": "usage: twarrant <command>[\\s\\S]*\\n  version " },
+      "stdout": { "matches": "usage: twarrant <command>[\\s\\S]*\\n  mcp [\\s\\S]*\\n  version " },
       "stderr": { "equals": "" }
     },
     {
@@ -29,6 +29,27 @@
       "exitCode": 0,
       "stdout": { "matches": "^usage: twarrant version\\n" },
       "stderr": { "equals": "" }
+    },
+    {
+      "name": "mcp ends when its input ends",
+      "args": ["mcp", "--environment", "demo"],
+      "exitCode": 0,
+      "stdout": { "equals": "" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "mcp does not guess the environment",
+      "args": ["mcp"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant mcp: [^\\n]*--environment demo\\n$" }
+    },
+    {
+      "name": "mcp knows no other environment",
+      "args": ["mcp", "--environment", "production"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant mcp: [^\\n]*--environment demo\\n$" }
     },
     {
       "name": "no command",

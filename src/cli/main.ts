@@ -1,15 +1,15 @@
 import { parseArgs } from 'node:util';
 
-import type { CliCommand } from './command.ts';
+import type { CliCommand, CliProcess } from './command.ts';
 import { COMMANDS } from './commands/index.ts';
 import { EXIT, type ExitCode } from './exit-code.ts';
-import type { CliIo } from './io.ts';
 import { printCommandUsage, printUsage } from './usage.ts';
 
 const HELP: ReadonlySet<string> = new Set(['--help', '-h', 'help']);
 
 /** The `twarrant` command line: arguments in, exit code out. Tested without a process; index.ts is the entry. */
-export async function main(argv: readonly string[], io: CliIo, commands = COMMANDS): Promise<ExitCode> {
+export async function main(argv: readonly string[], host: CliProcess, commands = COMMANDS): Promise<ExitCode> {
+  const { io } = host;
   const [name, ...rest] = argv;
   if (name === undefined) {
     io.err('twarrant: no command given. Run "twarrant --help".');
@@ -24,10 +24,10 @@ export async function main(argv: readonly string[], io: CliIo, commands = COMMAN
     io.err(`twarrant: unknown command "${name}". Run "twarrant --help".`);
     return EXIT.usage;
   }
-  return runCommand(command, rest, io);
+  return runCommand(command, rest, host);
 }
 
-async function runCommand(command: CliCommand, args: string[], io: CliIo): Promise<ExitCode> {
+async function runCommand(command: CliCommand, args: string[], { io, stdio }: CliProcess): Promise<ExitCode> {
   try {
     const options = { ...command.options, help: { type: 'boolean', short: 'h' } } as const;
     const { values } = parseArgs({ args, options, strict: true, allowPositionals: false });
@@ -35,7 +35,7 @@ async function runCommand(command: CliCommand, args: string[], io: CliIo): Promi
       printCommandUsage(io, command);
       return EXIT.ok;
     }
-    return await command.run(io);
+    return await command.run({ io, stdio, options: values });
   } catch (error) {
     if (isArgumentError(error)) {
       io.err(`twarrant ${command.name}: ${error.message}`);

@@ -31,10 +31,11 @@ tests and when tests are skipped. `scripts/test.ts` fails in each of those cases
 
 `contracts/v1/` describes public behaviour in words, `tests/fixtures/v1/` in
 cases, and a `*.contract.test.ts` in `tests/integration/` runs the cases. The
-three change together. The cases of `host.disk_usage` and `jobs` can't be reached
-from outside yet, so `tests/unit/core/operations/disk-usage.test.ts` and
-`tests/unit/demo/demo.test.ts` run them in-process until the MCP server exists.
-The runner accepts any trusted executable:
+three change together. The `jobs` and `mcp` cases also run in-process, where a mistake
+is easier to find; `tests/lib/` holds what both runs share. The cases of
+`host.disk_usage` need warrants that the demo doesn't have, so only
+`tests/unit/core/operations/disk-usage.test.ts` runs them. The runner accepts any
+trusted executable:
 
 ```sh
 TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
@@ -44,7 +45,8 @@ TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' node scripts/test.ts contract
 
 One file in `src/cli/commands/`, one entry in its `index.ts`. A command writes
 only through `CliIo`, which escapes terminal control characters, and returns an
-exit code from `src/cli/exit-code.ts`. Add the command and its cases to the
+exit code from `src/cli/exit-code.ts`. Only a command that speaks a protocol uses
+`Stdio`, the raw bytes. Add the command and its cases to the
 [contract](../contracts/v1/cli.md).
 
 ## Modules

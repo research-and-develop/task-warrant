@@ -5,9 +5,9 @@ time-limited grants (**warrants**) for named operations on named targets. A
 trusted service checks every call and keeps the credentials. TypeScript 7, Node
 26, no third-party runtime packages.
 
-**Now:** `twarrant --help` and `twarrant version`. Behind them, in-process only: the
-decision about a request, the service with sessions and jobs, and a synthetic demo
-environment. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
+**Now:** `twarrant mcp --environment demo` serves an MCP client five tools over a
+synthetic environment; the service behind it decides, runs jobs and keeps sessions, all
+in that one process. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
 
@@ -48,8 +48,9 @@ src/core/       pure logic: operations/, jobs/, policy/ (decide.ts is the only p
 src/service/    sessions, plans, jobs, journal; the operator's side and one side per client
 src/broker/     the gate in front of the targets, and the port for adapters
 src/demo/       synthetic targets, and the one place that connects them to the service
-src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, commands/
-tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), fixtures/v1/
+src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools
+src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, stdio.ts, commands/
+tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), lib/, fixtures/v1/
 scripts/        build, test, smoke
 docs/           design, roadmap, development, wiki conventions, brief, plans/, audits/
 tmp/            untracked scratch space

@@ -9,8 +9,8 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| active | [MCP server](plans/202612/plan-20261228-mcp-server.md) | mcp, protocol, cli | 2026-12-28 |
 | complete | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md) | contract, policy, input | 2026-12-28 |
+| complete | [MCP server](plans/202612/plan-20261228-mcp-server.md) | mcp, protocol, cli | 2026-12-28 |
 | complete | [Service and fake broker](plans/202612/plan-20261228-service-and-fake-broker.md) | service, jobs, broker | 2026-12-28 |
 
 ## Audits
@@ -34,3 +34,4 @@ None yet.
 | [twarrant command line, contract v1](../contracts/v1/cli.md) |
 | [Operation host.disk_usage, contract v1](../contracts/v1/host.disk_usage.md) |
 | [Jobs, contract v1](../contracts/v1/jobs.md) |
+| [MCP server, contract v1](../contracts/v1/mcp.md) |

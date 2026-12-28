@@ -24,15 +24,26 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/broker': { layers: ['src/core', 'src/kit'], builtins: [] },
   // Opens its own session, so it must have no way to anything real.
   'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
-  'src/cli': { layers: ['src/kit'], builtins: ['node:fs', 'node:util'] },
+  // Any MCP server with tools: other projects can take it together with src/kit.
+  'src/mcp/protocol': { layers: ['src/kit'], builtins: [] },
+  // The agent's side. It is handed one client's object and must have no way to the operator's.
+  'src/mcp': { layers: ['src/core', 'src/kit', 'src/mcp/protocol'], builtins: [] },
+  'src/cli': { layers: ['src/kit', 'src/mcp', 'src/mcp/protocol', 'src/demo'], builtins: ['node:fs', 'node:util'] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
-    layers: [],
+    layers: ['tests/lib'],
     builtins: ['node:assert/strict', 'node:child_process', 'node:fs', 'node:os', 'node:path', 'node:test'],
   },
+  // What unit and integration tests share about the contracts, so it sees no code either.
+  'tests/lib': { layers: [], builtins: ['node:assert/strict', 'node:fs'] },
 };
 
-const layerOf = (file: string): string => file.split('/').slice(0, 2).join('/');
+/** The deepest folder with an entry; a new folder stands for itself, and has none. */
+function layerOf(file: string): string {
+  const folders = path.posix.dirname(file).split('/');
+  const parents = folders.map((_, index) => folders.slice(0, folders.length - index).join('/'));
+  return parents.find((folder) => Object.hasOwn(LAYERS, folder)) ?? folders.slice(0, 2).join('/');
+}
 
 /** `src/kit/json` for a file of that module, null outside src/kit. */
 const kitModuleOf = (file: string): string | null => (layerOf(file) === 'src/kit' ? file.split('/').slice(0, 3).join('/') : null);
@@ -57,7 +68,7 @@ const cli = (text: string) => ({ path: 'src/cli/commands/sample.ts', text });
 
 guard({
   name: 'each folder imports only what its layer allows',
-  files: ['src/**/*.ts', 'tests/integration/**/*.ts'],
+  files: ['src/**/*.ts', 'tests/integration/**/*.ts', 'tests/lib/**/*.ts'],
   find: (file) =>
     LAYERS[layerOf(file.path)] === undefined
       ? [file.source]
@@ -79,6 +90,11 @@ guard({
     cli("const net = await import('node:net');"),
     cli('const any = await import(name);'),
     cli("import fs from 'fs';"),
+    { path: 'src/mcp/protocol/sample.ts', text: "import type { ClientSide } from '../../core/jobs/client-side.ts';" },
+    { path: 'src/mcp/protocol/sample.ts', text: "import { createTools } from '../tools.ts';" },
+    { path: 'src/mcp/sample.ts', text: "import { createDemo } from '../demo/index.ts';" },
+    { path: 'src/mcp/sample.ts', text: "import type { OperatorSide } from '../service/index.ts';" },
+    { path: 'src/core/sample.ts', text: "import type { Tool } from '../mcp/protocol/index.ts';" },
     { path: 'src/new-folder/index.ts', text: 'export const x = 1;' },
     { path: 'tests/integration/sample.test.ts', text: "import { main } from '../../src/cli/main.ts';" },
   ],
@@ -86,6 +102,7 @@ guard({
     core("import { isRunning } from './end.ts';\nimport { object } from '../../kit/schema/index.ts';"),
     kit("import { valid } from './schema.ts';"),
     cli("import { terminalSafe } from '../../kit/text/index.ts';\nimport { parseArgs } from 'node:util';"),
+    { path: 'src/mcp/sample.ts', text: "import type { Tool } from './protocol/index.ts';" },
     core("// import 'node:fs';\nconst text = \"import 'node:fs'\";"),
   ],
 });
