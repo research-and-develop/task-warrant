@@ -59,7 +59,7 @@ export class Person {
   /** From the QR code to the end, for `setup` and for a new phone. */
   async takesFactor(typing: Typing): Promise<void> {
     const shown = await typing.shows('that the app shows now:');
-    this.secret = (shown.split('secret there:')[1] ?? '').replaceAll(/\s/g, '').slice(0, 32);
+    this.secret = (/(?:[A-Z2-7]{4} ){7}[A-Z2-7]{4}/.exec(shown)?.[0] ?? '').replaceAll(' ', '');
     assert.match(this.secret, /^[A-Z2-7]{32}$/);
     this.#lastStep = 0;
     typing.type(`${this.code()}\r`);

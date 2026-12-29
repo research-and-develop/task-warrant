@@ -15,6 +15,7 @@ const refuse = (): never => {
 /** A process for a command that only prints. */
 export const printing = (io: CliIo): CliProcess => ({
   io,
+  script: '/opt/task warrant/dist/cli/index.js',
   terminal: () => null,
   stdio: { read: refuse, stopReading: refuse, write: refuse, onUncaught: refuse, kill: refuse },
 });

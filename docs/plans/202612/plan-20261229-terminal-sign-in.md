@@ -264,8 +264,9 @@ factor without the password, and the vault's key can be put in the same seal in 
 - [x] **6. The QR code,** black on white whatever the colours of the terminal are
   - Files: `src/kit/qr/`
   - Proof: the example of the standard; a plain reader in the tests
-- [ ] **By the owner,** in VS Code and in Git Bash: scan the code with a real phone, and scroll
-  back afterwards to look for secrets
+- [x] **By the owner:** scanned with a real phone, set up and unlocked on 2026-12-29; what the
+  terminal kept had no secret in it
+- [ ] **By the owner, once more:** scan the smaller code that came out of that
 - [x] **7. Try to break it:** remove each check in turn; random bytes in the file and in the
   calls; `npm run clients`; a reviewer who didn't write it
 - [x] **Docs:** contracts, design (also what [local vault](../../design.md#local-vault) says
@@ -295,6 +296,13 @@ factor without the password, and the vault's key can be put in the same seal in 
   scrolled back.
 - **The log written by the last commit of version 1** is a fixture, so that every later version
   can be tried on it.
+
+- **After the owner's first try:** a `*` for each hidden character, gone again at Enter, so that
+  the length of the password isn't kept or copied. The QR code takes 19 rows instead of 24,
+  because the secret stands beside it, is written in the shorter way that QR codes have for
+  capitals, and the issuer is named once. In a window that is still too small, Enter draws
+  it again. `clients add` prints the whole command that connects an agent, and all output has its
+  labels in one column.
 
 ## Review notes
 
@@ -326,6 +334,10 @@ factor without the password, and the vault's key can be put in the same seal in 
   57,000 steps: never a session without a right sign-in, or other than offered.
 - **The QR code** is the same, square by square, as that of the library in npm, for 212 texts.
 - **Claude Code and Codex** through a service that was unlocked in a terminal: 17 of 17 checks.
-- **Not tried:** a real phone, what VS Code and Git Bash keep of the second screen, `ssh -t`,
+- **The smaller QR code** was read by jsQR, another library in npm: 1,494 of 1,494, with both
+  borders, on black, grey and white.
+- **The commands to copy** that `clients add` prints were pasted, with settings of their own for
+  the test: Claude Code and Codex took them.
+- **Not tried:** the smaller code with a real phone, `ssh -t`,
   `winpty twarrant.cmd` with an installed package, a laptop that really sleeps.
-- **Verdict:** built. It is complete once the owner has scanned the code. Before building: ready. The owner confirmed the six decisions on 2026-12-29 and added `--all`.
+- **Verdict:** built. It is complete once the owner has scanned the smaller code. Before building: ready. The owner confirmed the six decisions on 2026-12-29 and added `--all`.

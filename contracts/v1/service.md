@@ -31,7 +31,7 @@ and rules for [output](cli.md#output) are those of `twarrant`.
 
 | Command | Does | Exit code 1 when |
 | --- | --- | --- |
-| `clients add <name>` | makes a key | the name has one: it is never replaced |
+| `clients add <name>` | makes a key, and prints the command that connects the agent and the one that unlocks it | the name has one: it is never replaced |
 | `clients remove <name>` | deletes the key. The next call of that agent fails; its jobs go on to their own end | there is none |
 | `clients list` | one name per line, in order | |
 

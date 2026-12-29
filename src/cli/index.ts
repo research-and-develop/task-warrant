@@ -9,7 +9,7 @@ import { oldNodeLine } from './node-version.ts';
 const problem = oldNodeLine(process.versions.node);
 if (problem === null) {
   const [{ main }, { stdioOf }, { openTerminal }] = await Promise.all([import('./main.ts'), import('./stdio.ts'), import('./terminal.ts')]);
-  process.exitCode = await main(process.argv.slice(2), { io: processIo, stdio: stdioOf(process), terminal: () => openTerminal(process) });
+  process.exitCode = await main(process.argv.slice(2), { io: processIo, stdio: stdioOf(process), script: import.meta.filename, terminal: () => openTerminal(process) });
 } else {
   processIo.err(problem);
   process.exitCode = 1;

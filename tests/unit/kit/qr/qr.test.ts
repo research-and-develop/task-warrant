@@ -2,6 +2,7 @@
  * Two proofs. The fingerprints are of codes that were compared on 2026-12-29, square
  * by square and for 212 texts, with those of qrcode-terminal, the library in npm. And
  * a reader, written the other way round, gets the text back out of every length.
+ * Codes with a tail were read by jsQR, another library in npm, on 2026-12-29.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -53,10 +54,19 @@ function read(code: Squares): string {
     assert.equal(bytes.reduce((sum, byte) => times(sum, root) ^ byte, 0), 0, `check ${count}`);
     root = times(root, 2);
   }
-  const halves = bytes.flatMap((byte) => [byte >> 4, byte & 15]);
-  assert.equal(halves[0], 4, 'bytes');
-  const length = ((halves[1] ?? 0) << 4) | (halves[2] ?? 0);
-  return Array.from({ length }, (_, at) => String.fromCharCode(((halves[3 + 2 * at] ?? 0) << 4) | (halves[4 + 2 * at] ?? 0))).join('');
+  let bits = bytes.map((byte) => byte.toString(2).padStart(8, '0')).join('');
+  const take = (count: number) => {
+    const value = Number.parseInt(bits.slice(0, count), 2);
+    bits = bits.slice(count);
+    return value;
+  };
+  assert.equal(take(4), 4, 'bytes');
+  const text = Array.from({ length: take(8) }, () => String.fromCharCode(take(8))).join('');
+  if (bits.length < 4 || take(4) === 0) return text;
+  const length = take(9);
+  const letters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+  const pairs = Array.from({ length: Math.floor(length / 2) }, () => { const value = take(11); return `${letters[Math.floor(value / 45)]}${letters[value % 45]}`; });
+  return `${text}${pairs.join('')}${length % 2 === 0 ? '' : letters[take(6)]}`;
 }
 
 it('can be read, for every length that fits', () => {
@@ -64,6 +74,18 @@ it('can be read, for every length that fits', () => {
     const text = Array.from({ length }, (_, at) => String.fromCharCode(32 + ((at * 31 + length) % 95))).join('');
     assert.equal(read(qrCode(text) ?? assert.fail('no code')), text);
   }
+});
+
+it('can be read with a tail of any length, and is smaller', () => {
+  const letters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+  for (let length = 0; length <= 100; length++) {
+    const tail = Array.from({ length }, (_, at) => letters[(at * 7 + length) % 45]).join('');
+    assert.equal(read(qrCode('Text: ', tail) ?? assert.fail('no code')), `Text: ${tail}`);
+  }
+  const [name, secret] = [`otpauth://totp/TaskWarrant:${'x'.repeat(19)}?secret=`, 'A'.repeat(32)];
+  assert.deepEqual([qrCode(name, secret)?.length, qrCode(name + secret)?.length], [33, 37]);
+  assert.equal(qrCode('a', 'b'), null);
+  assert.equal(qrCode('a', 'A'.repeat(500)), null);
 });
 
 it('is the code that another library makes', () => {

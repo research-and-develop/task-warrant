@@ -9,6 +9,8 @@ import type { Terminal } from './terminal.ts';
 export interface CliProcess {
   readonly io: CliIo;
   readonly stdio: Stdio;
+  /** The full path of this program, for commands that a person copies. */
+  readonly script: string;
   /** Null when nobody is there to answer. Whoever opens it closes it. */
   terminal(): Terminal | null;
 }

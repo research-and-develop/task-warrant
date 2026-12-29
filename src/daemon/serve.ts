@@ -10,12 +10,18 @@ import { Desk } from './desk.ts';
 import { operatorCalls } from './operator.ts';
 import { Visitors } from './visitors.ts';
 
+interface Printing {
+  readonly io: CliIo;
+  /** A command as a person has to type it. */
+  twarrant(args: string): string;
+}
+
 /**
  * Serves the demo, locked at first, until `stopped`. Then it locks again
  * and closes after that. While it serves it writes nothing: a terminal that
  * doesn't take text would hold up everything, the lock included.
  */
-export async function serveDemo(folder: DataFolder, io: CliIo, stopped: Promise<void>, create = createDemo): Promise<void> {
+export async function serveDemo(folder: DataFolder, { io, twarrant }: Printing, stopped: Promise<void>, create = createDemo): Promise<void> {
   const claim = await claimFolder(folder);
   if (claim === null) throw new LocalProblem(`a service already runs for ${folder.path}`);
   let log: ReturnType<typeof openLog> | null = null;
@@ -40,8 +46,9 @@ export async function serveDemo(folder: DataFolder, io: CliIo, stopped: Promise<
     let unconfirmed = 0;
     try {
       listener = await listen(folder, (visitor) => visitors.admit(visitor));
-      io.out(`twarrantd: serving the demo environment, locked. Folder: ${folder.path}`);
-      io.out(`twarrantd: ${NEXT[signIn.state.is]}`);
+      const [says, args] = NEXT[signIn.state.is];
+      const lines = ['twarrantd: serving the demo environment, locked', '', `   Folder  ${folder.path}`, '   Stop    Ctrl+C', '', `${says} In another terminal:`, '', `   ${twarrant(args)}`, ''];
+      for (const line of lines) io.out(line);
       await stopped;
     } finally {
       // Also when nobody could come in: the log must not look as if this had been killed.
@@ -59,9 +66,9 @@ export async function serveDemo(folder: DataFolder, io: CliIo, stopped: Promise<
 }
 
 const NEXT = {
-  none: 'there is no sign-in yet. In another terminal: twarrant setup',
-  damaged: 'the sign-in is damaged, so nothing can be opened. "twarrant unlock" says what to do',
-  ready: 'to open it, in another terminal: twarrant unlock',
+  none: ['There is no sign-in yet.', 'setup'],
+  damaged: ['The sign-in is damaged, so nothing can be opened. This says what to do.', 'unlock'],
+  ready: ['Open it for the agents of the last time, or add --all.', 'unlock'],
 } as const;
 
 /** Without a log there is no service: nobody could see later what it did. */

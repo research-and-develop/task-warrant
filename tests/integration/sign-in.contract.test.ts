@@ -34,7 +34,7 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
     const a = await askOver(agent('a'), 'modern');
     assert.equal(twarrant('lock').exitCode, 0);
     assert.deepEqual(await a('operations', {}), LOCKED);
-    assert.match(await person.unlocks(), /Opens for: +a\n/);
+    assert.match(await person.unlocks(), /Opens for +a\n/);
     assert.equal((await a('plan', disk))['status'], 'planned');
   });
 

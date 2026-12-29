@@ -63,7 +63,9 @@ changes your settings of the clients, and deletes the recordings.
 One file in `src/cli/commands/`, one entry in its `index.ts`. A command writes
 only through `CliIo`, which escapes terminal control characters, and returns an
 exit code from `src/cli/exit-code.ts`. One that asks a person runs in `withPerson` from
-`src/cli/signing-in.ts`, which gives the terminal back whatever happens. Only a command that speaks a protocol uses
+`src/cli/signing-in.ts`, which gives the terminal back whatever happens.
+What a person should type next is printed with `ownCommand`, alone on its line, so that it can
+be copied and works in every folder. Labels stand in one column. Only a command that speaks a protocol uses
 `Stdio`, the raw bytes. Add the command and its cases to the
 [contract](../contracts/v1/cli.md).
 

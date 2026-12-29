@@ -22,20 +22,32 @@ it('there is none unless all three streams are one: output into a file would kee
   }
 });
 
-it('hides the input before it asks, never shows what is hidden, and shows the rest', async () => {
+it('hides the input before it asks, shows a star for each hidden character until Enter, and shows the rest', async () => {
   const { log, streams, types } = host();
   const terminal = openTerminal(streams) ?? assert.fail('no terminal');
   const secret = terminal.ask('Password: ', 'hidden');
-  types('geheim');
+  types('ge😀');
+  types('\u{7f}h');
   types('\r');
-  assert.equal(await secret, 'geheim');
-  assert.deepEqual(log.filter((text) => text !== ''), ['<hide>', 'Password: ', '\n']);
+  assert.equal(await secret, 'geh');
+  const gone = '\b \b';
+  assert.deepEqual(log.filter((text) => text !== ''), ['<hide>', 'Password: ', '***', gone.repeat(3), '\n']);
   log.length = 0;
   const name = terminal.ask('Name: ');
   types('ab');
   types('\u{7f}c\r');
   assert.equal(await name, 'ac');
   assert.equal(log.join(''), 'Name: ab\b \b\b \bac\n');
+});
+
+it('stars stay in their row, and none is left of a long password', async () => {
+  const { log, streams, types } = host();
+  const terminal = openTerminal(streams) ?? assert.fail('no terminal');
+  const secret = terminal.ask('Password: ', 'hidden');
+  types('x'.repeat(200));
+  types('\r');
+  assert.equal((await secret)?.length, 200);
+  assert.equal(log.slice(1).join(''), `Password: ${'*'.repeat(69)}${'\b \b'.repeat(69)}\n`);
 });
 
 it('drops what was typed before a question', async () => {

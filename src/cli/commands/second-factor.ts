@@ -26,7 +26,7 @@ async function turnOff(session: Session): Promise<string> {
 /** Public: contracts/v1/service.md. */
 export const secondFactor: CliCommand = {
   name: 'second-factor',
-  summary: 'move it to a new phone with new recovery codes, or turn it off; this also locks',
+  summary: 'new phone and recovery codes, or turn it off; this also locks',
   takes: '<new|off>',
   options: dataOption,
   run(call: CommandCall) {

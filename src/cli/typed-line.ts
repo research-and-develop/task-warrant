@@ -14,6 +14,11 @@ export class TypedLine {
     return this.#characters.join('');
   }
 
+  /** In characters, as a person counts them. */
+  get length(): number {
+    return this.#characters.length;
+  }
+
   /** One chunk as the terminal sends it. What follows the end of the line is dropped: it was typed before the next question. */
   push(chunk: string): Typed {
     for (const character of chunk) {

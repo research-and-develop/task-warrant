@@ -1,6 +1,7 @@
 import type { CliCommand } from '../cli/command.ts';
 import { EXIT } from '../cli/exit-code.ts';
 import { dataFolder, dataOption, textOption } from '../cli/options.ts';
+import { ownCommand } from '../cli/own-command.ts';
 import type { createDemo } from '../demo/index.ts';
 import { createFolder } from '../local/index.ts';
 import { serveDemo } from './serve.ts';
@@ -13,7 +14,8 @@ export const daemonCommand = (onStop: OnStop, create?: typeof createDemo): CliCo
   name: 'twarrantd',
   summary: 'the TaskWarrant service, until Ctrl+C; the only environment so far is "demo"',
   options: { environment: { type: 'string' }, ...dataOption },
-  async run({ io, options, stdio }) {
+  async run(call) {
+    const { io, options, stdio } = call;
     if (textOption(options, 'environment') !== 'demo') {
       io.err('twarrantd: say which environment: --environment demo');
       return EXIT.usage;
@@ -28,7 +30,7 @@ export const daemonCommand = (onStop: OnStop, create?: typeof createDemo): CliCo
       stop();
     });
     onStop(stop);
-    await serveDemo(createFolder(data), io, stopped, create);
+    await serveDemo(createFolder(data), { io, twarrant: (args) => ownCommand(call, args) }, stopped, create);
     // Whoever called this prints INTERNAL, without the text of what happened.
     if (uncaught) throw new Error('unexpected');
     return EXIT.ok;

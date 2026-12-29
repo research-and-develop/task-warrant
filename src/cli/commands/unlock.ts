@@ -2,6 +2,7 @@ import type { Asked, Offer } from '../../core/operator/desk.ts';
 import type { FarDesk } from '../../link/index.ts';
 import { isClientName } from '../../local/index.ts';
 import type { CliCommand } from '../command.ts';
+import { counted } from '../count-text.ts';
 import { dataOption, durationOption, flag, UsageProblem } from '../options.ts';
 import { answerTo, QUESTIONS, signIn, Stopped, stopped, tooOften, withPerson } from '../signing-in.ts';
 import type { Terminal } from '../terminal.ts';
@@ -15,7 +16,7 @@ const ALL = '--all';
 /** Public: contracts/v1/service.md. */
 export const unlock: CliCommand = {
   name: 'unlock',
-  summary: 'let agents work: for 8 hours, or --for 30m, 90d, never; without a name those of the last time',
+  summary: 'let agents work: those named, --all, or those of the last time',
   takes: '[agent...]',
   options: { all: { type: 'boolean' }, for: { type: 'string' }, ...dataOption },
   run(call) {
@@ -42,13 +43,13 @@ async function choose(terminal: Terminal, desk: FarDesk, first: Who, minutes: nu
     const offer = await desk.ask('offer', { who, minutes });
     if (offer.status !== 'offer' && offer.status !== 'no_key' && offer.status !== 'too_many_agents') throw stopped(offer.status);
     if (offer.status === 'offer') {
-      show(terminal, offer);
-      const typed = await answerTo(terminal, questionOf(offer, minutes));
+      show(terminal, offer, minutes);
+      const typed = await answerTo(terminal, questionOf(offer));
       if (typed.trim() === '' && offer.agents.length > 0) return offer;
       who = namesIn(terminal, typed) ?? who;
       continue;
     }
-    terminal.say(offer.status === 'no_key' ? `No key: ${offer.agents.join(', ')}.` : 'That are more agents than one unlock can be for. Name them.');
+    terminal.say(offer.status === 'no_key' ? `No key: ${offer.agents.join(', ')}.` : 'These are more agents than one unlock can be for. Name them.');
     // Back to a proposal that works, and that is shown again.
     if (who === 'last') throw stopped(offer.status);
     who = 'last';
@@ -56,23 +57,27 @@ async function choose(terminal: Terminal, desk: FarDesk, first: Who, minutes: nu
   throw tooOften();
 }
 
-function show(terminal: Terminal, { agents, added, closed, fresh, more, allows, environment, running }: Offer): void {
+function show(terminal: Terminal, offer: Offer, minutes: number | null): void {
+  const { agents, added, closed, fresh, more, allows, environment, running } = offer;
   const mark = (name: string) => (added.includes(name) ? `${name} (NEW)` : name);
   if (agents.length + closed.length + fresh.length === 0) throw new Stopped('no agent has a key yet. Give it one: twarrant clients add <name>');
+  const row = (label: string, text: string) => {
+    terminal.say(`${label.padEnd(14)}${text}`);
+  };
   terminal.say('');
-  terminal.say(`Environment ${environment}. Each agent may:`);
-  for (const { operation, targets } of allows) terminal.say(`  ${operation} on ${targets.join(', ')}`);
-  if (agents.length > 0) terminal.say(`Opens for:    ${agents.map(mark).join(', ')}`);
-  if (closed.length > 0) terminal.say(`Stays closed: ${closed.join(', ')}`);
-  if (fresh.length > 0) terminal.say(`New, closed:  ${fresh.join(', ')}`);
-  if (more > 0) terminal.say(`              and ${more} more`);
-  if (running > 0) terminal.say(`This STOPS ${running} running jobs.`);
+  row('Environment', environment);
+  for (const [at, { operation, targets }] of allows.entries()) row(at === 0 ? 'Each may run' : '', `${operation} on ${targets.join(', ')}`);
+  if (agents.length > 0) row('Opens for', agents.map(mark).join(', '));
+  if (closed.length > 0) row('Stays closed', closed.join(', '));
+  if (fresh.length > 0) row('New, closed', fresh.join(', '));
+  if (more > 0) row('', `and ${more} more`);
+  if (agents.length > 0) row('Open', untilText(offer, minutes));
+  if (running > 0) row('STOPS', counted(running, 'running job'));
+  terminal.say('');
 }
 
-const questionOf = (offer: Offer, minutes: number | null): string =>
-  offer.agents.length === 0
-    ? 'Which agents? Names, or --all: '
-    : `Open for ${offer.agents.length === 1 ? 'this agent' : `these ${offer.agents.length} agents`}, ${untilText(offer, minutes)}? Enter opens it, other names change it, Ctrl+C leaves it: `;
+const questionOf = ({ agents }: Offer): string =>
+  agents.length === 0 ? 'Which agents? Names, or --all: ' : 'Enter opens it, other names change it, Ctrl+C leaves it: ';
 
 const untilText = ({ until }: Offer, minutes: number | null): string =>
   minutes === null ? 'WITHOUT AN END' : `until ${localTime(until)} (${minutesText(minutes)})`;

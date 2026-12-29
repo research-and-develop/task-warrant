@@ -43,7 +43,7 @@ export class Operator {
   factor(seen: () => string): Script {
     return [
       [/app shows now/, () => {
-        this.secret = bytesOf((/there: ([A-Z2-7 ]+)/.exec(seen())?.[1] ?? '').replaceAll(' ', ''));
+        this.secret = bytesOf((/(?:[A-Z2-7]{4} ){7}[A-Z2-7]{4}/.exec(seen())?.[0] ?? '').replaceAll(' ', ''));
         return appCode(this.secret, stepAt(Date.now()));
       }],
       [/type one of them/, () => {

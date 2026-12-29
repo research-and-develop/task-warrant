@@ -110,7 +110,7 @@ TaskWarrant.
 | --- | --- | --- |
 | Text that changes what the terminal shows | **Stopped:** [control characters are shown, not sent](../tests/fixtures/v1/cli.json) | |
 | A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything. Approvals come in phase 5 |
-| Look over the shoulder, or into what the terminal keeps | The password [is never shown](../tests/integration/sign-in.contract.test.ts). Secret and recovery codes are on a second screen, which most terminals don't keep | Whoever films the screen during the setup |
+| Look over the shoulder, or into what the terminal keeps | The password [is never shown](../tests/integration/sign-in.contract.test.ts), only stars [until Enter](../tests/unit/cli/terminal.test.ts). Secret and recovery codes are on a second screen, which most terminals don't keep | Whoever films the screen during the setup, or counts the stars |
 | Use a code again | **Stopped:** [once](../tests/unit/sign-in/sign-in.test.ts), also after a restart, and with a clock that was set back | An old copy of the file, put back before a start, revives a recovery code. It takes the password too |
 | Steal a session | **Stopped:** a sign-in [is no token](../tests/unit/sign-in/sign-in.test.ts), and [ends](../tests/unit/sign-in/sign-in.test.ts) with its connection, a lock or two minutes | |
 | Lock the operator out for good | An interrupted change [costs nothing](../tests/unit/sign-in/changes.test.ts) | A lost password, or a lost phone together with all recovery codes. Then only a new setup helps |

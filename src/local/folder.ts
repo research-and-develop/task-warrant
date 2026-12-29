@@ -56,4 +56,4 @@ function missing(wanted: string): never {
 export const isPrivate = ({ mode, uid }: Pick<Stats, 'mode' | 'uid'>): boolean => ON_WINDOWS || ((mode & 0o077) === 0 && uid === userInfo().uid);
 
 /** So that an authenticator app can tell two computers apart. */
-export const computerName = (): string => hostname().toLowerCase().replaceAll(/[^a-z0-9-]/g, '').slice(0, 20) || 'computer';
+export const computerName = (): string => hostname().toLowerCase().replaceAll(/[^a-z0-9-]/g, '').slice(0, 19) || 'computer';

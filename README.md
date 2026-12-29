@@ -32,17 +32,15 @@ node dist/cli/index.js clients add codex
 node dist/daemon/index.js --environment demo
 ```
 
-Tell the agents where it is, in another terminal:
+`clients add` prints the command that connects that agent. Copy it into another terminal,
+once, and start a new session of the agent. For Claude Code it looks like this:
 
 ```sh
-# Claude Code
-claude mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --client claude
-# Codex
-codex mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --client codex
+claude mcp add --scope user taskwarrant-demo -- node "/path/to/task-warrant/dist/cli/index.js" mcp --client claude
 ```
 
-(Replace `$PWD` by this folder if you are elsewhere.) Choose a password and scan the QR code
-with your authenticator app, once. Then let them work, for eight hours:
+Then choose a password and scan the QR code with your authenticator app, once, and let them
+work, for eight hours:
 
 ```sh
 node dist/cli/index.js setup

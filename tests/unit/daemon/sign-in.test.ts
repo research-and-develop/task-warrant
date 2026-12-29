@@ -21,7 +21,7 @@ describe('setup', () => {
   it('asks until the password is good and the same twice, shows the secrets aside, and happens once', async (t) => {
     const folder = setUp('claude');
     const { io } = await start(t, folder, createDemo);
-    assert.match(io.stdout.join('\n'), /no sign-in yet.*twarrant setup/);
+    assert.match(io.stdout.join('\n'), /no sign-in yet[^]*index\.js' setup/);
     assert.match(await status(folder), /sign-in +not set up/);
     const operator = new Operator(folder);
     const early = await operator.runs(['unlock'], []);
@@ -29,7 +29,7 @@ describe('setup', () => {
 
     const done = await operator.takesFactor(['setup'], [[/New/, 'too short'], [/New/, 'a\u{308}'.repeat(14)], [/New/, 'x'.repeat(257)], [/New/, PASSWORD], [/again/, 'something else'], [/New/, PASSWORD], [/again/, PASSWORD]]);
     assert.deepEqual([done.exitCode, done.err], [0, '']);
-    assert.match(done.seen, /has 9 characters.*has 14 characters.*too long.*not the same.*█.*type this secret there: (?:[A-Z2-7]{4} ){7}[A-Z2-7]{4}\n/s);
+    assert.match(done.seen, /has 9 characters.*has 14 characters.*too long.*not the same.*█.*type this secret there:\n.*  (?:[A-Z2-7]{4} ){7}[A-Z2-7]{4}\n/s);
     assert.equal(done.seen.includes(PASSWORD), false);
     assert.doesNotMatch(done.kept, /█|[A-Z2-7]{4}[ -][A-Z2-7]{4}/, 'secrets only on the second screen');
     assert.doesNotMatch(await status(folder), /sign-in|factor/);
@@ -59,8 +59,21 @@ describe('setup', () => {
     const operator = new Operator(folder);
     const { exitCode, seen } = await operator.takesFactor(['setup'], [[/New/, PASSWORD], [/again/, PASSWORD]], { rows: 10, columns: 80 });
     assert.equal(exitCode, 0);
-    assert.match(seen, /window is too small/);
+    assert.match(seen, /window is too small.*has 80 columns and 10 rows, and needs 76 and 19\./);
     assert.equal(seen.includes('█'), false);
+  });
+
+  it('Enter alone draws it again, larger window or not, and a wrong code says so beside it', async (t) => {
+    const folder = setUp();
+    await start(t, folder, createDemo);
+    const size = { rows: 18, columns: 76 };
+    const { exitCode, seen } = await new Operator(folder).takesFactor(['setup'], [[/New/, PASSWORD], [/again/, PASSWORD], [/app shows/, () => { size.rows = 19; return ''; }], [/app shows/, '000000']], size);
+    assert.equal(exitCode, 0);
+    const [small, first, second] = seen.split(/The code that the app shows now: \n/);
+    assert.match(small ?? '', /too small/);
+    assert.doesNotMatch(first ?? '', /too small|wrong/);
+    assert.match(second ?? '', /█.*That was wrong/s);
+    assert.equal((first ?? '').split('\n').filter((line) => /[█▀▄]/.test(line)).length, 17, 'and one more row, of border');
   });
 
   it('a damaged sign-in opens nothing, can\'t be set up over, and says what to do', async (t) => {
@@ -81,7 +94,7 @@ describe('unlock', () => {
     assert.deepEqual(await claude.operations({}), { status: 'locked' });
     const { exitCode, out, seen } = await operator.unlocks('claude', '--for', '30m');
     assert.equal(exitCode, 0);
-    assert.match(seen, /host\.disk_usage on web-01, slow-01, broken-01\nOpens for: +claude \(NEW\)\nNew, closed: +codex\nOpen for this agent, until \d{4}-\d\d-\d\d \d\d:\d\d \(30 minutes\)\?/);
+    assert.match(seen, /host\.disk_usage on web-01, slow-01, broken-01\nOpens for +claude \(NEW\)\nNew, closed +codex\nOpen +until \d{4}-\d\d-\d\d \d\d:\d\d \(30 minutes\)\n/);
     assert.match(out, /^open for claude, until .* \(30 minutes\)$/);
     assert.equal((await claude.operations({})).status, 'ok');
     const nothing = await codex.operations({});
@@ -95,21 +108,21 @@ describe('unlock', () => {
 
   it('proposes those of the last time; a key made since then is new and stays closed; --all takes everybody', async (t) => {
     const { folder, operator } = await atWork(t, 'claude', 'codex');
-    const first = await operator.runs(['unlock'], [...operator.signIn(), [/^Which agents\?/, ''], [/^Which agents\?/, 'claude, codex'], [/these 2 agents/, '']]);
+    const first = await operator.runs(['unlock'], [...operator.signIn(), [/^Which agents\?/, ''], [/^Which agents\?/, 'claude, codex'], [/^Enter opens it/, '']]);
     assert.equal(first.exitCode, 0, first.err);
     addKey(folder, identityOf('helper'));
     const second = await operator.unlocks();
-    assert.match(second.seen, /Opens for: +claude, codex\nNew, closed: +helper\n/);
+    assert.match(second.seen, /Opens for +claude, codex\nNew, closed +helper\n/);
     assert.deepEqual(await agentOf(t, folder, 'helper').operations({}), { status: 'ok', operations: [] });
     const all = await operator.unlocks('--all', '--for', 'never');
-    assert.match(all.seen, /Opens for: +claude, codex, helper \(NEW\)\nOpen for these 3 agents, WITHOUT AN END\?/);
+    assert.match(all.seen, /Opens for +claude, codex, helper \(NEW\)\nOpen +WITHOUT AN END\n/);
     assert.match(await status(folder), /open, until never/);
   });
 
   it('other names at the last question change it, and are shown again before anything opens', async (t) => {
     const { operator } = await atWork(t, 'claude', 'codex');
     const { exitCode, seen, out } = await operator.runs(['unlock', 'claude'], [
-      ...operator.signIn(), [/Enter opens it/, 'codex'], [/Enter opens it/, 'nobody'], [/^Which agents/, 'NOT A NAME!'], [/^Which agents/, '--all'], [/2 agents/, 'codex'], [/this agent/, ''],
+      ...operator.signIn(), [/Enter opens it/, 'codex'], [/Enter opens it/, 'nobody'], [/^Which agents/, 'NOT A NAME!'], [/^Which agents/, '--all'], [/^Enter opens it/, 'codex'], [/^Enter opens it/, ''],
     ]);
     assert.equal(exitCode, 0);
     assert.match(seen, /No key: nobody\./);
@@ -125,7 +138,7 @@ describe('unlock', () => {
     assert.equal(seen.match(/is wrong/g)?.length, 2);
     assert.match(await status(folder), /locked/);
     const next = await operator.unlocks('claude');
-    assert.match(next.seen, /3 attempts with a wrong password/);
+    assert.match(next.seen, /Since the last sign-in: 3 attempts with a wrong password/);
     const failed = eventsOf(folder).find(({ event }) => event === 'sign_in_failed');
     assert.deepEqual(failed?.event === 'sign_in_failed' && [failed.reason, failed.count], ['wrong_password', 3]);
   });
@@ -138,7 +151,7 @@ describe('unlock', () => {
     assert.match(paused.err, /too many wrong codes.*count again at \d{4}-.*recovery code works now/);
     const { exitCode, seen } = await operator.unlocks('agent-1');
     assert.equal(exitCode, 0);
-    assert.match(seen, /5 attempts with a wrong code and the RIGHT PASSWORD.*used up now\. \d are left.*and 9 more/s);
+    assert.match(seen, /5 attempts with a wrong code and the RIGHT PASSWORD.*used up now\. \d codes? left.*and 9 more/s);
   });
 
   it('over an open session it says how many jobs it stops, and stops them', async (t) => {
@@ -147,7 +160,7 @@ describe('unlock', () => {
     const agent = agentOf(t, folder, 'claude');
     const plan = await agent.plan(disk('slow-01'));
     await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
-    assert.match((await operator.unlocks()).seen, /This STOPS 1 running jobs/);
+    assert.match((await operator.unlocks()).seen, /\nSTOPS +1 running job\n/);
     assert.match(await status(folder), /jobs +0 running/);
   });
 
@@ -231,7 +244,7 @@ describe('the changes', () => {
     const { folder, operator } = await atWork(t, 'claude');
     assert.equal((await operator.runs(['second-factor', 'off'], [...operator.signIn(), [/Type "off"/, 'yes']])).exitCode, 1);
     assert.equal((await operator.runs(['second-factor', 'off'], [...operator.signIn(), [/Type "off"/, 'off']])).exitCode, 0);
-    assert.match(await status(folder), /second factor OFF/);
+    assert.match(await status(folder), /second factor +OFF/);
     assert.match((await operator.runs(['second-factor', 'off'], [])).err, /off already/);
     const only = [[/^Password/, PASSWORD]] as const;
     assert.equal((await operator.runs(['unlock', 'claude'], [...only, [/Enter opens it/, '']])).exitCode, 0);

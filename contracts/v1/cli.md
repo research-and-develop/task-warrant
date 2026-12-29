@@ -37,7 +37,8 @@ left out, it is `.taskwarrant` in the user's home.
 
 - Results go to stdout, problems to stderr. On exit codes 1 and 2 stdout is empty,
   except that `mcp` may have answered before it failed with 1.
-- Questions go to the terminal, and what is typed as a password or a code is never shown.
+- Questions go to the terminal. A password or a code for a sign-in is never shown, only a `*`
+  for each character, and that only until Enter.
 - An error is one line that starts with `twarrant`. An unexpected failure says
   `INTERNAL` and never repeats the underlying error's text.
 - Text from outside (arguments, later also targets and scripts) is never printed

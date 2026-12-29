@@ -2,10 +2,10 @@ import type { CliCommand } from './command.ts';
 import type { CliIo } from './io.ts';
 
 /** Where the name of an option doesn't say what to write there. */
-const VALUES: Readonly<Record<string, string>> = { data: 'folder', for: 'time', since: 'time', before: 'time', last: 'number', client: 'name' };
+const VALUES: Readonly<Record<string, string>> = { data: 'folder', for: '30m|8h|90d|never', since: 'time', before: 'time', last: 'number', client: 'name' };
 
 export function printUsage(io: CliIo, commands: readonly CliCommand[]): void {
-  io.out('TaskWarrant: time-limited grants for AI agents that run scripts against infrastructure');
+  io.out('TaskWarrant: time-limited grants for AI agents that run scripts on servers');
   io.out('');
   io.out('usage: twarrant <command> [options]');
   io.out('');

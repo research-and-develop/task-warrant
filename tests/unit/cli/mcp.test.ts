@@ -37,7 +37,7 @@ function standIn(write?: Stdio['write']) {
 function start(write?: Stdio['write']) {
   const io = bufferIo();
   const { stdio, process, received } = standIn(write);
-  const exitCode = main(['mcp', '--environment', 'demo'], { io, stdio, terminal: () => null });
+  const exitCode = main(['mcp', '--environment', 'demo'], { ...printing(io), stdio });
   const send = (line: string) => { process.bytes(Buffer.from(`${line}\n`)); };
   const peer: Peer = {
     send,

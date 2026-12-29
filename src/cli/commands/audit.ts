@@ -11,7 +11,7 @@ const FILTERS = { client: { type: 'string' }, unconfirmed: { type: 'boolean' }, 
 /** Public: contracts/v1/audit.md. Reads the file by itself, so it also works when no service runs. */
 export const audit: CliCommand = {
   name: 'audit',
-  summary: 'show what agents did and what they were refused, the newest at the end',
+  summary: 'show what agents did and were refused, the newest last',
   takes: '[job or plan]',
   options: { ...FILTERS, json: { type: 'boolean' }, ...dataOption },
   run(call) {

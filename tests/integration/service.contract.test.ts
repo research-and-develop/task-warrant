@@ -35,7 +35,7 @@ describe('service contract v1', { concurrency: 4 }, () => {
   it('clients: add, list and remove work without a service, and never replace a key', (t) => {
     const { twarrant } = place(t);
     assert.deepEqual(twarrant('clients', 'list'), { exitCode: 0, stdout: '', stderr: '' });
-    assert.match(twarrant('clients', 'add', 'codex').stdout, /twarrant mcp --client codex/);
+    assert.match(twarrant('clients', 'add', 'codex').stdout, /\n +codex mcp add \S+ -- node ("|').+index\.js\1 mcp --client codex --data /);
     const again = twarrant('clients', 'add', 'codex');
     assert.deepEqual([again.exitCode, again.stdout], [1, '']);
     assert.equal(twarrant('clients', 'add', 'a').exitCode, 0);

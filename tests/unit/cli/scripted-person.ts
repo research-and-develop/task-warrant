@@ -12,7 +12,9 @@ export function scriptedPerson(answers: readonly (readonly [question: RegExp, an
   const kept: string[] = [];
   const state = { isOpen: false, isAside: false };
   const terminal: Terminal = {
-    ...size,
+    // Read each time, because a window can be made larger.
+    get rows() { return size.rows; },
+    get columns() { return size.columns; },
     interrupted: new Promise(() => {}),
     say: (line) => { seen.push(line); if (!state.isAside) kept.push(line); },
     async ask(question, how) {
@@ -21,7 +23,7 @@ export function scriptedPerson(answers: readonly (readonly [question: RegExp, an
       seen.push(`${question}${how ?? ''}`);
       return typeof answer === 'function' ? answer() : answer;
     },
-    draw: (picture) => { seen.push(...picture); },
+    draw: (picture, beside = []) => { seen.push(...picture.map((row, at) => `${row}  ${beside[at] ?? ''}`)); },
     aside: () => { state.isAside = true; },
     back: () => { state.isAside = false; },
     close: () => { state.isOpen = state.isAside = false; },

@@ -3,6 +3,7 @@ import type { Purpose, SignedIn } from '../core/operator/desk.ts';
 import { askSummary, type FarDesk, openDesk, type Summary } from '../link/index.ts';
 import { systemClock } from './clock.ts';
 import type { CommandCall } from './command.ts';
+import { counted } from './count-text.ts';
 import { EXIT, type ExitCode } from './exit-code.ts';
 import { dataFolder } from './options.ts';
 import { connectAsOperator, WHY } from './service.ts';
@@ -38,13 +39,13 @@ export interface Session {
   desk(): Promise<FarDesk>;
 }
 
-/** Runs `talk` with the terminal, and gives the terminal back whatever happens. `talk` returns the last line. */
-export async function withPerson(title: string, { io, options, terminal: open }: CommandCall, talk: (session: Session) => Promise<string>): Promise<ExitCode> {
+/** Runs `talk` with the terminal, and gives the terminal back whatever happens. `talk` returns what to say at the end. */
+export async function withPerson(title: string, { io, options, terminal: open }: CommandCall, talk: (session: Session) => Promise<string | readonly string[]>): Promise<ExitCode> {
   const data = dataFolder(options);
   const terminal = open();
   const desks: FarDesk[] = [];
-  let last = '';
-  const conversation = async (person: Terminal): Promise<string> => {
+  let last: string | readonly string[] = [];
+  const conversation = async (person: Terminal): Promise<string | readonly string[]> => {
     const asked = await askSummary(connectAsOperator(data), systemClock);
     if (!asked.ok) throw new Stopped(WHY[asked.reason]);
     if (asked.answer.sign_in === 'unknown') throw new Stopped('the service is of an older version: start twarrantd again');
@@ -74,7 +75,7 @@ export async function withPerson(title: string, { io, options, terminal: open }:
     terminal?.close();
     for (const desk of desks) desk.close();
   }
-  io.out(last);
+  for (const line of typeof last === 'string' ? [last] : last) io.out(line);
   return EXIT.ok;
 }
 
@@ -113,16 +114,16 @@ export async function signIn({ terminal, summary, desk }: Session, purpose: Purp
 }
 
 const leftText = (left: number): string =>
-  left === 0 ? 'None is left. While you still have the app, make new ones: twarrant second-factor new' : `${left} are left.${left < 3 ? ' Make new ones: twarrant second-factor new' : ''}`;
+  left === 0 ? 'None is left. While you still have the app, make new ones: twarrant second-factor new' : `${counted(left, 'code')} left.${left < 3 ? ' Make new ones: twarrant second-factor new' : ''}`;
 
 function sayWhatHappened(terminal: Terminal, purpose: Purpose, { wrong_passwords, wrong_codes, factor, recovery_left }: SignedIn): void {
-  if (wrong_passwords > 0) terminal.say(`Since the last sign-in there were ${wrong_passwords} attempts with a wrong password.`);
-  if (wrong_codes > 0) terminal.say(`Since the last sign-in there were ${wrong_codes} attempts with a wrong code and the RIGHT PASSWORD. If that was not you, run "twarrant password".`);
+  if (wrong_passwords > 0) terminal.say(`Since the last sign-in: ${counted(wrong_passwords, 'attempt')} with a wrong password.`);
+  if (wrong_codes > 0) terminal.say(`Since the last sign-in: ${counted(wrong_codes, 'attempt')} with a wrong code and the RIGHT PASSWORD. If that was not you, run "twarrant password".`);
   if (factor === 'recovery_code') terminal.say(`${purpose === 'unlock' ? 'That recovery code is used up now' : 'That recovery code is used up once the change is done'}. ${leftText(recovery_left)}`);
 }
 
 /** A change takes back what is open. Whoever has long jobs running can still leave. */
 export async function confirmStop({ terminal }: Session, { session, running }: SignedIn): Promise<void> {
   if (session === 'locked') return;
-  await answerTo(terminal, `Agents can work now. This change locks${running === 0 ? '' : ` and STOPS ${running} running jobs`}. Enter goes on, Ctrl+C leaves it: `);
+  await answerTo(terminal, `Agents can work now. This change locks${running === 0 ? '' : ` and STOPS ${counted(running, 'running job')}`}. Enter goes on, Ctrl+C leaves it: `);
 }

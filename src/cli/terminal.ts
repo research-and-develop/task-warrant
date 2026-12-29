@@ -1,17 +1,18 @@
 /** The only place that asks a person something. A command that has nobody in front of it gets no terminal, and asks nothing. */
 import { terminalSafe } from '../kit/text/index.ts';
 import { TypedLine } from './typed-line.ts';
+import { wrapped } from './wrapped.ts';
 
 export interface Terminal {
   readonly rows: number;
   readonly columns: number;
   say(line: string): void;
-  /** What was typed, or null when somebody wants to stop. Anything typed before the question is dropped. */
+  /** What was typed, or null when somebody wants to stop. Anything typed before the question is dropped. Hidden is a `*` for each character. */
   ask(question: string, how?: 'hidden'): Promise<string | null>;
   /** Somebody wants out while nothing is asked: Ctrl+C, or the system ends this program. During a question that is its answer. */
   readonly interrupted: Promise<void>;
-  /** Shows a picture, black on white in every theme: phones can't read all codes the other way round. */
-  draw(picture: readonly string[]): void;
+  /** Shows a picture, black on white in every theme: phones can't read all codes the other way round. The text is for its right side. */
+  draw(picture: readonly string[], beside?: readonly string[]): void;
   /** Another screen, empty each time, for what must not stay in the text that can be scrolled back to. */
   aside(): void;
   back(): void;
@@ -23,6 +24,9 @@ type Host = Pick<NodeJS.Process, 'stdin' | 'stdout' | 'stderr' | 'on' | 'off'>;
 
 /** Handled here, or the terminal would keep the second screen with the secret on it. Ctrl+Break is the last one. */
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const;
+
+/** Longer rows are hard to read, however wide the window is. */
+const MAX_WIDTH = 100;
 
 const ASIDE = '\u{1b}[?1049h\u{1b}[2J\u{1b}[H';
 const CTRL_C = '\u{3}';
@@ -63,7 +67,7 @@ class HostTerminal implements Terminal {
   }
 
   say(line: string): void {
-    this.#write(`${terminalSafe(line)}\n`);
+    for (const row of wrapped(terminalSafe(line), Math.min(this.columns || 80, MAX_WIDTH))) this.#write(`${row}\n`);
   }
 
   ask(question: string, how?: 'hidden'): Promise<string | null> {
@@ -76,25 +80,31 @@ class HostTerminal implements Terminal {
       resolve(answer);
     };
     let shown = '';
+    const show = (text: string) => {
+      this.#echo(shown, text);
+      shown = text;
+    };
+    // Not into the next row, from where no backspace leads back.
+    const room = Math.max((this.columns || 80) - question.length - 1, 0);
     this.#question = {
       onEnd: () => {
         finish(null);
       },
       onText: (text) => {
         const typed = line.push(text);
-        if (how !== 'hidden') {
-          this.#echo(shown, line.text);
-          shown = line.text;
-        }
-        if (typed !== 'more') finish(typed === 'done' ? line.text : null);
+        show(how === 'hidden' ? '*'.repeat(Math.min(line.length, room)) : line.text);
+        if (typed === 'more') return;
+        // How long a password is, should not stay in what can be scrolled back to, or copied.
+        if (how === 'hidden') show('');
+        finish(typed === 'done' ? line.text : null);
       },
     };
     this.#write(terminalSafe(question));
     return promise;
   }
 
-  draw(picture: readonly string[]): void {
-    for (const row of picture) this.#write(`${BLACK_ON_WHITE}${terminalSafe(row)}${PLAIN}\n`);
+  draw(picture: readonly string[], beside: readonly string[] = []): void {
+    for (const [at, row] of picture.entries()) this.#write(`${BLACK_ON_WHITE}${terminalSafe(row)}${PLAIN}${beside[at] ? `  ${terminalSafe(beside[at])}` : ''}\n`);
   }
 
   aside(): void {
