@@ -32,9 +32,19 @@ const problems: string[] = [];
 let passed = 0;
 let failed = 0;
 
+/** On GitHub the log takes a login, and notes don't. Tests hold nothing secret. */
+function note(name: string, { cause, message }: Error): void {
+  const why = cause instanceof Error ? cause.message : message;
+  const escaped = `${name}\n${why.slice(0, 2_000)}`.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  console.log(`\n::error title=Test failed::${escaped}`);
+}
+
 const stream = run({ files: files.map((file) => path.join(ROOT, file)), concurrency: true, timeout: FILE_TIMEOUT_MS });
 stream.on('test:fail', (event) => {
-  if (event.details.type !== 'suite') failed += 1;
+  if (event.details.type !== 'suite') {
+    failed += 1;
+    if (process.env['GITHUB_ACTIONS'] === 'true') note(event.name, event.details.error);
+  }
   // A describe block can also fail by itself, and then none of its tests ever ran.
   else problems.push(`failed: ${event.name}`);
 });

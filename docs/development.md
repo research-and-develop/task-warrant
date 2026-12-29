@@ -56,7 +56,8 @@ changes your settings of the clients, and deletes the recordings.
 
 ## Checks on GitHub
 
-`.github/workflows/check.yml` runs `npm run check` on Windows and Linux for every push.
+`.github/workflows/check.yml` runs `npm run check` on Windows and Linux for every push. A failed
+test is also a note on the run, which can be read without a login.
 
 ## CLI commands
 

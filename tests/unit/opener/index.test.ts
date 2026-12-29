@@ -22,5 +22,5 @@ it('opens our page and nothing else, whatever the service calls its address', as
 });
 
 it('says so when there is no such program', async () => {
-  assert.equal(await openInBrowser('http://localhost:27613', { platform: process.platform === 'darwin' ? 'win32' : 'darwin', env: {} }), false);
+  assert.equal(await openInBrowser('http://localhost:27613', { platform: process.platform === 'win32' ? 'darwin' : 'win32', env: {} }), false);
 });
