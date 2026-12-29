@@ -40,13 +40,13 @@ will change them.
 | 3 | [MCP server](plans/202612/plan-20261228-mcp-server.md), complete | `twarrant mcp --environment demo`: protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
 | 4 | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md), complete | a repeatable check with Claude Code and Codex, every check on Linux too, the threat model, and an independent audit of phase 1 |
 
-**Phase 2.** The third is written next; the others stay a line until their turn:
+**Phase 2.** The third is next; the others stay a line until their turn:
 
 | # | Plan for phase 2 | Delivers |
 | ---: | --- | --- |
 | 1 | [The service on its own](plans/202612/plan-20261228-separate-service.md), complete | `twarrantd` runs apart from the agents; several clients connect, each known by something it can't just claim; a client that goes leaves the others alone; `twarrant status` and `lock` |
 | 2 | [The audit log](plans/202612/plan-20261229-audit-log.md), complete | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
-| 3 | Sign-in in the terminal | password, code and recovery codes; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
+| 3 | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md), draft | password, code and recovery codes; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
 | 4 | Sign-in on a page | the same on `localhost`, with a passkey as another second factor. First to try: which password managers and passkeys work there, and how a false page is noticed |
 | 5 | Notices | the port for operator channels, with the command line as its first adapter |
 
