@@ -51,7 +51,7 @@ possible too:
 | `not_accepted` | this client has no key that the service knows, or something else answers there |
 | `version` | the agent's side and the service are of different versions: restart both |
 | `too_many` | too many calls or connections of this client: wait a few seconds |
-| `not_recorded` | only for `run`: the service can't keep a record of the job, so it didn't start it |
+| `not_recorded` | only for `run`: the service can't keep a [record](audit.md) of the job, so it didn't start it: the disk is full, or this client has used up its share of the log |
 
 After `unknown` the same call again tells what happened, if it gives a job. Any other
 answer settles nothing about the first call, `unavailable` included: it only says that

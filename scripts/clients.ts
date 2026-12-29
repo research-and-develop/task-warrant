@@ -122,6 +122,19 @@ async function check(client: Client): Promise<void> {
   await Promise.all([conversation(client, command), killedWhileWaiting(client, command), ...(client.asksFirst ? [withoutPermission(client, command)] : [])]);
 }
 
+/** What the conversation above asks for has to be in the log, under this client's name. */
+function loggedAll({ id }: Client): Verdict {
+  const lines = execFileSync(process.execPath, [TWARRANT, 'audit', '--json', '--client', id, '--data', DATA], { encoding: 'utf8' });
+  const wanted: readonly (readonly [string, RegExp])[] = [
+    ['a report from web-01', /"target":"web-01".*"status":"succeeded"/],
+    ['a cancelled job on slow-01', /"target":"slow-01".*"status":"cancelled".*"returned":"2/],
+    ['a failure on broken-01', /"target":"broken-01".*"status":"failed"/],
+    ['a refusal for db-99', /"reason":"target_not_covered".*"target":"db-99"/],
+  ];
+  const missing = wanted.filter(([, pattern]) => !lines.split('\n').some((line) => pattern.test(line))).map(([name]) => name);
+  return missing.length === 0 ? null : `not in it: ${missing.join(', ')}`;
+}
+
 /** The service that all clients share, once it says that it serves. */
 async function startService(): Promise<ChildProcess> {
   for (const { id } of CLIENTS) execFileSync(process.execPath, [TWARRANT, 'clients', 'add', id, '--data', DATA], { stdio: 'ignore' });
@@ -135,6 +148,7 @@ try {
   if (!existsSync(TWARRANT)) throw new Error('dist/ is missing: run "npm run build" first');
   service = await startService();
   await Promise.all(CLIENTS.map(check));
+  for (const client of CLIENTS) if (client.find() !== null) report(client, 'the audit log tells the same', loggedAll(client));
   console.log(execFileSync(process.execPath, [TWARRANT, 'status', '--data', DATA], { encoding: 'utf8' }).trim().replaceAll(/^/gm, '     service: '));
   console.log(runs === 0 ? 'nothing was checked' : `${failures} failed`);
   if (runs === 0 || failures > 0) process.exitCode = 1;

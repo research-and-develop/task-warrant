@@ -24,6 +24,8 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/service': { layers: ['src/core', 'src/kit'], builtins: ['node:crypto'] },
   // Neither side sees the other: whoever connects them passes one to the other.
   'src/broker': { layers: ['src/core', 'src/kit'], builtins: [] },
+  // The log on the disk. Gets the path of its file, so it knows no folder and no key.
+  'src/audit': { layers: ['src/core', 'src/kit'], builtins: ['node:sqlite'] },
   // Opens its own session, so it must have no way to anything real.
   'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
   // Any MCP server with tools: other projects can take it together with src/kit.
@@ -38,10 +40,10 @@ const LAYERS: Readonly<Record<string, Layer>> = {
     builtins: ['node:crypto', 'node:fs', 'node:net', 'node:os', 'node:path', 'node:sqlite', 'node:timers/promises', 'node:tls'],
   },
   'src/cli': {
-    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local'],
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit'],
     builtins: ['node:fs', 'node:util'],
   },
-  'src/daemon': { layers: ['src/core', 'src/link', 'src/local', 'src/service', 'src/demo', 'src/cli'], builtins: [] },
+  'src/daemon': { layers: ['src/core', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/demo', 'src/cli'], builtins: [] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],
@@ -113,6 +115,10 @@ guard({
     { path: 'src/local/sample.ts', text: "import http from 'node:http';" },
     { path: 'src/mcp/sample.ts', text: "import { askLock } from '../link/index.ts';" },
     { path: 'src/cli/sample.ts', text: "import type { OperatorSide } from '../service/index.ts';" },
+    { path: 'src/mcp/sample.ts', text: "import { readAudit } from '../audit/index.ts';" },
+    { path: 'src/link/sample.ts', text: "import { readAudit } from '../audit/index.ts';" },
+    { path: 'src/demo/sample.ts', text: "import { openAuditLog } from '../audit/index.ts';" },
+    { path: 'src/audit/sample.ts', text: "import { findFolder } from '../local/index.ts';" },
     { path: 'src/new-folder/index.ts', text: 'export const x = 1;' },
     { path: 'tests/integration/sample.test.ts', text: "import { main } from '../../src/cli/main.ts';" },
   ],

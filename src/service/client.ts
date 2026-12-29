@@ -10,12 +10,12 @@ import {
   planInput,
   type RunAnswer,
 } from '../core/jobs/client-side.ts';
+import type { RefusalReason } from '../core/journal/events.ts';
 import type { Operation } from '../core/operations/operation.ts';
 import { type Context, decide, type Decision, type Refusal } from '../core/policy/decide.ts';
 import { currentGrants } from '../core/policy/warrant.ts';
 import type { ClientWork } from './client-work.ts';
 import { Job, type JobTools } from './job.ts';
-import type { JournalEvent } from './ports.ts';
 import type { Sessions } from './sessions.ts';
 
 export interface ClientTools extends JobTools {
@@ -25,9 +25,9 @@ export interface ClientTools extends JobTools {
 }
 
 type Call = keyof ClientSide;
-type Refused = Extract<JournalEvent, { readonly type: 'refused' }>['reason'];
 
 const NOT_FOUND: NotFound = { status: 'not_found' };
+const NOT_RECORDED = { status: 'unavailable', reason: 'not_recorded' } as const;
 
 export class ServiceClient implements ClientSide {
   readonly #client: string;
@@ -83,10 +83,13 @@ export class ServiceClient implements ClientSide {
     if (!decision.allowed) return this.#refuseDecision('run', decision);
     if (this.#runningJobs() >= this.#tools.limits.runningJobs) return this.#refuse('run', 'busy', { status: 'busy' });
     const job = new Job(this.#tools.runtime.newId(), decision.permit, decision.permit.decidedAt, this.#tools);
-    if (!this.#tools.recorder.tryRecord({ type: 'job-started', warrantId: decision.permit.warrantId, ...job.facts })) return { status: 'unavailable', reason: 'not_recorded' };
+    const { warrantId, environment } = decision.permit;
+    const recorded = this.#tools.recorder.tryRecord({ type: 'job-started', plan: plan.id, environment, warrantId, ...job.facts });
+    if (recorded === 'full') return this.#refuse('run', 'log-full', NOT_RECORDED);
+    if (recorded === 'lost') return NOT_RECORDED;
     if (this.#work() !== work) {
       // Recording took time or led to a lock: the permission is gone, so nothing starts.
-      this.#tools.recorder.note({ type: 'job-ended', status: 'cancelled', problem: null, ...job.facts });
+      this.#tools.recorder.note({ type: 'job-ended', status: 'cancelled', problem: null, returned: true, ...job.facts });
       return { status: 'locked' };
     }
     work.addJob(plan, job);
@@ -143,7 +146,7 @@ export class ServiceClient implements ClientSide {
     return answer;
   }
 
-  #refuse<const A>(call: Call, reason: Refused, answer: A): A {
+  #refuse<const A>(call: Call, reason: RefusalReason, answer: A): A {
     this.#tools.recorder.note({ type: 'refused', client: this.#client, call, reason });
     return answer;
   }

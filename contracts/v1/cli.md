@@ -14,6 +14,7 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant mcp --environment demo` | the same without a service, for trying it: a demo in its own process |
 | `twarrant status` | whether the [service](service.md) is open, and how much is going on |
 | `twarrant lock` | `locked`, once it is |
+| `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
 | `twarrant clients add <name>`, `remove <name>`, `list` | which agents have a [key](service.md#agents) |
 | `twarrant <command> --help`, `-h` | the usage of that command; the command does not run |
 

@@ -8,7 +8,8 @@ import type { ClientSide, JobView } from '../../../src/core/jobs/client-side.ts'
 import type { Clock } from '../../../src/core/jobs/waiting.ts';
 import type { End } from '../../../src/core/policy/end.ts';
 import type { Warrant } from '../../../src/core/policy/warrant.ts';
-import { createService, type JournalEntry, type Limits, type Runtime } from '../../../src/service/index.ts';
+import type { JournalEntry } from '../../../src/core/journal/events.ts';
+import { createService, type Journal, type Limits, type Runtime } from '../../../src/service/index.ts';
 
 export const START = Date.UTC(2026, 11, 28, 9);
 export const LIMITS: Limits = { planMs: 600, jobMs: 100, cleanupMs: 20, runningJobs: 2, storedPlans: 3, storedJobs: 3, history: 50 };
@@ -105,11 +106,11 @@ export const warrant = (client = 'agent-01', end: End = 'never', id = `for-${cli
 });
 
 /** A service with an open session for agent-01 and agent-02, both ending never. */
-export function setUp({ limits = {}, record }: { readonly limits?: Partial<Limits>; readonly record?: (entry: JournalEntry) => void } = {}) {
+export function setUp({ limits = {}, record }: { readonly limits?: Partial<Limits>; readonly record?: (entry: JournalEntry) => 'kept' | 'full' | void } = {}) {
   const runtime = new FakeRuntime();
   const target = new ManualTarget();
   const entries: JournalEntry[] = [];
-  const journal = { record: (entry: JournalEntry): undefined => { (record ?? ((kept) => void entries.push(kept)))(entry); } };
+  const journal = { record: (entry: JournalEntry) => (record ?? ((kept) => { entries.push(kept); }))(entry) || 'kept' } satisfies Journal;
   const service = createService({
     environment: 'test',
     operations: [diskUsage],

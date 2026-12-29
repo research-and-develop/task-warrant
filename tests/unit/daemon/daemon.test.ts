@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, it, type TestContext } from 'node:test';
+import { describe, it } from 'node:test';
 
 import { systemClock } from '../../../src/cli/clock.ts';
-import { main } from '../../../src/cli/main.ts';
 import { runCommand } from '../../../src/cli/run-command.ts';
 import { connectAs } from '../../../src/cli/service.ts';
 import { daemonCommand } from '../../../src/daemon/command.ts';
@@ -13,41 +12,8 @@ import { createDemo } from '../../../src/demo/index.ts';
 import { createAgentEnd, FORMAT, Quota, serveOperator } from '../../../src/link/index.ts';
 import { addKey, connect, type DataFolder, ensureOperatorKey, identityOf, listen, removeKey } from '../../../src/local/index.ts';
 import { bufferIo, printing } from '../cli/buffer-io.ts';
-import { ON_WINDOWS, temporaryFolder, until } from '../local/support.ts';
-
-async function start(t: TestContext, folder: DataFolder, create?: typeof createDemo) {
-  const io = bufferIo();
-  const process = { stop: () => {}, uncaught: () => {}, kills: 0 };
-  const command = daemonCommand((run) => { process.stop = run; }, create);
-  const stdio = { ...printing(io).stdio, onUncaught: (run: () => void) => { process.uncaught = run; }, kill: () => { process.kills += 1; } };
-  const exitCode = runCommand('twarrantd', command, ['--environment', 'demo', '--data', folder.path], { io, stdio });
-  t.after(async () => { process.stop(); await exitCode; });
-  const ended = { is: false };
-  void exitCode.then(() => { ended.is = true; });
-  await until(() => io.stdout.length > 0 || ended.is);
-  return { io, process, exitCode };
-}
-
-function setUp(...clients: string[]): DataFolder {
-  const folder = temporaryFolder();
-  for (const client of clients) addKey(folder, identityOf(client));
-  return folder;
-}
-
-const agentOf = (t: TestContext, folder: DataFolder, client: string) => {
-  const agent = createAgentEnd((events) => connect(folder, identityOf(client), events), systemClock);
-  t.after(() => { agent.close(); });
-  return agent;
-};
-
-async function twarrant(folder: DataFolder, ...args: string[]) {
-  const io = bufferIo();
-  const exitCode = await main([...args, '--data', folder.path], printing(io));
-  return { exitCode, out: io.stdout, err: io.stderr };
-}
-
-const disk = (target: string) => ({ operation: 'host.disk_usage', target, arguments: { mount: '/' } });
-const nobody = new AbortController().signal;
+import { ON_WINDOWS, until } from '../local/support.ts';
+import { agentOf, disk, nobody, setUp, start, twarrant } from './support.ts';
 
 describe('its life', () => {
   it('says whom it serves, then nothing, and locks and says so when it is told to stop', async (t) => {
@@ -68,11 +34,14 @@ describe('its life', () => {
   it('can start again at once, and an agent that stayed finds it, with its old plans gone', async (t) => {
     const folder = setUp('a');
     const first = await start(t, folder);
-    const agent = agentOf(t, folder, 'a');
+    const heard = { ended: false };
+    const agent = agentOf(t, folder, 'a', () => { heard.ended = true; });
     const plan = await agent.plan(disk('web-01'));
     first.process.stop();
     await first.exitCode;
     await start(t, folder);
+    // Both are in this process, so the agent may hear a moment later that its connection has ended.
+    await until(() => heard.ended);
     assert.equal((await agent.operations({})).status, 'ok');
     assert.equal((await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' })).status, 'not_found');
   });
@@ -83,11 +52,11 @@ describe('its life', () => {
     const agent = agentOf(t, folder, 'a');
     const { process, exitCode } = await start(t, folder, (clients) => {
       const demo = createDemo(clients);
-      return { ...demo, operator: { open: () => assert.fail('nobody opens'), view: () => demo.operator.view(), lock: async () => { order.push(`lock ${(await agent.operations({})).status}`); return demo.operator.lock(); } } };
+      return { ...demo, operator: { open: () => assert.fail('nobody opens'), noteStop: () => { order.push('stop'); }, view: () => demo.operator.view(), lock: async () => { order.push(`lock ${(await agent.operations({})).status}`); return demo.operator.lock(); } } };
     });
     process.stop();
     await exitCode;
-    assert.deepEqual(order, ['lock ok']);
+    assert.deepEqual(order, ['lock ok', 'stop']);
   });
 
   it('is the only one for its folder', async (t) => {
@@ -148,10 +117,10 @@ describe('the commands', () => {
     const job = { status: 'cancelled', cleanup: 'unconfirmed' };
     const { io, process, exitCode } = await start(t, folder, (clients) => {
       const demo = createDemo(clients);
-      const view = () => ({ ...demo.operator.view(), jobs: [job, job, { ...job, cleanup: 'confirmed' }] as never, unrecorded: 7 });
-      return { ...demo, operator: { open: () => assert.fail('nobody opens'), view, lock: () => Promise.resolve({ unconfirmed: 2 }) } };
+      const view = () => ({ ...demo.operator.view(), jobs: [job, job, { ...job, cleanup: 'confirmed' }] as never, unrecorded: 7, logFull: 3 });
+      return { ...demo, operator: { open: () => assert.fail('nobody opens'), noteStop: () => {}, view, lock: () => Promise.resolve({ unconfirmed: 2 }) } };
     });
-    assert.deepEqual((await twarrant(folder, 'status')).out.slice(2).map((line) => line.slice(0, 14).trim()), ['jobs         0', 'unconfirmed  2', 'unrecorded   7']);
+    assert.deepEqual((await twarrant(folder, 'status')).out.slice(2).map((line) => line.slice(0, 14).trim()), ['jobs         0', 'unconfirmed  2', 'unrecorded   7', 'log full     f']);
     const locked = await twarrant(folder, 'lock');
     assert.deepEqual([locked.exitCode, locked.out], [0, ['locked']]);
     assert.match(locked.err.join(), /^twarrant lock: 2 jobs did not confirm/);
@@ -163,7 +132,7 @@ describe('the commands', () => {
   it('status says when the service is of another version', async (t) => {
     const folder = setUp();
     ensureOperatorKey(folder);
-    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, format: FORMAT + 1 }) as const;
+    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, format: FORMAT + 1 }) as const;
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
     const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail }));
     t.after(() => listener.close());

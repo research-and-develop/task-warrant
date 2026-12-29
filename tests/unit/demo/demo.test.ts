@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { createDemo, DEMO_CLIENT } from '../../../src/demo/index.ts';
+import { MemoryJournal } from '../../../src/service/index.ts';
 import { jobsCases, runJobsCase } from '../../lib/jobs-cases.ts';
 import type { JsonObject } from '../../lib/matching.ts';
 
@@ -17,7 +18,8 @@ describe('jobs contract v1, demo environment', () => {
   }
 
   it('a lock closes it for good, and everything is in the journal', async () => {
-    const { forClient, operator, journal } = createDemo();
+    const journal = new MemoryJournal(100);
+    const { forClient, operator } = createDemo(undefined, undefined, journal);
     const client = forClient(DEMO_CLIENT);
     const plan = client.plan({ operation: 'host.disk_usage', target: 'slow-01', arguments: { mount: '/' } });
     assert.ok(plan.status === 'planned');

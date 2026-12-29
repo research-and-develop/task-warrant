@@ -1,6 +1,6 @@
 /** What the service needs from outside. Whoever creates it passes these in. */
-import type { Permit, Reason } from '../core/policy/decide.ts';
-import type { End } from '../core/policy/end.ts';
+import type { JournalEntry } from '../core/journal/events.ts';
+import type { Permit } from '../core/policy/decide.ts';
 import type { UnknownRecord } from '../kit/schema/index.ts';
 
 /** Port: runs one permitted operation. `problem` is a safe word for the operator. */
@@ -22,34 +22,10 @@ export interface Runtime {
 
 /**
  * Port: keeps what happened, for the operator. Throws when it can't, and has kept
- * it when it returns: a promise, which could still fail, is not accepted.
+ * it when it returns: a promise, which could still fail, is not accepted. `full`
+ * is only for the start of a job: its client has used up its share, and nothing
+ * was kept.
  */
 export interface Journal {
-  record(entry: JournalEntry): undefined;
-}
-
-export type JournalEntry = { readonly at: number } & JournalEvent;
-
-/** Never holds arguments, results or anything malformed. */
-export type JournalEvent =
-  | { readonly type: 'session-opened'; readonly end: End; readonly warrants: readonly string[] }
-  | { readonly type: 'session-closed'; readonly why: 'locked' | 'ended' }
-  | {
-      readonly type: 'refused';
-      readonly client: string;
-      readonly call: 'plan' | 'run' | 'status' | 'cancel' | 'operations';
-      readonly reason: Reason | 'not-found' | 'busy';
-      readonly operation?: string;
-      readonly target?: string;
-    }
-  | ({ readonly type: 'job-started'; readonly warrantId: string } & JobFacts)
-  | ({ readonly type: 'job-ended'; readonly status: string; readonly problem: string | null } & JobFacts)
-  /** The adapter didn't confirm in time that it stopped: something may still run on the target. */
-  | ({ readonly type: 'cleanup-unconfirmed' } & JobFacts);
-
-export interface JobFacts {
-  readonly job: string;
-  readonly client: string;
-  readonly operation: string;
-  readonly target: string;
+  record(entry: JournalEntry): 'kept' | 'full';
 }

@@ -20,6 +20,8 @@ export interface Place {
   readonly folder: string;
   /** Runs `twarrant` with this folder. */
   twarrant(...args: string[]): Outcome;
+  /** The same with another folder. */
+  at(other: string): (...args: string[]) => Outcome;
   service(): ServiceProcess;
   agent(client: string): McpProcess;
 }
@@ -29,7 +31,8 @@ export function place(t: Pick<TestContext, 'after'>, ...clients: string[]): Plac
   const outer = mkdtempSync(path.join(tmpdir(), 'tw-'));
   const folder = path.join(outer, 'data');
   const running: { readonly child: ChildProcess; readonly ended: Promise<unknown> }[] = [];
-  const twarrant = (...args: string[]) => runOnce(commandUnderTest(), [...args, '--data', folder]);
+  const at = (data: string) => (...args: string[]) => runOnce(commandUnderTest(), [...args, '--data', data]);
+  const twarrant = at(folder);
   t.after(async () => {
     for (const { child } of running) child.kill('SIGKILL');
     await Promise.allSettled(running.map(({ ended }) => ended));
@@ -38,6 +41,7 @@ export function place(t: Pick<TestContext, 'after'>, ...clients: string[]): Plac
   for (const client of clients) assert.equal(twarrant('clients', 'add', client).exitCode, 0);
   return {
     folder,
+    at,
     twarrant,
     service() {
       const service = startService(folder);

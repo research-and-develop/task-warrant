@@ -17,6 +17,8 @@ export interface OperatorView {
   readonly jobs: readonly OperatorJobView[];
   /** Entries the journal could not keep. */
   readonly unrecorded: number;
+  /** Clients whose jobs don't start, because their share of the journal is used up. */
+  readonly logFull: number;
 }
 
 /** The operator's side: at most one session is open, and closing it takes everything back. */
@@ -37,9 +39,10 @@ export class Sessions {
   /** Closes the session before it, if there is one. */
   open(end: End, warrants: readonly Warrant[]): void {
     if (!isRunning(end, this.#now())) throw new RangeError("a session needs an end in the future, or 'never'");
+    this.current();
     this.#close('locked');
     const next = new WorkSession({ state: 'open', end }, warrants, this.#limits);
-    if (!this.#recorder.tryRecord({ type: 'session-opened', end, warrants: warrants.map(({ id }) => id) })) {
+    if (this.#recorder.tryRecord({ type: 'session-opened', end, warrants: warrants.map(({ id }) => id) }) !== 'kept') {
       throw new Error('the journal could not record the session, so it stays locked');
     }
     this.#open = next;
@@ -47,6 +50,8 @@ export class Sessions {
 
   /** The session is locked when this returns. The promise only reports how the jobs ended that still ran. */
   async lock(): Promise<LockReport> {
+    // It may have ended by itself, and nobody noticed yet.
+    this.current();
     this.#close('locked');
     const active = this.jobs.unreturned;
     await Promise.all(active.map(({ quiet }) => quiet));
@@ -59,11 +64,16 @@ export class Sessions {
     return this.#open;
   }
 
+  noteStop(): void {
+    this.#recorder.note({ type: 'service-stopped' });
+  }
+
   view(): OperatorView {
     return {
       session: this.current()?.session ?? { state: 'locked' },
       jobs: this.jobs.views(),
       unrecorded: this.#recorder.lost,
+      logFull: this.#recorder.full,
     };
   }
 

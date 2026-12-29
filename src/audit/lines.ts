@@ -1,0 +1,128 @@
+/** What the log says to the outside. Public: contracts/v1/audit.md. */
+import { parseJson } from '../kit/json/index.ts';
+import { anything, choice, integer, list, literal, object, oneOf, type Schema, string } from '../kit/schema/index.ts';
+import { checked } from './tables.ts';
+
+/** Times are written as contracts/v1/audit.md says: UTC with three decimals. */
+export interface JobLine {
+  readonly kind: 'job';
+  readonly job_id: string;
+  readonly plan_id: string;
+  readonly client: string;
+  readonly environment: string;
+  readonly operation: string;
+  readonly target: string;
+  readonly warrant: string;
+  readonly started: string;
+  readonly ended: string | null;
+  /** `no_end_recorded`: it runs, or its service was killed, or its end could not be written. */
+  readonly status: 'succeeded' | 'failed' | 'cancelled' | 'no_end_recorded';
+  readonly problem: string | null;
+  /** When the target gave it back. Null: something may still run there. */
+  readonly returned: string | null;
+}
+
+export interface RefusalLine {
+  readonly kind: 'refusal';
+  readonly client: string;
+  readonly call: string;
+  readonly reason: string;
+  /** Null when none was given, or when the client asked for too many different ones. */
+  readonly operation: string | null;
+  readonly target: string | null;
+  readonly count: number;
+  readonly first: string;
+  readonly last: string;
+}
+
+export type EventLine = { readonly kind: 'event'; readonly at: string } & (
+  | { readonly event: 'service_started' | 'service_stopped' }
+  | { readonly event: 'session_opened'; readonly until: string; readonly warrants: readonly string[] }
+  | { readonly event: 'session_closed'; readonly why: 'locked' | 'ended' }
+  | { readonly event: 'entries_lost'; readonly count: number }
+);
+
+export type AuditLine = JobLine | RefusalLine | EventLine;
+
+/** The last moment that a date can hold. */
+const time = integer({ min: 0, max: 8_640_000_000_000_000 });
+const number = integer({ min: 0 });
+const text = string({ maxLength: 200, pattern: '^', description: 'a text' });
+
+const orNull = <T>(schema: Schema<T>): Schema<T | null> => ({
+  jsonSchema: { anyOf: [schema.jsonSchema, { type: 'null' }] },
+  parse: (value, path) => (value === null ? literal(null).parse(value, path) : schema.parse(value, path)),
+});
+
+const utc = (at: number): string => new Date(at).toISOString();
+const utcOrNull = (at: number | null): string | null => (at === null ? null : utc(at));
+/** Our own words have "-" inside and "_" outside, like all public ones. */
+const word = (own: string): string => own.replaceAll('-', '_');
+const nameOrNull = (name: string): string | null => (name === '' ? null : name);
+
+export interface Numbered {
+  readonly seq: number;
+  readonly line: AuditLine;
+}
+
+const jobRow = object({
+  seq: number, job: text, plan: text, client: text, environment: text, operation: text, target: text, warrant: text,
+  started: time, ended: orNull(time), status: orNull(oneOf('succeeded', 'failed', 'cancelled')), problem: orNull(text), returned: orNull(time),
+});
+export const JOB_COLUMNS = 'seq, job, plan, client, environment, operation, target, warrant, started, ended, status, problem, returned';
+
+export function jobLine(row: unknown): Numbered {
+  const { seq, job, plan, started, ended, status, problem, returned, ...names } = checked(jobRow, row);
+  const line: JobLine = {
+    ...{ kind: 'job', job_id: job, plan_id: plan }, ...names,
+    ...{ started: utc(started), ended: utcOrNull(ended), status: status ?? 'no_end_recorded', problem: problem === null ? null : word(problem), returned: utcOrNull(returned) },
+  };
+  return { seq, line };
+}
+
+const refusalRow = object({ seq: number, client: text, call: text, reason: text, operation: text, target: text, count: number, first: time, last: time });
+export const REFUSAL_COLUMNS = 'seq, client, call, reason, operation, target, count, first, last';
+
+export function refusalLine(row: unknown): Numbered {
+  const { seq, client, call, reason, operation, target, count, first, last } = checked(refusalRow, row);
+  return { seq, line: { kind: 'refusal', client, call, reason: word(reason), operation: nameOrNull(operation), target: nameOrNull(target), count, first: utc(first), last: utc(last) } };
+}
+
+const MAX_DETAIL = 1_000_000;
+const eventRow = object({ seq: number, at: time, event: text, detail: string({ maxLength: MAX_DETAIL, pattern: '^', description: 'the details' }) });
+export const EVENT_COLUMNS = 'seq, at, event, detail';
+
+const end: Schema<number | 'never'> = { jsonSchema: {}, parse: (value, path) => (value === 'never' ? literal('never').parse(value, path) : time.parse(value, path)) };
+
+type Said =
+  | { readonly event: 'service-started' | 'service-stopped' }
+  | { readonly event: 'session-opened'; readonly detail: { readonly end: number | 'never'; readonly warrants: readonly string[] } }
+  | { readonly event: 'session-closed'; readonly detail: { readonly why: 'locked' | 'ended' } }
+  | { readonly event: 'entries-lost'; readonly detail: { readonly count: number } };
+
+const said = choice<Said>('event', {
+  'service-started': object({ event: literal('service-started'), detail: anything() }),
+  'service-stopped': object({ event: literal('service-stopped'), detail: anything() }),
+  'session-opened': object({ event: literal('session-opened'), detail: object({ end, warrants: list(text, { maxItems: 100_000 }) }) }),
+  'session-closed': object({ event: literal('session-closed'), detail: object({ why: oneOf('locked', 'ended') }) }),
+  'entries-lost': object({ event: literal('entries-lost'), detail: object({ count: number }) }),
+});
+
+export function eventLine(row: unknown): Numbered {
+  const { seq, at, event, detail } = checked(eventRow, row);
+  const json = parseJson(detail, { maxLength: MAX_DETAIL, maxDepth: 3 });
+  const it = checked(said, { event, detail: json.ok ? json.value : null });
+  const start = { kind: 'event', at: utc(at) } as const;
+  switch (it.event) {
+    case 'service-started':
+      return { seq, line: { ...start, event: 'service_started' } };
+    case 'service-stopped':
+      return { seq, line: { ...start, event: 'service_stopped' } };
+    case 'session-opened':
+      return { seq, line: { ...start, event: 'session_opened', until: it.detail.end === 'never' ? 'never' : utc(it.detail.end), warrants: it.detail.warrants } };
+    case 'session-closed':
+      return { seq, line: { ...start, event: 'session_closed', why: it.detail.why } };
+    case 'entries-lost':
+      return { seq, line: { ...start, event: 'entries_lost', count: it.detail.count } };
+  }
+}

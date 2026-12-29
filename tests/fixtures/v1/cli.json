@@ -155,6 +155,55 @@
       "exitCode": 2,
       "stdout": { "equals": "" },
       "stderr": { "matches": "^twarrant: [ -~]*\\\\u\\{1b\\}\\[2Jcleared\\\\u\\{a\\}second line \\\\u\\{202e\\}gnp\\.exe[ -~]*\\n$" }
+    },
+    {
+      "name": "audit --help shows the usage",
+      "args": ["audit", "--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrant audit \\[job or plan\\][^\\n]*--json" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "audit: one job at a time",
+      "args": ["audit", "a", "b"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant audit: [^\\n]*one job[^\\n]*\\n$" }
+    },
+    {
+      "name": "audit: a filter does not go with a job",
+      "args": ["audit", "a", "--client", "b"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant audit: [^\\n]*--client[^\\n]*\\n$" }
+    },
+    {
+      "name": "audit: --last is limited",
+      "args": ["audit", "--last", "1001"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant audit: [^\\n]*--last[^\\n]*\\n$" }
+    },
+    {
+      "name": "audit: --last is a number",
+      "args": ["audit", "--last", "1e2"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant audit: [^\\n]*--last[^\\n]*\\n$" }
+    },
+    {
+      "name": "audit: a time must exist",
+      "args": ["audit", "--since", "2026-02-30"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant audit: [^\\n]*--since[^\\n]*\\n$" }
+    },
+    {
+      "name": "audit: a time must be written as it is printed",
+      "args": ["audit", "--before", "yesterday"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant audit: [^\\n]*--before[^\\n]*\\n$" }
     }
   ]
 }

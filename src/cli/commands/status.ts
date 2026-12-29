@@ -28,5 +28,6 @@ function print(io: CliIo, summary: Summary): void {
   io.out(`jobs         ${summary.running} running`);
   if (summary.unconfirmed > 0) io.out(`unconfirmed  ${summary.unconfirmed} jobs were stopped, but their targets did not confirm it`);
   if (summary.unrecorded > 0) io.out(`unrecorded   ${summary.unrecorded} events could not be recorded`);
+  if (summary.log_full > 0) io.out(`log full     for ${summary.log_full} agents: their jobs don't start until you begin a new log. "twarrant audit" shows which`);
   if (summary.format !== FORMAT) io.out('version      the service and this command are of different versions: restart twarrantd and the agents');
 }

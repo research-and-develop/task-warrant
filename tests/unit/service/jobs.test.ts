@@ -68,9 +68,11 @@ describe('a job', () => {
     await runtime.advance(1);
     assert.equal(client.status(job).status, 'cancelled');
     assert.equal(operator.view().jobs[0]?.cleanup, 'unconfirmed');
-    assert.ok(entries.some(({ type }) => type === 'cleanup-unconfirmed'));
+    const recorded = () => entries.slice(2).map((entry) => [entry.type, 'returned' in entry ? entry.returned : null]);
+    assert.deepEqual(recorded(), [['job-ended', false]]);
     target.last.answer();
     await settle();
+    assert.deepEqual(recorded(), [['job-ended', false], ['job-returned', null]]);
     assert.equal(client.status(job).status, 'cancelled');
     assert.equal(operator.view().jobs[0]?.cleanup, 'confirmed');
   });

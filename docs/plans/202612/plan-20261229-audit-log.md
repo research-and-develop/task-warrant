@@ -1,7 +1,7 @@
 ---
 type: plan
 title: The audit log
-status: draft
+status: complete
 created: 2026-12-29
 updated: 2026-12-29
 scope: [audit, service, cli, security]
@@ -43,7 +43,7 @@ Tried on 2026-12-29 with Node 26.15.1 on Windows and, except for the last three 
 Confirmed earlier: a job that can't be recorded doesn't start; a lock never waits for the
 record; the log can't be exchanged for another by a module; no arguments and no results.
 
-**To confirm:**
+Confirmed on 2026-12-29:
 
 1. **`twarrant audit` needs no sign-in.** The log is a file of your account, so in the
    simple mode a password in front of it would only look like protection. The price: an
@@ -118,7 +118,7 @@ the start. Tables and version are made in one transaction.
 - **Order** is a running number over all three tables, not the time, because a clock can
   be set back.
 - **Age is counted in days on which something was recorded.** A clock that jumps a year
-  ahead is one day, and removes nothing.
+  ahead and back is two days, and removes nothing.
 - **Removing** happens in small steps, in the same transaction as the entry that makes it
   necessary: old refusals and events, and a job only when its agent's share is full.
 
@@ -167,7 +167,7 @@ twarrant audit [<id>] [--client <name>] [--unconfirmed] [--since <time>] [--befo
 
 ## Tasks
 
-- [ ] **1. The writer** (first, because everything depends on it)
+- [x] **1. The writer** (first, because everything depends on it)
   - Files: `src/core/journal/`, `src/audit/`, `src/service/{ports,job,client,recorder}.ts`, guards
   - Do: the tables, shares, counting, the gap, `returned`, ends written later, the plan's
     id; a size limit for the side file. A start stops when it finds a side file without its log
@@ -176,25 +176,25 @@ twarrant audit [<id>] [--client <name>] [--unconfirmed] [--since <time>] [--befo
     program, damaged, newer and foreign files, and one killed during its first start; the clock a
     year ahead and back, and nothing is removed or out of order; one agent floods for a
     simulated year, also with a full share, and the jobs of another are all still there
-- [ ] **2. In `twarrantd`**
+- [x] **2. In `twarrantd`**
   - Files: `src/daemon/`, `src/demo/`, `src/local/` for the folder, `src/link/operator-answers.ts`
   - Do: claim the folder, open the log, mark what was interrupted, then listen. At the end
     lock, close the pipe, record the stop, close the log, and only then
     release the folder
   - Proof as processes: killed during a job, started again, and the job has `no_end_recorded`;
     a log that can't be written lets no job start, and `lock` still works
-- [ ] **3. `twarrant audit`**
+- [x] **3. `twarrant audit`**
   - Files: `src/audit/`, `src/cli/commands/audit.ts`, `contracts/v1/audit.md`, fixtures
   - Do: as above; an option without a value is new for the commands
   - Proof: contract cases, with a log made by the service itself; a lost answer of `run`
     is found by its plan, also after a restart, and a service that was suspended
     and starts the job after the question; reading while the service writes
-- [ ] **4. Try to break it:** remove each check in turn; random bytes in the file; the
+- [x] **4. Try to break it:** remove each check in turn; random bytes in the file; the
   audit open in a pager during a flood; both real clients, and compare the log with what
   they did
-- [ ] **Docs:** contract, design, threat model (the flood, the `unknown` job, the reader
+- [x] **Docs:** contract, design, threat model (the flood, the `unknown` job, the reader
   under the same account), `README.md`
-- [ ] **Roadmap review:** pending plans and phases checked against what was learned
+- [x] **Roadmap review:** pending plans and phases checked against what was learned
 
 ## Not in this plan
 
@@ -205,6 +205,21 @@ twarrant audit [<id>] [--client <name>] [--unconfirmed] [--since <time>] [--befo
 - Other limits than those above: as soon as somebody needs them
 
 ## Changes while building
+
+- **No mark after a crash.** A job without an end already says so. The one word for it,
+  `no_end_recorded`, also covers a job that runs now.
+- **`service-started` is written when the log is opened,** in the same step as the check that
+  it can be written. So a log that can't be written stops the start too.
+- **Ends that are owed and the gap** are kept by the service, not by the log: every journal
+  gets that for free.
+- **Refusals without names don't count** towards the 100, and new names beyond them are
+  still counted per call and reason instead of as one number.
+- **A full share** is counted from the first job that doesn't start until one does.
+- **A day is a change of the date,** in either direction. Counting only later dates would have
+  stopped the count for good after one jump ahead.
+- **The last entry waits** for a program that holds the file, up to five seconds. Then
+  everything is locked already.
+- **`npm run clients`** also compares the log with what each client did.
 
 ## Review notes
 
@@ -220,5 +235,17 @@ twarrant audit [<id>] [--client <name>] [--unconfirmed] [--since <time>] [--befo
   log with "entries lost"; an end that couldn't be written was later reported as a crash;
   "no job was started" was said too early; a clock set ahead would have removed the log;
   older entries were kept but out of reach.
-- **Not tried yet:** many readers during a heavy flood; the 90 days counted by days of use.
-- **Verdict:** ready, once the owner has confirmed the five decisions.
+- **After building, another reviewer read the code:** 8 findings, all fixed. An end written
+  late made a job unconfirmed again; one jump of the clock stopped all removing; a session
+  that ended by itself was recorded as locked; `--before` could show the same page again
+  and again; a failed start looked like a kill.
+- **Each protection removed in turn,** 78 changes: 27 went unnoticed at first, which led to more
+  tests. Of the seven left, two change nothing that can be observed, the contract tests catch one,
+  and four need a power cut, a network drive, a clock set back within an hour, or a
+  write between two reads.
+- **Random damage** to 6,030 logs: always a result or a clear message, and the reader
+  changed no file.
+- **Six readers in a loop** beside a writer for 15 seconds: none of 23,894 writes failed.
+- **Claude Code and Codex** through one service: 17 of 17 checks, the log included.
+- **Not tried:** a disk that is really full, a power cut, a network drive.
+- **Verdict:** ready. The owner confirmed the five decisions on 2026-12-29.

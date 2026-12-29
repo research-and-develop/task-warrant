@@ -15,7 +15,7 @@ and rules for [output](cli.md#output) are those of `twarrant`.
 
 - **One service per folder.** A second one exits with 1 and changes nothing. After a
   crash or a kill it can simply be started again.
-- **Nothing survives a restart:** plans, jobs and the session are gone. The demo opens a
+- **Only the [audit log](audit.md) survives a restart:** plans, jobs and the session are gone. The demo opens a
   new session of eight hours, for every agent that has a key at that moment. After
   `twarrant lock` only a restart opens it again.
 - **Folder:** `.taskwarrant` in the user's home, or the one that `--data` names. It must

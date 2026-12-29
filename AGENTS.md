@@ -7,7 +7,7 @@ trusted service checks every call and keeps the credentials. TypeScript 7, Node
 
 **Now:** `twarrantd` decides, runs jobs and keeps sessions over a synthetic environment.
 Agents reach it with `twarrant mcp --client <name>`, which serves an MCP client five
-tools; the operator has `twarrant status`, `lock` and `clients`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
+tools; the operator has `twarrant status`, `lock`, `audit` and `clients`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
 
@@ -45,9 +45,10 @@ session? No need to read it again.
 ```
 contracts/v1/   public behaviour, independent of the implementation
 src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text, time
-src/core/       pure logic: operations/, jobs/, policy/ (decide.ts is the only place that says yes)
+src/core/       pure logic: operations/, jobs/, journal/, policy/ (decide.ts is the only place that says yes)
 src/wire/       lines, outbox and pace: for both sides of a connection
-src/service/    sessions, plans, jobs, journal; the operator's side and one side per client
+src/service/    sessions, plans, jobs; the operator's side and one side per client
+src/audit/      the audit log on the disk: its writer and its reader
 src/broker/     the gate in front of the targets, and the port for adapters
 src/demo/       synthetic targets, and the one place that connects them to the service
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools

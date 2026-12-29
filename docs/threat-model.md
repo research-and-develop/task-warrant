@@ -56,7 +56,7 @@ TaskWarrant.
 | Go on after its key was removed | **Stopped** at [its next call](../tests/unit/daemon/daemon.test.ts), and a session kept from before [doesn't help](../tests/unit/local/pipe.test.ts) | Its jobs run to their own end, unless the operator locks |
 | Reach the operator's side over the pipe | **Stopped:** an agent's connection has [five calls and no other](../tests/unit/link/service-end.test.ts); the operator's has two, and neither gives anything away | |
 | Disturb other agents or keep a lock out | **Stopped:** [a flood](../tests/unit/daemon/daemon.test.ts) meets a limit per name, [silent connections](../tests/unit/local/pipe.test.ts) push out only each other, a lock [has no limit](../tests/unit/link/service-end.test.ts), and there is a limit on [connections](../tests/unit/daemon/visitors.test.ts) | A flood costs processor time, and a lock can take seconds to get through |
-| Make an agent believe that a job didn't start | **Stopped:** a lost answer is [`unknown`](../tests/unit/link/agent.test.ts) | After a restart nobody can tell. Not yet: the audit log, phase 2 |
+| Make an agent believe that a job didn't start | **Stopped:** a lost answer is [`unknown`](../tests/unit/link/agent.test.ts) | After a restart the agent can't find out, but the operator can: `twarrant audit <plan>` [knows it](../tests/integration/audit.contract.test.ts) |
 | Find out what exists by trying | **Stopped:** a refusal [doesn't say why](../tests/unit/core/policy/decide.test.ts) | An agent sees everything it was granted; how long an answer takes was not measured |
 | Get a second run out of one plan | **Stopped:** it [starts once](../tests/unit/service/jobs.test.ts) and a permit [works once](../tests/unit/broker/broker.test.ts) | An agent can always plan again. Limits on how often come with operations that change something, phase 5 |
 | Do harm with what is allowed | **Never** fully: whoever may restart a service can do it at the worst moment | Narrow warrants, short ends, and approval for scripts in phase 5 |
@@ -64,7 +64,8 @@ TaskWarrant.
 | Fill the memory with one endless line or thousands of requests | **Stopped:** [a fixed buffer](../tests/unit/wire/lines.test.ts), [a pace and a limit on calls](../tests/unit/cli/mcp.test.ts), and at most 100 plans and jobs [per client](../tests/unit/service/jobs.test.ts) | Requests that aren't tool calls have no pace. They only cost processor time |
 | Stop reading, so that writing blocks and no time limit or lock works | **Stopped:** [it ends by itself](../tests/integration/mcp.process.test.ts) | |
 | Vanish and leave a job running | On purpose: [it goes on](../tests/integration/service.process.test.ts) to its own time limit, and a lock ends it. In a demo of its own [the session locks](../tests/integration/mcp.process.test.ts) | If the service is killed, no cleanup happens. The made-up jobs end with it; real ones won't. Not yet: phase 3 |
-| Flood the journal until the interesting entries are gone | Slowed by the pace only | Not yet: the audit log of phase 2 must survive it |
+| Flood the audit log until the interesting entries are gone | **Stopped:** each agent has [a share of its own](../tests/unit/audit/writer.test.ts), nothing younger than 90 days makes room, and refusals are counted | It can hide what it was refused behind [100 made-up names](../tests/unit/audit/limits.test.ts) an hour, not that it was refused. An agent that fills its share stops itself |
+| Run a job that isn't in the log | **Stopped:** it is [on the disk first](../tests/unit/daemon/log.test.ts), or it doesn't start | What the job does on the target is only as visible as its name |
 
 ### By a neighbour under the same account
 
@@ -72,6 +73,8 @@ TaskWarrant.
 | --- | --- | --- |
 | Read a key in the data folder, and be that agent or lock | **Not stopped.** Other accounts [can't read it](../tests/unit/local/folder.test.ts): Linux checks that; on Windows it depends on the folder, and the usual one is closed | **Never** in the simple mode. A key keeps agents apart by mistake, not by force. The protected mode of phase 4 ends it for the service's own files |
 | Make itself a key with `twarrant clients add` | **Not stopped,** and in the demo there is nothing to gain | Not yet: a key alone gives nothing once warrants are chosen at the unlock, plan 3 of phase 2 |
+| Read, change or delete the audit log | **Not stopped.** A changed file is [noticed only if it makes no sense](../tests/unit/audit/file.test.ts) | **Never** in the simple mode. It tells an agent with a shell which targets exist and why it was refused. The protected mode of phase 4 takes the file out of its reach |
+| Hold the audit log so that nothing can be written | No job starts, a lock [works at once](../tests/unit/daemon/log.test.ts), and the gap is recorded | **Never** in the simple mode |
 | Take the place of the service and wait for agents | **Stopped** for whoever doesn't have the key: [nothing is sent](../tests/unit/local/pipe.test.ts) before the service has proven itself, a certificate counts for nothing, also when another account does it | The name can be taken, and then the service says that it can't start |
 | Stop or suspend the service | **Not stopped.** Agents then [get no answer](../tests/unit/link/agent.test.ts), and nothing new starts | **Never** in the simple mode |
 | Change our files, or read our memory | **Not stopped** | **Never** in the [simple mode](design.md#local-vault): programs of one account aren't separated. The protected mode of phase 4 keeps the service and the vault out of reach |
@@ -85,7 +88,7 @@ TaskWarrant.
 | Send an answer that isn't one | **Stopped:** only a result that [fits the contract](../tests/unit/core/operations/disk-usage.test.ts) is passed on | |
 | Hide a credential in an error | **Stopped:** the text of an error [is dropped](../tests/unit/broker/broker.test.ts), and so is [our own](../tests/integration/mcp.process.test.ts) | Two words, such as `target_failed`, are all an agent learns |
 | Put orders for the agent into a result | A disk report has only numbers, the mount we asked for and a time | Not yet: logs and database rows can carry any text, from phase 4 on. It can be marked and limited, but an agent may still obey it. That is why the warrant has to hold, and not the agent |
-| Never answer | **Stopped:** [a time limit](../tests/unit/service/jobs.test.ts), and a lock [doesn't wait](../tests/unit/service/sessions.test.ts). A target that ignores being stopped [keeps its place](../tests/unit/service/sessions.test.ts) among the four running jobs of its client, also in later sessions | `twarrant status` shows how many never confirmed; which ones, comes with the audit log |
+| Never answer | **Stopped:** [a time limit](../tests/unit/service/jobs.test.ts), and a lock [doesn't wait](../tests/unit/service/sessions.test.ts). A target that ignores being stopped [keeps its place](../tests/unit/service/sessions.test.ts) among the four running jobs of its client, also in later sessions | `twarrant status` shows how many never confirmed; `twarrant audit --unconfirmed` [which ones](../tests/integration/audit.contract.test.ts) |
 
 ### On the way to the user
 

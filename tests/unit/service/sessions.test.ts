@@ -143,6 +143,18 @@ describe('a target that ignores being stopped', () => {
   });
 });
 
+it('a session that ended by itself is not recorded as locked, also when only a lock notices', async () => {
+  for (const close of ['lock', 'open'] as const) {
+    const { operator, runtime, entries } = setUp();
+    operator.open(runtime.now() + 50, [warrant()]);
+    await runtime.advance(60);
+    if (close === 'lock') await operator.lock();
+    else operator.open('never', [warrant()]);
+    const whys = entries.flatMap((entry) => (entry.type === 'session-closed' ? [entry.why] : []));
+    assert.deepEqual(whys, ['locked', 'ended'], close);
+  }
+});
+
 it('a lock that comes while a job is being recorded: it does not start', async () => {
   const types: string[] = [];
   const { client, operator, target } = setUp({

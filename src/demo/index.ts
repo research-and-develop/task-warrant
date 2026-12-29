@@ -6,7 +6,7 @@ import { createBroker } from '../broker/broker.ts';
 import { diskUsage } from '../core/operations/disk-usage.ts';
 import type { ClientSide } from '../core/jobs/client-side.ts';
 import type { Warrant } from '../core/policy/warrant.ts';
-import { createService, DEFAULT_LIMITS, MemoryJournal, type OperatorSide, type Runtime, systemRuntime } from '../service/index.ts';
+import { createService, DEFAULT_LIMITS, type Journal, MemoryJournal, type OperatorSide, type Runtime, systemRuntime } from '../service/index.ts';
 import { demoDiskUsage } from './disk-usage.ts';
 
 const ENVIRONMENT = 'demo';
@@ -18,13 +18,11 @@ export interface Demo {
   /** Everybody has the same targets, and nobody sees another's jobs. */
   forClient(client: string): ClientSide;
   readonly operator: OperatorSide;
-  readonly journal: MemoryJournal;
 }
 
-export function createDemo(clients: readonly string[] = [DEMO_CLIENT], runtime: Runtime = systemRuntime): Demo {
+export function createDemo(clients: readonly string[] = [DEMO_CLIENT], runtime: Runtime = systemRuntime, journal: Journal = new MemoryJournal(1_000)): Demo {
   const now = () => runtime.now();
   const adapters = [demoDiskUsage(now)];
-  const journal = new MemoryJournal(1_000);
   const service = createService({
     environment: ENVIRONMENT,
     operations: adapters.map(({ operation }) => operation),
@@ -42,5 +40,5 @@ export function createDemo(clients: readonly string[] = [DEMO_CLIENT], runtime: 
     allows: [{ operation: diskUsage.name, targets: ['web-01', 'slow-01', 'broken-01'], arguments: { mount: ['/'] } }],
   }));
   service.operator.open(end, warrants);
-  return { forClient: (client) => service.forClient(client), operator: service.operator, journal };
+  return { forClient: (client) => service.forClient(client), operator: service.operator };
 }

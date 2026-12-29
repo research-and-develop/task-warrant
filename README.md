@@ -8,8 +8,8 @@ grant for named operations on named targets, and a trusted service checks it on
 every call. Credentials stay with the service.
 
 **Status: early.** AI agents can connect over MCP and run one operation, a disk
-report, on made-up servers. You can see how much is going on and lock everything. There
-is no sign-in, no vault and no real target yet. Do
+report, on made-up servers. You can see how much is going on, lock everything, and look
+up later what each agent did. There is no sign-in, no vault and no real target yet. Do
 not use it to protect anything.
 
 ## Try it
@@ -47,10 +47,11 @@ fails. All of it is synthetic. Meanwhile, from any terminal:
 
 ```sh
 node dist/cli/index.js status
+node dist/cli/index.js audit
 node dist/cli/index.js lock
 ```
 
-After a lock, start the service again to go on; an unlock comes with the sign-in. For a
+`audit` shows what each agent did and was refused, also after a restart. After a lock, start the service again to go on; an unlock comes with the sign-in. For a
 quick try without a service or a key, use `mcp --environment demo` instead of
 `mcp --client <name>`.
 

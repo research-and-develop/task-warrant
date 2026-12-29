@@ -1,9 +1,10 @@
 /** One call of the broker, from its start until nothing of it runs any more. */
 import type { JobView } from '../core/jobs/client-side.ts';
 import { isFinal, type JobEvent, type JobState, nextState } from '../core/jobs/state.ts';
+import type { JobFacts } from '../core/journal/events.ts';
 import type { Permit } from '../core/policy/decide.ts';
 import type { Limits } from './limits.ts';
-import type { BrokerPort, JobFacts, Runtime } from './ports.ts';
+import type { BrokerPort, Runtime } from './ports.ts';
 import type { Recorder } from './recorder.ts';
 
 export interface JobTools {
@@ -98,12 +99,14 @@ export class Job {
       outcome = { ok: false, problem: 'broker-failed' };
     }
     this.#returned = true;
+    const wasFinal = isFinal(this.#state);
     this.#cancelTimer();
     if (this.#cleanup !== 'none-needed') this.#cleanup = 'confirmed';
     // A timer can be late, for example after the computer slept.
     if (!(this.#tools.runtime.now() < this.#deadline)) this.#reachDeadline();
     if (outcome.ok) this.#apply({ type: 'finished', result: outcome.result });
     else this.#fail(outcome.problem);
+    if (wasFinal) this.#tools.recorder.note({ type: 'job-returned', ...this.facts });
     this.#becomeQuiet();
   }
 
@@ -124,7 +127,6 @@ export class Job {
     this.#cancelTimer = this.#tools.runtime.after(this.#tools.limits.cleanupMs, () => {
       this.#cleanup = 'unconfirmed';
       this.#apply({ type: 'stopped' });
-      this.#tools.recorder.note({ type: 'cleanup-unconfirmed', ...this.facts });
       this.#becomeQuiet();
     });
     this.#abort.abort();
@@ -134,6 +136,8 @@ export class Job {
     const before = this.#state;
     this.#state = nextState(before, event);
     if (isFinal(before) || !isFinal(this.#state)) return;
-    this.#tools.recorder.note({ type: 'job-ended', status: this.#state.status, problem: this.#problem, ...this.facts });
+    // For a time limit there is no word from the target, so the public code says it.
+    const problem = this.#state.status === 'failed' ? (this.#problem ?? this.#state.code) : null;
+    this.#tools.recorder.note({ type: 'job-ended', status: this.#state.status, problem, returned: this.#returned, ...this.facts });
   }
 }

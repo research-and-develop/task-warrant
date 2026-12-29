@@ -1,3 +1,4 @@
+export { auditFile, findAuditFile } from './audit-file.ts';
 export type { Channel, ChannelEvents } from './channel.ts';
 export { type Claim, claimFolder } from './claim.ts';
 export { connect, type Connected } from './connect.ts';

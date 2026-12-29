@@ -30,6 +30,7 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/core` | `src/kit` | none | Decisions are pure functions over plain data, so a test can replay each one and another implementation can copy them |
 | `src/wire` | nothing | none | Lines, a queue for a slow reader, and a pace: what both sides of a connection need. Apart from the kit, which has to do without `TextDecoder` |
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
+| `src/audit` | `src/core`, `src/kit` | `node:sqlite` | The [audit log](#the-audit-log) in its file: a writer, which fulfils the service's port, and a reader. Gets a path, so it knows no folder and no key |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
 | `src/demo` | all of the above | none | Connects the service to synthetic targets. It opens its own session, so it must have no way to anything real |
 | `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
@@ -37,7 +38,7 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
 | `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket, and only on this machine |
 | `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
-| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
+| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
 `tests/lib` holds what unit and integration tests share about the contracts. It
@@ -66,7 +67,7 @@ The usual patterns, and what we use them for:
 | Observer | for notices only. A lost notice must never change a decision, so the audit log and locking are direct calls that can fail |
 | Composition | always; classes don't inherit from each other |
 
-**What can't be plugged in:** the decision, the permit and later the audit log.
+**What can't be plugged in:** the decision, the permit and the audit log.
 A module can offer an operation or a channel, but never allow something.
 
 **No loading at run time.** Modules are listed in the source and reviewed. A
@@ -118,9 +119,7 @@ What a client sees is in the [contract](../contracts/v1/jobs.md). Behind it:
   ignores being stopped keeps its place among the running ones, also in later
   sessions, and every lock reports it until it returns.
 
-**Not protected yet:** the journal is in memory and forgets its oldest entries, so
-a client that causes many refusals can push earlier ones out. The audit log of
-phase 2 has to prevent that. A permit is an object and can't leave its process:
+**Not protected yet:** a permit is an object and can't leave its process:
 when the broker gets a process of its own, it needs another proof.
 
 ## The agent's connection
@@ -179,6 +178,33 @@ What a user sees is in the [contract](../contracts/v1/service.md). Behind it, al
 - **The service writes nothing while it serves.** A Windows terminal in which somebody
   marks text takes no output, and that would hold up the lock.
 
+## The audit log
+
+What a user sees is in the [contract](../contracts/v1/audit.md). Behind it, tried on
+2026-12-29 with Node 26.15.1 on Windows and 24.16.0 on Linux:
+
+- **SQLite, one row per job.** A confirmed write takes about half a millisecond, and a
+  killed process lost none. Another program that holds the file makes a write fail at
+  once instead of waiting, because the lock would wait with it.
+- **The start of a job is on the disk before the job runs.** An end that can't be written
+  stays in memory and follows later. Everything else is lost then, and counted.
+- **A crash needs no repair.** A job without an end says by itself that nobody knows it.
+- **Refusals are counted, because an agent chooses their number and names.** A list would let it
+  fill the disk. It can hide what it tried behind 100 other names, but not that it did.
+- **A share per agent, and a minimum age.** With a share alone, an agent could bury one job
+  under a million others in two days. So a full share stops its jobs instead.
+- **Order and age don't come from the clock,** which can be wrong or changed: the order is a
+  running number, the age counts how often the date changed between two entries.
+- **`twarrant audit` reads the file itself.** It works after a crash, and a long question
+  can't hold up the service. It closes the file before it prints, because the side
+  file (`-wal`) grows as long as any reader is open.
+- **A folder of its own.** After a crash the newest entries are only in the side file.
+  Whoever moves the main file alone loses them, and SQLite deletes a side file it
+  finds beside a new log. So the start refuses that.
+- **What it can't do:** a disk that hangs instead of failing holds up the service, the lock
+  included. And who runs under the operator's account can change the file. A seal wouldn't
+  help, because the same program could make it anew. The protected mode does.
+
 ## Words
 
 | Word | Means |
@@ -235,6 +261,10 @@ chosen while building and can be changed cheaply.
 | [Sign-in](#sign-in) with a password and a second factor, in the terminal or on a page on this computer (2026-12-29) | The terminal also works over SSH, the page is easier at the desk |
 | The second factor is on from the start and can be turned off (2026-12-29) | Easy for whoever wants that, but never by accident |
 | TaskWarrant opens no port to other machines (2026-12-29) | A remote unlock goes through SSH, over a private network if needed. Both exist and are maintained by others |
+| `twarrant audit` needs no sign-in (2026-12-29) | The file belongs to the operator's account; a password in front of it would only look like protection |
+| The log keeps at least 90 days, and a full share stops that agent's jobs (2026-12-29) | Nobody can push out what was done, not even their own |
+| Refusals are counted per hour (2026-12-29) | An agent decides how many there are |
+| A log that can't be read stops the start (2026-12-29) | Beginning a new one by itself would hide that something is gone |
 | `src/cli/` is a folder with one file per command | Commands will grow; small modules are a standing rule |
 | Repository rules are tests over the syntax tree, no linter (*default*) | No extra packages, and a rule can explain itself and prove that it bites |
 | `node:test`, compiled with plain `tsc`, no bundler (*default*) | The packed files map one to one to the sources, which makes them reviewable |

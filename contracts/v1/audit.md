@@ -1,0 +1,81 @@
+# The audit log, contract v1
+
+What agents did and what they were refused, kept by the [service](service.md) in the
+folder `audit` of its data folder. Any implementation must pass the `audit` cases of
+[`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json) and
+[`tests/integration/audit.contract.test.ts`](../../tests/integration/audit.contract.test.ts).
+The files in the folder are not part of the contract; what `--json` prints is.
+
+## What is kept
+
+- **Every job, before it starts.** One that can't be recorded doesn't start, and its
+  client gets [`not_recorded`](jobs.md#a-service-that-cant-be-reached).
+- **Every refusal, counted:** per client, hour, call, reason, operation and target. After 100
+  different ones with an operation and a target, new ones of that client in that hour are
+  counted without these two. After a power cut, the last moments can be missing.
+- **When the service** started and stopped, and when a session opened and closed. A lock
+  never waits until it is recorded.
+- **How much is missing:** entries that couldn't be written are counted per hour.
+- **Never** arguments, results, secrets or the text of an error.
+
+**For how long.** Refusals and events for at least 90 days on which something was recorded.
+Jobs longer: up to 1,000,000 per client, of which the oldest goes when a new one needs its
+place and it is at least 90 such days old. If it isn't, that client starts no more jobs,
+and `twarrant status` says so once it has tried.
+
+**Beginning a new log:** stop the service and move the folder `audit`, always whole, into
+another folder. `twarrant audit --data <that folder>` reads it there. A service doesn't
+start with a log that is damaged, of another version or not a log at all.
+
+## Reading it
+
+`twarrant audit [job or plan] [options]` needs no service and no sign-in. Every program that
+runs under the same account can read the log, and change it.
+
+| Option | Shows |
+| --- | --- |
+| none | the newest 50 entries, the newest at the end |
+| `<job or plan>` | the job with this id, or the one started from this plan. No other choice goes with it |
+| `--client <name>` | jobs and refusals of this client |
+| `--unconfirmed` | jobs that their target hasn't given back, those that run now included |
+| `--since <time>`, `--before <time>` | from this moment on; before that one. A day such as `2026-12-29`, or a time as it is printed. For a job its start counts, for a refusal when it was counted last: the time that is printed first. So the oldest time printed, given to `--before`, shows what came before |
+| `--last <n>` | up to so many, 1 to 1,000 |
+| `--json` | one JSON object per line |
+| `--data <folder>` | the log in another data folder |
+
+- The order is the one in which entries were written, whatever the clock said. A refusal
+  stands where it was counted last.
+- **No such job or plan:** exit code 1. No job was started from that plan **so far**. That is
+  final once the plan has expired, or after a lock or a restart.
+- Nothing recorded, or no log: exit code 0, and `nothing recorded`, or no line with `--json`.
+- A log that is damaged, of another version, without its main file, or used by another program for more than five
+  seconds: exit code 1, each with a message of its own.
+
+## Lines
+
+Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New values of
+`event` and `reason` may come, and new fields.
+
+| `kind` | Fields |
+| --- | --- |
+| `job` | `job_id`, `plan_id`, `client`, `environment`, `operation`, `target`, `warrant`, `started`, `ended`, `status`, `problem`, `returned` |
+| `refusal` | `client`, `call`, `reason`, `operation`, `target`, `count`, `first`, `last` |
+| `event` | `at`, `event`, and what is listed below |
+
+- **`status`** is `succeeded`, `failed`, `cancelled` or `no_end_recorded`. The last means that the
+  job runs, or that its service was killed: it may have ended well, nobody knows.
+- **`ended`** is null without an end. **`problem`** is a word such as `timed_out`, or null.
+- **`returned`** is when the target gave the job back, or when it was clear that it never
+  got there. Null: something may still run there.
+- **`call`** is `operations`, `plan`, `run`, `status` or `cancel`. **`reason`** is
+  `malformed_request`, `malformed_arguments`, `session_not_open`, `operation_not_covered`,
+  `operation_unknown`, `target_not_covered`, `arguments_not_covered`, `not_found`, `busy` or
+  `log_full`.
+- **`operation`** and **`target`** of a refusal are null when there were none, or too many.
+
+| `event` | Besides |
+| --- | --- |
+| `service_started`, `service_stopped` | nothing. A start without a stop before it: the service was killed |
+| `session_opened` | `until`, a time or `never`; `warrants`, a list of their ids |
+| `session_closed` | `why`: `locked` or `ended` |
+| `entries_lost` | `count` |

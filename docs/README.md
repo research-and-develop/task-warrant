@@ -9,7 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| draft | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
+| complete | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
 | complete | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md) | contract, policy, input | 2026-12-28 |
 | complete | [MCP server](plans/202612/plan-20261228-mcp-server.md) | mcp, protocol, cli | 2026-12-28 |
 | complete | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md) | mcp, security, tooling | 2026-12-28 |
@@ -37,6 +37,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Title |
 | --- |
+| [The audit log, contract v1](../contracts/v1/audit.md) |
 | [twarrant command line, contract v1](../contracts/v1/cli.md) |
 | [Operation host.disk_usage, contract v1](../contracts/v1/host.disk_usage.md) |
 | [Jobs, contract v1](../contracts/v1/jobs.md) |

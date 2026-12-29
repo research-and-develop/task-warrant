@@ -23,6 +23,8 @@ export interface OperatorSide {
   open(end: End, warrants: readonly Warrant[]): void;
   lock(): Promise<LockReport>;
   view(): OperatorView;
+  /** The last entry of this service, after the lock. */
+  noteStop(): void;
 }
 
 export interface Service {

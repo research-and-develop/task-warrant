@@ -47,7 +47,8 @@ TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' TWARRANTD_TEST_COMMAND='["/path/to
 `npm run clients`, after a build, starts a service in a folder of its own, connects
 Claude Code and Codex with it at the same time if they are installed, and checks what
 they send: a report, a cancelled job, a failure, a
-refusal, a job that needs permission, and a client that is killed. It takes about half
+refusal, a job that needs permission, a client that is killed, and whether the audit
+log tells the same. It takes about half
 a minute, uses your quota with both, and depends on a model, so it is not part of
 `npm run check`. Run it after a change to the tools or the protocol.
 
@@ -77,6 +78,9 @@ the program is put together, such as `src/demo/index.ts`.
 Tests of the pipe use `tests/unit/local/support.ts`, those of what is said over it
 `tests/unit/link/support.ts`, which joins both ends without one. Every test has a data
 folder of its own and never touches the usual one.
+
+Tests of the audit log use `tests/unit/audit/support.ts`: small limits, a file of their
+own, and a way to change it as another program could.
 
 Tests of the service use `tests/unit/service/fakes.ts`: its time moves only when
 the test says so, and its target answers only when told to.

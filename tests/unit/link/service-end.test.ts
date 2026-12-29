@@ -27,7 +27,7 @@ function agent() {
 }
 
 const HELLO = `{"format":${FORMAT}}\n`;
-const SUMMARY = { status: 'open', until: 'never', agents: 2, running: 1, unconfirmed: 0, unrecorded: 0, format: FORMAT } as const;
+const SUMMARY = { status: 'open', until: 'never', agents: 2, running: 1, unconfirmed: 0, unrecorded: 0, log_full: 0, format: FORMAT } as const;
 
 function operator(calls: Partial<OperatorCalls> = {}) {
   const asked: string[] = [];
@@ -142,7 +142,7 @@ describe('the operator', () => {
     const { seen, say } = raw(serve);
     await say('{"id":1,"call":"lock","input":{}}\n{"id":2,"call":"summary","input":{}}\n');
     assert.deepEqual(asked, ['lock', 'summary']);
-    assert.equal(seen.text, '{"id":1,"answer":{"status":"locked","unconfirmed":0}}\n{"id":2,"answer":{"status":"open","until":"never","agents":2,"running":1,"unconfirmed":0,"unrecorded":0,"format":1}}\n');
+    assert.equal(seen.text, '{"id":1,"answer":{"status":"locked","unconfirmed":0}}\n{"id":2,"answer":{"status":"open","until":"never","agents":2,"running":1,"unconfirmed":0,"unrecorded":0,"log_full":0,"format":1}}\n');
   });
 
   it('has no call that gives anything away', async () => {
@@ -162,6 +162,9 @@ describe('the operator', () => {
     const later = inMemory(newer.serve).connect;
     assert.deepEqual(await askLock(later, systemClock, 0), { ok: true, answer: { status: 'locked', unconfirmed: 3 } });
     assert.deepEqual(await askSummary(later, systemClock), { ok: true, answer: { ...SUMMARY, status: 'locked', until: null } });
+    const { log_full: _, ...before } = { ...SUMMARY, log_full: 5 };
+    const older = inMemory(operator({ summary: () => before as never }).serve).connect;
+    assert.deepEqual(await askSummary(older, systemClock), { ok: true, answer: SUMMARY }, 'from before there was a log');
   });
 
   it('can always lock, however often the status was asked for', async () => {

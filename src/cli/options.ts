@@ -1,3 +1,4 @@
+import { isUtcTime } from '../kit/time/index.ts';
 import { isFullPath } from '../local/index.ts';
 
 type Options = Readonly<Record<string, unknown>>;
@@ -20,4 +21,25 @@ export function dataFolder(options: Options): string | undefined {
   const folder = textOption(options, 'data');
   if (folder !== undefined && !isFullPath(folder)) throw new UsageProblem('--data must be a full path');
   return folder;
+}
+
+/** True when an option without a value is given. */
+export const flag = (options: Options, name: string): boolean => options[name] === true;
+
+/** A whole number, written with digits only. */
+export function numberOption(options: Options, name: string, { min, max }: { readonly min: number; readonly max: number }): number | undefined {
+  const text = textOption(options, name);
+  if (text === undefined) return undefined;
+  const value = /^\d{1,9}$/.test(text) ? Number(text) : Number.NaN;
+  if (!(value >= min && value <= max)) throw new UsageProblem(`--${name} must be a whole number from ${min} to ${max}`);
+  return value;
+}
+
+/** Milliseconds since 1970, from a day or from a time as this program prints it. */
+export function timeOption(options: Options, name: string): number | undefined {
+  const text = textOption(options, name);
+  if (text === undefined) return undefined;
+  const full = text.length === 10 ? `${text}T00:00:00.000Z` : text;
+  if (!isUtcTime(full)) throw new UsageProblem(`--${name} must be a day such as 2026-12-29, or a time such as 2026-12-29T14:30:00.000Z, both in UTC`);
+  return Date.parse(full);
 }
