@@ -68,8 +68,6 @@ export class Tab {
     await this.#ask('Input.dispatchKeyEvent', { type: 'keyUp', ...about });
   }
 
-  focused = (): Promise<unknown> => this.js('document.activeElement?.id');
-
   /** `verifies`: whether it asks for a finger. */
   async withPasskeys({ verifies = true } = {}): Promise<void> {
     await this.#ask('WebAuthn.enable');

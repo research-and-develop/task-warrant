@@ -17,10 +17,15 @@ async function setUp(t: TestContext, passkeys = {}): Promise<Place & { readonly 
   return { ...all, tab };
 }
 
+/** A browser sets the cursor a moment after everything is loaded. */
+async function shows(tab: Tab, address: string): Promise<void> {
+  await tab.goTo(`${address}/`);
+  await tab.until("document.activeElement?.id === 'number'");
+}
+
 /** Types what the terminal shows and what the person knows, with the keyboard alone. */
 async function signsIn(tab: Tab, person: Person, { address, number }: { readonly address: string; readonly number: string }, how: 'code' | 'passkey' = 'code'): Promise<void> {
-  await tab.goTo(`${address}/`);
-  assert.equal(await tab.focused(), 'number');
+  await shows(tab, address);
   await tab.type(number);
   await tab.until("document.activeElement?.id === 'password'");
   await tab.type(person.password);
@@ -106,7 +111,7 @@ describe('page contract v1', { concurrency: 3 }, () => {
     const { person, tab } = await setUp(t);
     const typing = person.runs('unlock', '--all');
     const { address, number } = await person.asksForPage(typing);
-    await tab.goTo(`${address}/`);
+    await shows(tab, address);
     await tab.js("document.getElementById('number').value = '10'; document.getElementById('number').dispatchEvent(new Event('input'))");
     assert.deepEqual([await tab.js("document.getElementById('number').value"), await tab.js("document.getElementById('number').disabled")], ['', false], 'what a password manager fills in there is no number');
     await tab.type(number === '10' ? '11' : '10');

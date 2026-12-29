@@ -65,7 +65,8 @@ export class Person {
 
   async pageOf(typing: Typing): Promise<{ readonly address: string; readonly number: string }> {
     const shown = await typing.shows('Ctrl+C stops it');
-    const [, address = '', number = ''] = /^Page +(http:\S+)\nNumber +(\d\d)\n/m.exec(shown) ?? assert.fail(shown);
+    // Sometimes winpty puts empty rows in between.
+    const [, address = '', number = ''] = /^Page +(http:\S+)\s+^Number +(\d\d)$/m.exec(shown) ?? assert.fail(shown);
     return { address, number };
   }
 
