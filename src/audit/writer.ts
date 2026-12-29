@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { JournalEntry } from '../core/journal/events.ts';
 import { integer, object, string } from '../kit/schema/index.ts';
 import { AuditProblem, MOVE_IT } from './problem.ts';
-import { all, guarded, inTransaction, kindOf, makeTables, one, upgrade } from './tables.ts';
+import { all, guarded, hasSignIns, inTransaction, kindOf, makeTables, one, upgrade, WITH_PASSKEYS } from './tables.ts';
 
 export interface AuditLimits {
   /** Per client. The oldest makes room once it is old enough; until then the client starts no more. */
@@ -31,6 +31,10 @@ const number = integer({ min: 0 });
 const count = object({ n: number });
 
 const isCounted = ({ type }: JournalEntry): boolean => type === 'refused' || type === 'sign-in-failed';
+
+const isAboutPasskeys = (entry: JournalEntry): boolean =>
+  (entry.type === 'session-opened' && entry.factor === 'passkey') || (entry.type === 'sign-in-failed' && entry.reason === 'wrong-passkey') ||
+  (entry.type === 'sign-in-changed' && ['passkey-added', 'passkey-removed', 'app-removed'].includes(entry.what));
 
 /** Fulfils the service's port for a journal. Only the process that has claimed the folder may open it. */
 export class AuditLog {
@@ -66,6 +70,7 @@ export class AuditLog {
       if (day !== this.#day) this.#run('INSERT INTO days (day, date) VALUES (?, ?)', day, date);
       if (makesRoom) this.#run('DELETE FROM jobs WHERE seq = (SELECT min(seq) FROM jobs WHERE client = ?)', entry.client);
       this.#removeOld(day - this.#limits.days);
+      if (isAboutPasskeys(entry)) this.#database.exec(`PRAGMA user_version = ${WITH_PASSKEYS}`);
       this.#insert(entry, seq, day);
     });
     [this.#seq, this.#day, this.#date] = [seq, day, date];
@@ -181,7 +186,7 @@ export function openAuditLog(file: string, at: number, limits: AuditLimits = AUD
       const check = one(database, object({ quick_check: string({ maxLength: 10_000, pattern: '^', description: 'a result' }) }), 'PRAGMA quick_check(1)').quick_check;
       if (check !== 'ok') throw new AuditProblem(`the log is damaged. ${MOVE_IT}`);
       // After the check: a damaged log is left as it is.
-      if (kind === 'old') upgrade(database);
+      if (kind !== 'empty' && !hasSignIns(kind)) upgrade(database);
       database.exec(`PRAGMA journal_size_limit = ${SIDE_FILE_BYTES}`);
       const log = new AuditLog(database, limits);
       log.record({ at, type: 'service-started' });

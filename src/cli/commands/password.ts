@@ -1,7 +1,8 @@
 import type { CliCommand } from '../command.ts';
 import { newPassword } from '../new-password.ts';
 import { dataOption } from '../options.ts';
-import { confirmStop, signIn, stopped, withPerson } from '../signing-in.ts';
+import { stopped, withPerson } from '../person.ts';
+import { confirmStop, signIn } from '../signing-in.ts';
 
 /** Public: contracts/v1/service.md. */
 export const password: CliCommand = {

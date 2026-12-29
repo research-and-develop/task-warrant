@@ -1,6 +1,11 @@
 export { appCode, stepAt } from './codes.ts';
 export { base32 } from './base32.ts';
+export { whyNotAdd } from './factors.ts';
 export { isGoodPassword } from './password.ts';
 export type { HardSettings } from './password.ts';
+export type { PageAttempt, SignedInAttempt } from './page-attempt.ts';
+export { PageSignIn } from './page-sign-in.ts';
+export { madeSchema, usedSchema } from './passkey.ts';
 export type { Attempt, Changed, Grant, SignInParts, Wrong } from './parts.ts';
+export { isNewer } from './sealed-file.ts';
 export { SignIn } from './sign-in.ts';

@@ -1,6 +1,6 @@
 /** The one folder a service has: keys, its lock and, on Linux, its socket. Two folders are two services. */
 import { mkdirSync, realpathSync, type Stats, statSync } from 'node:fs';
-import { hostname, platform, userInfo } from 'node:os';
+import { hostname, platform, release, userInfo } from 'node:os';
 import path from 'node:path';
 
 import { codeOf, LocalProblem } from './problem.ts';
@@ -11,6 +11,9 @@ export interface DataFolder {
 }
 
 export const ON_WINDOWS = platform() === 'win32';
+
+/** Linux inside Windows, which shares the browser and the name `localhost` with it, but not the ports. */
+export const IN_WSL = platform() === 'linux' && /microsoft/i.test(release());
 
 export const isFullPath = (given: string): boolean => path.isAbsolute(given);
 

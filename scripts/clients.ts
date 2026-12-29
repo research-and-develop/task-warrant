@@ -139,7 +139,7 @@ function loggedAll({ id }: Client): Verdict {
 /** The service that all clients share, once it says that it serves. */
 async function startService(): Promise<ChildProcess> {
   for (const { id } of CLIENTS) execFileSync(process.execPath, [TWARRANT, 'clients', 'add', id, '--data', DATA], { stdio: 'ignore' });
-  const service = spawn(process.execPath, [path.join(ROOT, 'dist', 'daemon', 'index.js'), '--environment', 'demo', '--data', DATA], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const service = spawn(process.execPath, [path.join(ROOT, 'dist', 'daemon', 'index.js'), '--environment', 'demo', '--page-port', 'none', '--data', DATA], { stdio: ['ignore', 'pipe', 'inherit'] });
   await once(service.stdout, 'data', { signal: AbortSignal.timeout(GONE_MS) });
   return service;
 }

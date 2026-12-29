@@ -13,6 +13,8 @@ export interface CliProcess {
   readonly script: string;
   /** Null when nobody is there to answer. Whoever opens it closes it. */
   terminal(): Terminal | null;
+  /** Opens the page of the service in the browser. False: the person has to. */
+  browser(address: string): Promise<boolean>;
 }
 
 export interface CommandCall extends CliProcess {

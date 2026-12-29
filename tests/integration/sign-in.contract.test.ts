@@ -91,7 +91,7 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
 
   it('without a terminal every one of them fails, and asks nothing', (t) => {
     const { twarrant } = place(t);
-    for (const command of [['setup'], ['unlock'], ['password'], ['second-factor', 'new'], ['second-factor', 'off']]) {
+    for (const command of [['setup'], ['unlock'], ['password'], ['second-factor'], ['second-factor', 'new'], ['second-factor', 'off'], ['second-factor', 'add', 'key'], ['second-factor', 'remove', 'app']]) {
       const { exitCode, stdout, stderr } = twarrant(...command);
       assert.deepEqual([exitCode, stdout], [1, ''], command.join(' '));
       assert.match(stderr, /^twarrant [a-z-]+: [^\n]*terminal[^\n]*\n$/);

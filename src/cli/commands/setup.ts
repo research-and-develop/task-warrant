@@ -3,7 +3,7 @@ import { newPassword } from '../new-password.ts';
 import { handOver } from '../new-factor.ts';
 import { dataOption } from '../options.ts';
 import { ownCommand } from '../own-command.ts';
-import { Stopped, stopped, withPerson } from '../signing-in.ts';
+import { Stopped, stopped, withPerson } from '../person.ts';
 
 const EXISTS = 'there is a sign-in already. "twarrant password" and "twarrant second-factor new" change it';
 

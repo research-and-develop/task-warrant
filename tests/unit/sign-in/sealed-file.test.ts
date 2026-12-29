@@ -8,7 +8,7 @@ import { CHEAP } from './support.ts';
 
 const salt = Buffer.alloc(16, 7);
 const open = { version: 1, memory_kib: 128, passes: 1, lanes: 1, salt: salt.toString('base64'), second_factor: 'on', wrong_codes: 0, paused_until: 0 } as const;
-const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'] };
+const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'], passkeys: [] };
 const key = await keyOf('the password', salt, CHEAP);
 
 it('comes back whole, with the right password only', async () => {
@@ -37,7 +37,7 @@ it('every single byte that is changed, added or missing is noticed as damage', (
 
 /** As somebody would who makes the checksum anew. */
 const forged = (file: object): Uint8Array => {
-  const { version, memory_kib, passes, lanes, salt: s, second_factor, wrong_codes, paused_until, nonce, sealed } = file as SealedFile;
+  const { version, memory_kib, passes, lanes, salt: s, second_factor, wrong_codes, paused_until, nonce, sealed } = file as Extract<SealedFile, { version: 1 }>;
   const checksum = createHash('sha256').update(JSON.stringify([version, memory_kib, passes, lanes, s, second_factor, wrong_codes, paused_until])).update(`${nonce} ${sealed}`).digest('hex');
   return Buffer.from(JSON.stringify({ file, checksum }));
 };

@@ -17,7 +17,8 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant status` | whether the [service](service.md) is open, and how much is going on |
 | `twarrant lock` | `locked`, once it is |
 | `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
-| `twarrant password`, `second-factor new`, `second-factor off` | after some questions, that the [sign-in](service.md#the-sign-in) was changed |
+| `twarrant password`, `second-factor new`, `off`, `add <name>`, `remove <name>` | after some questions, that the [sign-in](service.md#the-sign-in) was changed |
+| `twarrant second-factor` | after some questions, which [factors](service.md#the-second-factor) there are |
 | `twarrant clients add <name>`, `remove <name>`, `list` | which agents have a [key](service.md#agents) |
 | `twarrant <command> --help`, `-h` | the usage of that command; the command does not run |
 

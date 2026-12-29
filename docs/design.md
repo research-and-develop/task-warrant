@@ -31,15 +31,18 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/wire` | nothing | none | Lines, a queue for a slow reader, and a pace: what both sides of a connection need. Apart from the kit, which has to do without `TextDecoder` |
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
 | `src/audit` | `src/core`, `src/kit` | `node:sqlite` | The [audit log](#the-audit-log) in its file: a writer, which fulfils the service's port, and a reader. Gets a path, so it knows no folder and no key |
-| `src/sign-in` | `src/core`, `src/kit` | `node:crypto` | The [sign-in](#sign-in): password, codes, and the sealed file as bytes. Knows no folder and no connection |
+| `src/sign-in` | `src/core`, `src/kit` | `node:crypto` | The [sign-in](#sign-in): password, codes, passkeys, and the sealed file as bytes. Knows no folder and no connection |
+| `src/page` | `src/core`, `src/kit` | `node:http`, `node:fs` | [The page](#the-page): the listener, its rules for requests, HTML and style. It is handed what to call, so it knows no sign-in and no service |
+| `src/page/browser` | nothing | none | The script of the page. It runs in the browser, with a `tsconfig` of its own, and is the only code that may use `fetch` |
+| `src/opener` | nothing | `node:child_process` | Starts the browser with our address. The only place that can start a program, so that no command can |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
 | `src/demo` | all of the above | none | Connects the service to synthetic targets. For the quick try it opens its own session, so it must have no way to anything real |
 | `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
 | `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
-| `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket, and only on this machine |
+| `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket but the page, and only on this machine |
 | `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
-| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
+| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/page`, `src/kit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
 `tests/lib` holds what unit and integration tests share about the contracts. It
@@ -284,6 +287,8 @@ chosen while building and can be changed cheaply.
 | `src/cli.ts` | `src/cli/` |
 | Tools `operations_list`, `jobs_plan`, … | the same with `twarrant_` in front |
 | 30-minute operator idle lock | none |
+| The page has HTTPS | plain HTTP on `localhost`: nothing leaves the computer, and a self-made certificate teaches to click warnings away. See [the page](#the-page) |
+| Passkeys are checked by an established library | about 100 lines of our own over `node:crypto`, compared with that library: it brings a tree of packages into the process that holds the secrets |
 | Unlock takes a password and a passkey, always in the browser | a password and a second factor, a code or a passkey, in the terminal or the browser; the operator may turn the second factor off. See [Sign-in](#sign-in) |
 | `jobs_run` takes a plan and an idempotency key | it takes the plan only |
 | Arbitrary shell strings are always rejected | they are possible on targets with the level [`full`](#scripts-and-server-notes), never by default |
@@ -316,12 +321,12 @@ Open without a deadline: the licence (`private: true` until chosen).
 ## Sign-in
 
 What a user sees is in the [contract](../contracts/v1/service.md#the-sign-in). Agreed with the
-owner on 2026-12-29. The terminal is built; the page is [planned](roadmap.md#plans).
+owner on 2026-12-29.
 
-- **Two ways, one check.** `twarrant unlock` asks in the terminal, and later also on a page
+- **Two ways, one check.** `twarrant unlock` asks in the terminal, or on a [page](#the-page)
   that only this computer can reach. The service checks both the same way.
 - **A password and a second factor.** The factor is a code from an authenticator app
-  (TOTP), which works in both ways, or a passkey, on the page only.
+  (TOTP), which works in both ways, or a passkey, on the page only. One of them has to stay.
 - **The second factor is on from the start.** Turning it off takes a valid one, and
   `twarrant status` then says that it is off.
 - **Recovery codes** are the way back in after a lost phone. So a passkey doesn't need a
@@ -364,9 +369,40 @@ Behind it, tried on 2026-12-29 with Node 26.15.1 on Windows and 24.16.0 on Linux
 - In the [simple mode](#local-vault) a program of the same account can get around it: it can
   replace the file, or stop the service and wait in its place with the operator's key, and
   the real command hands it the password and a code. A false prompt does the same. A
-  passkey is harder to trick. But browsers bind it to a name, and `localhost` belongs to
-  every program on the computer.
+  passkey is harder to trick: its answer names the address and answers one question.
 - Both factors in one password manager are one factor.
+
+### The page
+
+Tried on 2026-12-29 in Chrome 159, Edge and Firefox 162; what it does is in the
+[contract](../contracts/v1/service.md#the-page).
+
+- **`localhost` belongs to every program on the computer.** A browser binds a passkey to the name
+  and leaves out the port, so a page on another port gets a valid signature from it. What
+  is signed holds the whole address, and that is compared.
+- **`localhost` is two addresses,** `127.0.0.1` and `::1`. Both are held as long as the service runs,
+  or there is no page: with one free, another program could take it, and browsers went there.
+- **In WSL another port.** A program there can take a port that a program on Windows has, and
+  neither gets an error.
+- **The number proves which terminal it is.** Any program can begin a sign-in and open the page
+  for you. The page never shows the number, so typing the one of your terminal into
+  the attempt of somebody else ends that. Right, it gives a ticket that only this page has.
+- **The page signs in and nothing else.** An agent may be able to steer the browser, so what opens
+  is shown and confirmed in the terminal.
+- **A new passkey proves itself first,** in the same page, and is written after that.
+- **The ids of the passkeys can be read by whoever has the number.** They are random. If the page got them
+  only after the password, it would say whether that was right.
+- **No counter against copies:** synced passkeys always send zero, and each question counts once.
+- **The file has version 2 only while there is a passkey,** and the audit log version 3 only once there was
+  something about one. So whoever never had a passkey can go back to an older TaskWarrant.
+- **A password manager may take the number for the user name.** Bitwarden did. The field asks to be
+  left alone, and what a program types there is thrown away.
+- **Bitwarden's own passkeys work** on `localhost`, tried on Firefox. With the password in it too, both
+  factors are in one place, see above.
+
+**A web page that you develop** on `https://localhost` can demand HTTPS for that name. In the three
+browsers that did not stop our page. If yours refuses to load it, delete what it keeps for
+`localhost`.
 
 ## Local vault
 

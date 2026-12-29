@@ -21,6 +21,10 @@ export interface Summary {
   /** `unknown`: a service from before there was one. */
   readonly sign_in: 'none' | 'ready' | 'damaged' | 'unknown';
   readonly second_factor: 'on' | 'off';
+  /** Whether a code from an authenticator app counts, as it always did before there were passkeys. */
+  readonly app: 'on' | 'off';
+  /** Whether somebody can sign in on a page. `unknown`: a service from before there was one, whose sign-in has other words. */
+  readonly page: 'on' | 'off' | 'unknown';
   /** The FORMAT of the service, so that a difference can be named. */
   readonly format: number;
 }
@@ -32,10 +36,10 @@ export interface LockAnswer {
 }
 
 const count = integer({ min: 0 });
-const about = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off') };
+const about = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off'), app: oneOf('on', 'off'), page: oneOf('on', 'off', 'unknown') };
 const moment = string({ maxLength: 40, pattern: '^[0-9A-Za-z:.-]+$', description: 'a time or "never"' });
 
-export const summaryAnswer: Schema<Summary> = known(['status', 'until', ...Object.keys(about)], { log_full: 0, sign_in: 'unknown', second_factor: 'off' }, choice<Summary>('status', {
+export const summaryAnswer: Schema<Summary> = known(['status', 'until', ...Object.keys(about)], { log_full: 0, sign_in: 'unknown', second_factor: 'off', app: 'on', page: 'unknown' }, choice<Summary>('status', {
   open: object({ status: literal('open'), until: moment, ...about }),
   locked: object({ status: literal('locked'), until: literal(null), ...about }),
 }));

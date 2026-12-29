@@ -9,9 +9,9 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| active | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md) | sign-in, service, cli, security | 2026-12-29 |
-| draft | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md) | sign-in, page, service, cli, security | 2026-12-29 |
+| active | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md) | sign-in, page, service, cli, security | 2026-12-29 |
 | complete | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
+| complete | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md) | sign-in, service, cli, security | 2026-12-29 |
 | complete | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md) | contract, policy, input | 2026-12-28 |
 | complete | [MCP server](plans/202612/plan-20261228-mcp-server.md) | mcp, protocol, cli | 2026-12-28 |
 | complete | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md) | mcp, security, tooling | 2026-12-28 |

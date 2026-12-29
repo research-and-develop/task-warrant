@@ -138,7 +138,7 @@ describe('the commands', () => {
   it('status says when the service is of another version', async (t) => {
     const folder = setUp();
     ensureOperatorKey(folder);
-    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', format: FORMAT + 1 }) as const;
+    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', app: 'off', page: 'off', format: FORMAT + 1 }) as const;
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
     const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail }, {} as OperatorDesk));
     t.after(() => listener.close());

@@ -78,8 +78,8 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 | `event` | Besides |
 | --- | --- |
 | `service_started`, `service_stopped` | nothing. A start without a stop before it: the service was killed |
-| `session_opened` | `until`, a time or `never`; `warrants`, a list of their ids; `agents`, a list of names; `factor`: `code`, `recovery_code` or `none`. The last two are null in a log from before there was a sign-in |
+| `session_opened` | `until`, a time or `never`; `warrants`, a list of their ids; `agents`, a list of names; `factor`: `code`, `recovery_code`, `passkey` or `none`. The last two are null in a log from before there was a sign-in |
 | `session_closed` | `why`: `locked` or `ended` |
 | `entries_lost` | `count` |
-| `sign_in_changed` | `what`: `set_up`, `password`, `second_factor_new`, `second_factor_off`, or `not_saved` when the change before it was not kept after all |
-| `sign_in_failed` | `reason`: `wrong_password`, or `wrong_code` with the right password; `count`, `first`. `at` is the last one |
+| `sign_in_changed` | `what`: `set_up`, `password`, `second_factor_new`, `second_factor_off`, `passkey_added`, `passkey_removed`, `app_removed`, or `not_saved` when the change before it was not kept after all |
+| `sign_in_failed` | `reason`: `wrong_password`, or `wrong_code` or `wrong_passkey`, each with the right password; `count`, `first`. `at` is the last one |

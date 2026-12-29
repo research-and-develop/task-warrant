@@ -7,6 +7,12 @@ import { asProblem, AuditProblem, MOVE_IT } from './problem.ts';
 /** "TWAL", so that another program's file is never taken for a log. */
 const APPLICATION = 0x5457_414c;
 const VERSION = 2;
+/**
+ * The tables of version 3 are the same. It only has words about passkeys, which the one before
+ * would take for a log that somebody changed. So it begins with the first of them, and
+ * whoever never has a passkey can go back.
+ */
+export const WITH_PASSKEYS = 3;
 
 /**
  * `seq` is one running number over all tables: the order, whatever the clock says.
@@ -56,7 +62,7 @@ export function makeTables(database: DatabaseSync): void {
   });
 }
 
-/** Brings a log of version 1 to this one, whole or not at all. */
+/** Brings a log of version 1 to the next, whole or not at all. */
 export function upgrade(database: DatabaseSync): void {
   inTransaction(database, () => {
     database.exec(SIGN_INS);
@@ -66,17 +72,19 @@ export function upgrade(database: DatabaseSync): void {
 
 const counted = object({ n: integer({ min: Number.MIN_SAFE_INTEGER }) });
 
-/** An empty file is a log that was never written to. `old`: of version 1, which can still be read. Anything else that isn't ours is refused. */
-export function kindOf(database: DatabaseSync): 'empty' | 'old' | 'log' {
+/** The version of a log, or `empty` for a file that was never written to. An older one can still be read. Anything else that isn't ours is refused. */
+export function kindOf(database: DatabaseSync): 'empty' | number {
   const { n: tables } = one(database, counted, 'SELECT count(*) AS n FROM sqlite_schema');
   if (tables === 0) return 'empty';
   const { n: application } = one(database, counted, 'SELECT application_id AS n FROM pragma_application_id');
   if (application !== APPLICATION) throw new AuditProblem(`the file of the log is something else. ${MOVE_IT}`);
   const { n: version } = one(database, counted, 'SELECT user_version AS n FROM pragma_user_version');
-  if (version === 1) return 'old';
-  if (version !== VERSION) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${VERSION})`);
-  return 'log';
+  if (version < 1 || version > WITH_PASSKEYS) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${WITH_PASSKEYS})`);
+  return version;
 }
+
+/** Since then wrong attempts to sign in are counted. */
+export const hasSignIns = (version: number): boolean => version >= 2;
 
 type Value = string | number | null;
 

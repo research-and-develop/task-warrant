@@ -14,6 +14,8 @@ export interface ServiceProcess {
   readonly child: ChildProcess;
   /** Resolves with what it said when it listens or has ended. */
   readonly ready: Promise<string>;
+  /** Waits for a line that begins so, and gives all that was said until then. */
+  says(label: string): Promise<string>;
   readonly ended: Promise<{ readonly code: number | null; readonly signal: string | null; readonly output: string }>;
 }
 
@@ -31,7 +33,10 @@ export interface Place {
 }
 
 /** Everything started in here ends with the test, and then its folder goes. */
-export function place(t: Pick<TestContext, 'after'>, ...clients: string[]): Place {
+export const place = (t: Pick<TestContext, 'after'>, ...clients: string[]): Place => placeWithPage(t, 'none', ...clients);
+
+/** A port, or `none`. `0` is any free one: the usual one may be in use by the owner's own service. */
+export function placeWithPage(t: Pick<TestContext, 'after'>, pagePort: string, ...clients: string[]): Place {
   const outer = mkdtempSync(path.join(tmpdir(), 'tw-'));
   const folder = path.join(outer, 'data');
   const running: { readonly child: ChildProcess; readonly ended: Promise<unknown> }[] = [];
@@ -45,7 +50,7 @@ export function place(t: Pick<TestContext, 'after'>, ...clients: string[]): Plac
   for (const client of clients) assert.equal(twarrant('clients', 'add', client).exitCode, 0);
   const person = new Person(folder, (typing) => void running.push(typing));
   const serve = () => {
-    const service = startService(folder);
+    const service = startService(folder, pagePort);
     running.push(service);
     return service;
   };
@@ -70,9 +75,9 @@ export function place(t: Pick<TestContext, 'after'>, ...clients: string[]): Plac
   };
 }
 
-function startService(folder: string): ServiceProcess {
+function startService(folder: string, pagePort: string): ServiceProcess {
   const [executable, ...first] = serviceUnderTest();
-  const child = spawn(executable, [...first, '--environment', 'demo', '--data', folder], { cwd: tmpdir(), env: emptyEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, [...first, '--environment', 'demo', '--page-port', pagePort, '--data', folder], { cwd: tmpdir(), env: emptyEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   const { promise: ready, resolve } = Promise.withResolvers<string>();
   for (const stream of [child.stdout, child.stderr]) {
@@ -87,5 +92,13 @@ function startService(folder: string): ServiceProcess {
       done({ code, signal, output });
     });
   });
-  return { child, ready, ended };
+  const says = async (label: string) => {
+    const giveUp = performance.now() + 10_000;
+    while (!new RegExp(`^ *${label}.*\n`, 'm').test(output)) {
+      assert.ok(performance.now() < giveUp, `never "${label}":\n${output}`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return output;
+  };
+  return { child, ready, says, ended };
 }

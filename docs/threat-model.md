@@ -26,7 +26,7 @@ Three rules keep this page honest:
 3. **The operator's decision:** nobody else opens a session, widens a warrant or
    undoes a lock.
 4. **The record:** afterwards the operator can see what was done and what was refused.
-5. **The sign-in:** the password, the secret of the codes and the recovery codes.
+5. **The sign-in:** the password, the secret of the codes, the recovery codes, and which passkeys count.
 
 ## Who attacks
 
@@ -35,6 +35,7 @@ Three rules keep this page honest:
 | **Misled agent** | the tools, and the best intentions; something it read told it what to do |
 | **Hostile client** | the pipe to our server: any bytes, at any pace |
 | **Neighbour** | another program under the operator's account, an agent with a shell included |
+| **Web page** | any page you visit: it can send requests to `localhost`, and show what looks like ours |
 | **Lying target** | the answer of a server that was taken over |
 | **Tampered supply** | a package, an action or a compiler that isn't what was reviewed |
 | **Hurried operator** | every right, and little time to read |
@@ -77,6 +78,11 @@ TaskWarrant.
 | Copy the file of the sign-in | [Nothing secret](../tests/unit/sign-in/sealed-file.test.ts) can be read in it without the password | It can guess as fast as Argon2id lets it. With the password it has the secret of the codes too |
 | Replace the file of the sign-in by one of its own, unlock, and put the old one back | **Not stopped.** The log shows a setup, unless it changes that too | **Never** in the simple mode. Once there is a vault, its key is in that file, so a new one doesn't open it |
 | Stop the service, wait in its place with the operator's key, and take the password and a code from the real `twarrant unlock` | **Not stopped,** and neither is a false prompt | **Never** in the simple mode |
+| Begin a sign-in of its own and open the page for you | **Stopped:** the number of your terminal [ends it](../tests/unit/sign-in/page-attempt.test.ts) | If it also tells you its number, and you type that, it is signed in |
+| Answer for you while you are at the page | **Stopped:** everything needs [the ticket](../tests/unit/sign-in/page-attempt.test.ts), and a wrong number counts once | It can end your attempt by a wrong number, again and again. Then type into the terminal |
+| Hand in a passkey of its own while you add one | **Stopped** by the same ticket, and one is added only [after a sign-in on that page](../tests/unit/daemon/desk-page.test.ts) | |
+| Steer the browser, read its memory, or be an extension in it | **Not stopped.** It sees the password. A passkey takes your finger each time | **Never:** the browser is yours, and so is everything in it |
+| Take the port of the page | **Stopped** while the service runs: [both addresses](../tests/unit/page/listen.test.ts) are held, or there is none and the service says so | Before the service starts, or once it has been stopped, a false page can wait there |
 | Learn from the log that a code was wrong, and so that the password was right | **Not stopped.** The operator needs that line more | The protected mode of phase 4 closes the log |
 | Read, change or delete the audit log | **Not stopped.** A changed file is [noticed only if it makes no sense](../tests/unit/audit/file.test.ts) | **Never** in the simple mode. It tells an agent with a shell which targets exist and why it was refused. The protected mode of phase 4 takes the file out of its reach |
 | Hold the audit log so that nothing can be written | No job starts, a lock [works at once](../tests/unit/daemon/log.test.ts), and the gap is recorded | **Never** in the simple mode |
@@ -85,6 +91,16 @@ TaskWarrant.
 | Change our files, or read our memory | **Not stopped** | **Never** in the [simple mode](design.md#local-vault): programs of one account aren't separated. The protected mode of phase 4 keeps the service and the vault out of reach |
 | Go around TaskWarrant with credentials lying elsewhere, such as an SSH key in the home folder | **Not stopped** | **Never:** we can only guard what is given to us. Take such keys away from the agent's machine |
 | Read tokens that a client leaves in our environment (Claude Code 2.1.358 does) | We [never pass them on](../tests/integration/mcp.process.test.ts), but they are in our process | Whoever can read our environment can read the client's too |
+
+### By a web page
+
+| Attack | Today | What is left |
+| --- | --- | --- |
+| Send requests to our page | **Stopped:** they need [our address as origin](../tests/unit/page/listen.test.ts), which only the browser writes, and no other page can read an answer | It can see that something answers at that port |
+| Point a name of its own at this computer | **Stopped:** [any other name](../tests/unit/page/listen.test.ts) gets nothing | |
+| Show our page in a frame, to steer clicks | **Stopped:** the frame [stays empty](../tests/integration/page.contract.test.ts) | |
+| Look like our page, on another port or elsewhere | A passkey used there [is worth nothing here](../tests/integration/page.contract.test.ts) | **Not stopped** for the password, and a password manager may offer it on every port of `localhost`. Look at the address: ours ends in `:27613`, and the terminal shows it |
+| Hold all connections of the page | They are [cut off](../tests/unit/page/listen.test.ts) after five seconds, and there are sixteen | It can keep the page away, never the terminal or a lock |
 
 ### By a target
 
@@ -101,7 +117,7 @@ TaskWarrant.
 | --- | --- | --- |
 | A bad package | **Stopped** at the door: [no runtime package](../tests/guards/toolchain.test.ts), three reviewed ones for development, pinned by hash, without install scripts | A reviewed version could still be bad. Building runs the compiler |
 | A bad action, or a secret taken from the checks on GitHub | **Stopped:** [pinned, reading only, without a secret](../tests/guards/workflows.test.ts), and only `npm ci` and `npm run check` may run | GitHub itself is trusted |
-| A dangerous import slipped into a change | [Each folder](../tests/guards/layering.test.ts) reaches only what it is listed for, and only three files [use the process](../tests/guards/ambient-authority.test.ts) | Guards catch mistakes, not somebody who sets out to get around them |
+| A dangerous import slipped into a change | [Each folder](../tests/guards/layering.test.ts) reaches only what it is listed for, one starts [a program](../tests/unit/opener/index.test.ts), the browser, and only three files [use the process](../tests/guards/ambient-authority.test.ts) | Guards catch mistakes, not somebody who sets out to get around them |
 | A fake `taskwarrant` package | Nothing is published | Not yet: phase 6 |
 
 ### On the operator

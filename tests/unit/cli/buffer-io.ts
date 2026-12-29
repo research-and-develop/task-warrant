@@ -17,5 +17,6 @@ export const printing = (io: CliIo): CliProcess => ({
   io,
   script: '/opt/task warrant/dist/cli/index.js',
   terminal: () => null,
+  browser: async () => false,
   stdio: { read: refuse, stopReading: refuse, write: refuse, onUncaught: refuse, kill: refuse },
 });

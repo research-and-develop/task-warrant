@@ -19,9 +19,9 @@ export type JournalEvent =
   | { readonly type: 'session-opened'; readonly end: End; readonly warrants: readonly string[]; readonly agents: readonly string[]; readonly factor: Factor }
   | { readonly type: 'session-closed'; readonly why: 'locked' | 'ended' }
   /** Written before it is done. `not-saved`: the change before this entry was not kept after all. */
-  | { readonly type: 'sign-in-changed'; readonly what: 'set-up' | 'password' | 'second-factor-new' | 'second-factor-off' | 'not-saved' }
-  /** `wrong-code`: with the right password. */
-  | { readonly type: 'sign-in-failed'; readonly reason: 'wrong-password' | 'wrong-code' }
+  | { readonly type: 'sign-in-changed'; readonly what: 'set-up' | 'password' | 'second-factor-new' | 'second-factor-off' | 'passkey-added' | 'passkey-removed' | 'app-removed' | 'not-saved' }
+  /** The last two: with the right password. */
+  | { readonly type: 'sign-in-failed'; readonly reason: 'wrong-password' | 'wrong-code' | 'wrong-passkey' }
   | { readonly type: 'service-started' }
   | { readonly type: 'service-stopped' }
   /** So many could not be kept before this one. */

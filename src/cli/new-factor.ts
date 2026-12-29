@@ -2,7 +2,7 @@
 import { qrCode, type Squares } from '../kit/qr/index.ts';
 import type { FarDesk } from '../link/index.ts';
 import { computerName } from '../local/index.ts';
-import { answerTo, QUESTIONS, stopped, tooOften } from './signing-in.ts';
+import { answerTo, QUESTIONS, stopped, tooOften } from './person.ts';
 import type { Terminal } from './terminal.ts';
 
 /** The end of it. Until this returns, everything is as it was. */

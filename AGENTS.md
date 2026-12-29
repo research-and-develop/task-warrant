@@ -8,7 +8,7 @@ trusted service checks every call and keeps the credentials. TypeScript 7, Node
 **Now:** `twarrantd` decides, runs jobs and keeps sessions over a synthetic environment. It
 starts locked. Agents reach it with `twarrant mcp --client <name>`, which serves an MCP
 client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `audit`,
-`clients`, `password` and `second-factor`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
+`clients`, `password` and `second-factor`, and signs in there or on a page at `localhost`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
 
@@ -50,12 +50,14 @@ src/core/       pure logic: operations/, jobs/, journal/, operator/, policy/ (de
 src/wire/       lines, outbox and pace: for both sides of a connection
 src/service/    sessions, plans, jobs; the operator's side and one side per client
 src/audit/      the audit log on the disk: its writer and its reader
-src/sign-in/    password, codes and the sealed file; no folder and no connection
+src/sign-in/    password, codes, passkeys and the sealed file; no folder and no connection
+src/page/       the page at localhost: listener, rules for requests, HTML; browser/ runs in the browser
+src/opener/     starts the browser, and is the only place that can start a program
 src/broker/     the gate in front of the targets, and the port for adapters
 src/demo/       synthetic targets, and the one place that connects them to the service
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools
 src/link/       what agents, the operator's commands and the service say to each other; both ends, no socket
-src/local/      the data folder, the keys and the encrypted pipe: the only way to a socket
+src/local/      the data folder, the keys and the encrypted pipe: the only way to a socket but the page
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, stdio.ts, commands/
 src/daemon/     the `twarrantd` executable: connects everybody who comes with the service
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), lib/, fixtures/v1/
@@ -68,7 +70,7 @@ tmp/            untracked scratch space
 
 ```sh
 npm run check       # everything below; must be green before work is done
-npm run typecheck   # src/core and src/kit without Node's types, then everything
+npm run typecheck   # src/core and src/kit without Node's types, the page's script, then everything
 npm test            # build, then all tests; one part: npm test -- guards
 npm run docs:index  # after changing a document: writes docs/README.md
 npm run smoke       # after a build: pack, install offline elsewhere, run

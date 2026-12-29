@@ -256,7 +256,7 @@
     },
     {
       "name": "second-factor does not guess what to do",
-      "args": ["second-factor"],
+      "args": ["second-factor", "remove"],
       "exitCode": 2,
       "stdout": { "equals": "" },
       "stderr": { "matches": "^twarrant second-factor: [^\\n]+\\n$" }

@@ -1,5 +1,6 @@
 /** What the sign-in needs, and what it says. */
-import type { Factor, Purpose } from '../core/operator/desk.ts';
+import type { Factor, PagePurpose } from '../core/operator/desk.ts';
+import type { WrongProof } from './judge.ts';
 import type { HardSettings } from './password.ts';
 
 export interface SignInParts {
@@ -14,18 +15,19 @@ export interface SignInParts {
     elapsed(): number;
     after(ms: number, run: () => void): () => void;
   };
-  readonly onWrong: (reason: 'wrong-password' | 'wrong-code') => void;
+  readonly onWrong: (reason: 'wrong-password' | WrongProof) => void;
   readonly settings?: HardSettings;
 }
 
 /** That somebody signed in, for one purpose. Only the object itself counts, so it can't be sent or copied. */
 export interface Grant {
-  readonly purpose: Purpose | 'set-up';
+  readonly purpose: PagePurpose | 'set-up';
 }
 
 export interface Wrong {
   readonly passwords: number;
   readonly codes: number;
+  readonly passkeys: number;
 }
 
 export type Attempt =

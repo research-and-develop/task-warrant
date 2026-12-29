@@ -1,5 +1,5 @@
 import { MAX_PASSWORD, MIN_PASSWORD } from '../core/operator/desk.ts';
-import { answerTo, QUESTIONS, tooOften } from './signing-in.ts';
+import { answerTo, QUESTIONS, tooOften } from './person.ts';
 import type { Terminal } from './terminal.ts';
 
 /** Asks until there is one that is long enough, and typed the same way twice. */

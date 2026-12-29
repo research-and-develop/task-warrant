@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Sign-in in the terminal
-status: active
+status: complete
 created: 2026-12-29
 updated: 2026-12-29
 scope: [sign-in, service, cli, security]
@@ -266,7 +266,7 @@ factor without the password, and the vault's key can be put in the same seal in 
   - Proof: the example of the standard; a plain reader in the tests
 - [x] **By the owner:** scanned with a real phone, set up and unlocked on 2026-12-29; what the
   terminal kept had no secret in it
-- [ ] **By the owner, once more:** scan the smaller code that came out of that
+- [x] **By the owner, once more:** scan the smaller code that came out of that. Done, a phone read it
 - [x] **7. Try to break it:** remove each check in turn; random bytes in the file and in the
   calls; `npm run clients`; a reviewer who didn't write it
 - [x] **Docs:** contracts, design (also what [local vault](../../design.md#local-vault) says

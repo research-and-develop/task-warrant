@@ -5,5 +5,6 @@ import { rmSync } from 'node:fs';
 import { ROOT, TSC } from './lib/paths.ts';
 
 rmSync(`${ROOT}/dist`, { recursive: true, force: true });
-const { status } = spawnSync(process.execPath, [TSC, '-p', 'tsconfig.build.json'], { cwd: ROOT, stdio: 'inherit' });
-process.exitCode = status ?? 1;
+// The script of the page apart: it sees a browser and not Node.
+const parts = ['tsconfig.build.json', 'tsconfig.page.json'];
+process.exitCode = parts.every((part) => spawnSync(process.execPath, [TSC, '-p', part], { cwd: ROOT, stdio: 'inherit' }).status === 0) ? 0 : 1;

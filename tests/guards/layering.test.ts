@@ -41,15 +41,21 @@ const LAYERS: Readonly<Record<string, Layer>> = {
     layers: [],
     builtins: ['node:crypto', 'node:fs', 'node:net', 'node:os', 'node:path', 'node:sqlite', 'node:timers/promises', 'node:tls'],
   },
+  // The page for the browser. It is handed what to call, so it knows no service and no sign-in.
+  'src/page': { layers: ['src/core', 'src/kit'], builtins: ['node:http', 'node:fs'] },
+  // Runs in the browser: no module can be loaded there but this one.
+  'src/page/browser': { layers: [], builtins: [] },
+  // The only place that can start another program, and it starts the browser.
+  'src/opener': { layers: [], builtins: ['node:child_process'] },
   'src/cli': {
-    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit'],
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/opener'],
     builtins: ['node:fs', 'node:util'],
   },
-  'src/daemon': { layers: ['src/core', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/demo', 'src/cli'], builtins: [] },
+  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/demo', 'src/cli'], builtins: [] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],
-    builtins: ['node:assert/strict', 'node:child_process', 'node:crypto', 'node:fs', 'node:net', 'node:os', 'node:path', 'node:test'],
+    builtins: ['node:assert/strict', 'node:child_process', 'node:crypto', 'node:fs', 'node:http', 'node:net', 'node:os', 'node:path', 'node:stream', 'node:test'],
   },
   // What unit and integration tests share about the contracts, so it sees no code either.
   'tests/lib': { layers: [], builtins: ['node:assert/strict', 'node:fs'] },
@@ -124,6 +130,11 @@ guard({
     { path: 'src/cli/sample.ts', text: "import { SignIn } from '../sign-in/index.ts';" },
     { path: 'src/demo/sample.ts', text: "import { SignIn } from '../sign-in/index.ts';" },
     { path: 'src/audit/sample.ts', text: "import { findFolder } from '../local/index.ts';" },
+    { path: 'src/page/sample.ts', text: "import type { SignIn } from '../sign-in/index.ts';" },
+    { path: 'src/page/browser/sample.ts', text: "import { HTML } from '../html.ts';" },
+    { path: 'src/daemon/sample.ts', text: "import { openInBrowser } from '../opener/index.ts';" },
+    { path: 'src/cli/sample.ts', text: "import { openPage } from '../page/index.ts';" },
+    { path: 'src/cli/sample.ts', text: "import { spawn } from 'node:child_process';" },
     { path: 'src/new-folder/index.ts', text: 'export const x = 1;' },
     { path: 'tests/integration/sample.test.ts', text: "import { main } from '../../src/cli/main.ts';" },
   ],

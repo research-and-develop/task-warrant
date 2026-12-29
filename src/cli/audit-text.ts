@@ -3,12 +3,16 @@ import type { AuditLine } from '../audit/index.ts';
 
 type Kind<K extends AuditLine['kind']> = Extract<AuditLine, { readonly kind: K }>;
 
-const FACTOR = { code: 'signed in with a code', recovery_code: 'signed in with a RECOVERY CODE', none: 'without a second factor' } as const;
+const FACTOR = { code: 'signed in with a code', recovery_code: 'signed in with a RECOVERY CODE', passkey: 'signed in with a passkey', none: 'without a second factor' } as const;
+const FAILED = { wrong_password: 'wrong password', wrong_code: 'wrong code WITH THE RIGHT PASSWORD', wrong_passkey: 'wrong passkey WITH THE RIGHT PASSWORD' } as const;
 const CHANGED: Readonly<Record<string, string>> = {
   set_up: 'sign-in set up',
   password: 'password changed',
   second_factor_new: 'new second factor and recovery codes',
   second_factor_off: 'second factor turned OFF',
+  passkey_added: 'passkey added',
+  passkey_removed: 'passkey removed',
+  app_removed: 'authenticator app removed: codes from it no longer count',
   not_saved: 'the change of the sign-in before this was not kept',
 };
 
@@ -44,7 +48,7 @@ function event(line: Kind<'event'>): string {
     case 'sign_in_changed':
       return CHANGED[line.what] ?? `sign-in changed: ${words(line.what)}`;
     case 'sign_in_failed':
-      return `sign-in refused: ${line.reason === 'wrong_code' ? 'wrong code WITH THE RIGHT PASSWORD' : 'wrong password'}${line.count === 1 ? '' : `, ${line.count} times since ${line.first}`}`;
+      return `sign-in refused: ${FAILED[line.reason]}${line.count === 1 ? '' : `, ${line.count} times since ${line.first}`}`;
     case 'session_closed':
       return `session ${line.why === 'locked' ? 'locked' : 'ended by itself'}`;
     case 'entries_lost':

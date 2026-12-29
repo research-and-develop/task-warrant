@@ -56,6 +56,19 @@ export class Person {
     typing.type(`${code}\r`);
   }
 
+  /** Presses Enter instead of typing the password. Gives what belongs on the page. */
+  async asksForPage(typing: Typing): Promise<{ readonly address: string; readonly number: string }> {
+    await typing.shows('in your browser:');
+    typing.type('\r');
+    return this.pageOf(typing);
+  }
+
+  async pageOf(typing: Typing): Promise<{ readonly address: string; readonly number: string }> {
+    const shown = await typing.shows('Ctrl+C stops it');
+    const [, address = '', number = ''] = /^Page +(http:\S+)\nNumber +(\d\d)\n/m.exec(shown) ?? assert.fail(shown);
+    return { address, number };
+  }
+
   /** From the QR code to the end, for `setup` and for a new phone. */
   async takesFactor(typing: Typing): Promise<void> {
     const shown = await typing.shows('that the app shows now:');

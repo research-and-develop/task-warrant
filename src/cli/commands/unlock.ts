@@ -4,7 +4,8 @@ import { isClientName } from '../../local/index.ts';
 import type { CliCommand } from '../command.ts';
 import { counted } from '../count-text.ts';
 import { dataOption, durationOption, flag, UsageProblem } from '../options.ts';
-import { answerTo, QUESTIONS, signIn, Stopped, stopped, tooOften, withPerson } from '../signing-in.ts';
+import { answerTo, QUESTIONS, Stopped, stopped, tooOften, withPerson } from '../person.ts';
+import { signIn } from '../signing-in.ts';
 import type { Terminal } from '../terminal.ts';
 import { localTime, minutesText } from '../time-text.ts';
 

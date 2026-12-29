@@ -55,7 +55,7 @@ function atDesk(desk: OperatorDesk): readonly (readonly [string, Call])[] {
       return desk[name](asked.value);
     },
   ];
-  return [call('sign_in'), call('offer'), call('open'), call('set_up'), call('new_factor'), call('confirm_app'), call('confirm_recovery'), call('factor_off'), call('password')];
+  return [call('sign_in'), call('offer'), call('open'), call('set_up'), call('new_factor'), call('confirm_app'), call('confirm_recovery'), call('factor_off'), call('password'), call('page'), call('page_result'), call('passkey'), call('passkey_result'), call('factors'), call('remove_factor')];
 }
 
 /** Says why and closes. */

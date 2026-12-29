@@ -6,11 +6,12 @@ account on one machine. Any implementation must pass
 the [fixture of `twarrant`](cli.md#fixture-format), and
 [`tests/integration/service.contract.test.ts`](../../tests/integration/service.contract.test.ts)
 and [`sign-in.contract.test.ts`](../../tests/integration/sign-in.contract.test.ts), which types
-into a real terminal.
+into a real terminal, and
+[`page.contract.test.ts`](../../tests/integration/page.contract.test.ts), which adds a real browser.
 
 ## Running it
 
-`twarrantd --environment demo [--data <folder>]` serves until Ctrl+C, a polite kill or
+`twarrantd --environment demo [--page-port <port>|none] [--data <folder>]` serves until Ctrl+C, a polite kill or
 the end of its terminal. Then it locks, waits for the jobs, and exits with code 0. `demo`
 is the only environment so far, and it must be named. The [exit codes](cli.md#exit-codes)
 and rules for [output](cli.md#output) are those of `twarrant`.
@@ -20,6 +21,10 @@ and rules for [output](cli.md#output) are those of `twarrant`.
 - **It starts locked** and stays so until somebody [unlocks](#unlocking) it.
 - **Only the [audit log](audit.md) and the [sign-in](#the-sign-in) survive a restart:** plans,
   jobs and the session are gone.
+- **The [page](#the-page)** is at `http://localhost:27613` as long as the service runs, in WSL at
+  27614. `--page-port` takes another port from 1024 on, `0` any free one, `none` no page. If it
+  can't have the port, the service runs without a page and says why.
+- **A sign-in from a later version** stops the start, and stays as it is.
 - **Folder:** `.taskwarrant` in the user's home, or the one that `--data` names. It must
   belong to the user alone. Linux refuses any other mode than 700; on Windows, choose a
   folder where nobody else has access. Windows and WSL are two systems, so a service in
@@ -59,16 +64,19 @@ other versions.
 ## The sign-in
 
 All commands from here on ask a person. They need the service, and a terminal for input,
-output and errors. Without one they exit with 1 and change nothing. They take a password
-or a code from nowhere else. Ctrl+C at a question ends them with 1, and nothing was opened or
+output and errors. Without one they exit with 1 and change nothing. A password or a code
+comes from there or from the [page](#the-page), and from nowhere else. Ctrl+C at a question ends them with 1, and nothing was opened or
 changed. While the service is at work it ends them too, and `twarrant status` says how it stands.
 
 | Command | Does |
 | --- | --- |
 | `twarrant setup` | chooses a password, hands a secret to an authenticator app, as a QR code and as text, and shows eight recovery codes. Exit code 1 when there is a sign-in already |
 | `twarrant password` | changes the password |
-| `twarrant second-factor new` | a new secret and new recovery codes. The old ones count until the end of it, and never after. Also turns the second factor on again |
-| `twarrant second-factor off` | from then on the password is enough, and `twarrant status` says so |
+| `twarrant second-factor` | shows [what there is](#the-second-factor) |
+| `twarrant second-factor add <name>` | adds a passkey, on the page |
+| `twarrant second-factor remove <name>` | takes a passkey away, or with `app` the app. Exit code 1 for the last one |
+| `twarrant second-factor new` | a new secret and new recovery codes, and no passkeys. The old ones count until the end of it, and never after. Also turns the second factor on again |
+| `twarrant second-factor off` | from then on the password is enough, and `twarrant status` says so. No passkeys, no codes |
 
 - **Password:** 15 to 256 characters, no other rule. Different ways to type the same
   character are the same. Nobody can recover it.
@@ -79,14 +87,44 @@ changed. While the service is at work it ends them too, and `twarrant status` sa
   right, for a change once that is done.
 - **Wrong:** the answer doesn't say which of the two it was, and takes a second. Five wrong
   codes with the right password cause a pause for codes of the app: a minute, and twice as
-  long after each further one, up to a day. Recovery codes still work. Wrong passwords
-  cause no pause.
+  long after each further one, up to a day. Recovery codes and passkeys still work. Wrong
+  passwords and wrong passkeys cause no pause. The next sign-in tells how many there were.
 - **A change locks.** It counts once its last question is answered; before that,
   everything is as it was. What can't be recorded or written down doesn't happen.
 - **At most one is signed in,** for two minutes to unlock and ten for a change. A newer
   sign-in ends it, and so does a lock.
 - **Starting over:** stop the service, delete the file `sign-in` in its folder, start it, and run
   `twarrant setup`. So can every program that runs under the same account.
+
+### The second factor
+
+It is an app, up to 20 passkeys, or both. Recovery codes come with the app and stay when it is
+taken away.
+
+- **A passkey** has a name like an agent's, but never `app`. It counts only on the page, for this
+  address, and only with a finger, a face or a PIN. It is added once it has been used on
+  the page, so one that doesn't work is never kept.
+- **Without the app** the terminal takes a recovery code, so the app can't go when none is left. The
+  last factor can't be removed, and while there is none a passkey can't be added: there would be no recovery codes.
+- **`add` always signs in on the page,** because whoever hands in a passkey must have typed the
+  password there.
+
+### The page
+
+Where the service has a page, Enter alone at `Password:` leaves the sign-in to it. The terminal
+shows its address and a number of two digits, opens it in the browser, and waits.
+
+1. The number is typed into the page. Any other ends the attempt, and the terminal shows a new
+   one, at most three times. Once a page has the attempt, no other page gets it.
+2. The password goes there too, with a code or a passkey. After three wrong answers it is over.
+3. The terminal goes on as after a sign-in of its own. **The page opens and changes nothing:**
+   what happens is shown and confirmed in the terminal.
+
+- **One attempt at a time.** A newer one ends it, and so do two minutes, a lock, and the end of the
+  command. Adding a passkey may take ten minutes more.
+- **The browser is opened** with the system's own opener. Not over SSH, not on Linux without a
+  desktop, and not with `BROWSER=none`: then the terminal only shows the address.
+- **Only this computer** can reach it. It never keeps anything in the browser.
 
 ## Unlocking
 

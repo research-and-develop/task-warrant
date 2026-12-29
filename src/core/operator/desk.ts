@@ -5,8 +5,11 @@
  */
 export type Purpose = 'unlock' | 'password' | 'second-factor';
 
+/** To add a passkey takes a sign-in on the page: whoever hands one in has to be the one who typed the password. */
+export type PagePurpose = Purpose | 'passkey';
+
 /** What stood beside the password. `none`: the second factor is off. */
-export type Factor = 'code' | 'recovery_code' | 'none';
+export type Factor = 'code' | 'recovery_code' | 'passkey' | 'none';
 
 export interface Asked {
   readonly sign_in: { readonly purpose: Purpose; readonly password: string; readonly code: string };
@@ -21,6 +24,16 @@ export interface Asked {
   readonly confirm_recovery: { readonly code: string };
   readonly factor_off: Readonly<Record<never, never>>;
   readonly password: { readonly password: string };
+  /** Begins a sign-in on the page, instead of `sign_in`. A newer one ends it. */
+  readonly page: { readonly purpose: PagePurpose };
+  /** Waits for the end of it, but not for long: whoever gets `waiting` asks again. */
+  readonly page_result: Readonly<Record<never, never>>;
+  /** After a sign-in on the page for it: that page makes a passkey now. */
+  readonly passkey: { readonly name: string };
+  readonly passkey_result: Readonly<Record<never, never>>;
+  readonly factors: Readonly<Record<never, never>>;
+  /** The name of a passkey, or `app`. */
+  readonly remove_factor: { readonly name: string };
 }
 
 /** `over`: nobody is signed in here any more. A lock, a newer sign-in or too much time came in between. */
@@ -36,6 +49,7 @@ export interface SignedIn {
   readonly wrong_passwords: number;
   /** Each together with the right password. */
   readonly wrong_codes: number;
+  readonly wrong_passkeys: number;
   /** What a change takes back. */
   readonly session: 'open' | 'locked';
   readonly running: number;
@@ -59,8 +73,19 @@ export interface Offer {
   readonly running: number;
 }
 
+type NotSignedIn = { readonly status: 'wrong' | 'interrupted' | 'not_saved' | 'not_set_up' | 'damaged' };
+type Waiting = { readonly status: 'waiting' };
+
+export interface Factors {
+  readonly status: 'factors';
+  readonly app: boolean;
+  /** `added` is a time. */
+  readonly passkeys: readonly { readonly name: string; readonly added: string }[];
+  readonly recovery_left: number;
+}
+
 export interface Answers {
-  readonly sign_in: SignedIn | { readonly status: 'paused'; readonly until: string } | { readonly status: 'wrong' | 'interrupted' | 'not_saved' | 'not_set_up' | 'damaged' };
+  readonly sign_in: SignedIn | { readonly status: 'paused'; readonly until: string } | NotSignedIn;
   /** An offer without agents can't be opened: it shows who could be named. `no_key`: these have none. */
   readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] };
   readonly open: { readonly status: 'open' | 'not_recorded' } | Over;
@@ -70,6 +95,15 @@ export interface Answers {
   readonly confirm_recovery: { readonly status: 'done' | 'wrong' } | Over | NotKept;
   readonly factor_off: { readonly status: 'done' } | Over | NotKept;
   readonly password: { readonly status: 'done' | 'bad_password' } | Over | NotKept;
+  /** `number` has two digits and belongs on the page. `no_page`: this service has none. */
+  readonly page: { readonly status: 'page'; readonly address: string; readonly number: string } | { readonly status: 'no_page' | 'not_set_up' | 'damaged' };
+  /** `replaced`: somebody began another one. `too_late`: nobody came in time. */
+  readonly page_result: SignedIn | Waiting | NotSignedIn | Over | { readonly status: 'wrong_number' | 'replaced' | 'too_late' };
+  readonly passkey: Waiting | Over | { readonly status: 'bad_name' | 'name_taken' | 'too_many' | 'no_factor' };
+  readonly passkey_result: Waiting | { readonly status: 'done' | 'not_usable' } | Over | NotKept;
+  readonly factors: Factors | Over;
+  /** `last`: without it the password alone would be enough, and that is `factor_off`. `no_recovery`: the app can't go without a code left. */
+  readonly remove_factor: { readonly status: 'done' | 'unknown' | 'last' | 'no_recovery' } | Over | NotKept;
 }
 
 export type DeskCall = keyof Asked;
@@ -83,3 +117,9 @@ export const MAX_PASSWORD = 256;
 export const MAX_AGENTS = 100;
 /** Ten years. Much later a date can't be written any more. */
 export const MAX_MINUTES = 10 * 365 * 24 * 60;
+
+/** What a passkey may be called. Never `app`: that is the other factor. */
+export const PASSKEY_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
+export const isPasskeyName = (name: string): boolean => PASSKEY_NAME.test(name) && name !== APP;
+export const APP = 'app';
+export const MAX_PASSKEYS = 20;

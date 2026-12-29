@@ -1,5 +1,5 @@
 /** The operator's calls after a sign-in, checked at both ends. Internal, like the rest of the link: both come in one package. */
-import { type Answers, type Asked, type DeskCall, MAX_AGENTS, MAX_MINUTES } from '../core/operator/desk.ts';
+import { type Answers, type Asked, type DeskCall, MAX_AGENTS, MAX_MINUTES, MAX_PASSKEYS } from '../core/operator/desk.ts';
 import { choice, integer, list, literal, object, oneOf, type Schema, string } from '../kit/schema/index.ts';
 
 const text = (maxLength: number) => string({ maxLength, pattern: '^[^]*$', description: 'a text' });
@@ -27,6 +27,12 @@ export const deskInputs: { readonly [C in DeskCall]: Schema<Asked[C]> } = {
   confirm_recovery: object({ code: codeText }),
   factor_off: nothing,
   password: object({ password: secretText }),
+  page: object({ purpose: oneOf('unlock', 'password', 'second-factor', 'passkey') }),
+  page_result: nothing,
+  passkey: object({ name: word }),
+  passkey_result: nothing,
+  factors: nothing,
+  remove_factor: object({ name: word }),
 };
 
 /** One schema for each of these words, for answers that say nothing else. */
@@ -39,13 +45,14 @@ const offer = object({
   until: word, running: count,
 });
 const secret = object({ status: literal('secret'), secret: word });
+const signedIn = object({
+  status: literal('signed_in'), factor: oneOf('code', 'recovery_code', 'passkey', 'none'),
+  recovery_left: count, wrong_passwords: count, wrong_codes: count, wrong_passkeys: count, session: oneOf('open', 'locked'), running: count,
+});
 
 export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
   sign_in: choice<Answers['sign_in']>('status', {
-    signed_in: object({
-      status: literal('signed_in'), factor: oneOf('code', 'recovery_code', 'none'),
-      recovery_left: count, wrong_passwords: count, wrong_codes: count, session: oneOf('open', 'locked'), running: count,
-    }),
+    signed_in: signedIn,
     paused: object({ status: literal('paused'), until: word }),
     ...only('wrong', 'interrupted', 'not_saved', 'not_set_up', 'damaged'),
   }),
@@ -60,4 +67,19 @@ export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
   confirm_recovery: choice<Answers['confirm_recovery']>('status', only('done', 'wrong', 'over', 'not_recorded', 'not_saved')),
   factor_off: choice<Answers['factor_off']>('status', only('done', 'over', 'not_recorded', 'not_saved')),
   password: choice<Answers['password']>('status', only('done', 'bad_password', 'over', 'not_recorded', 'not_saved')),
+  page: choice<Answers['page']>('status', { page: object({ status: literal('page'), address: word, number: word }), ...only('no_page', 'not_set_up', 'damaged') }),
+  page_result: choice<Answers['page_result']>('status', {
+    signed_in: signedIn,
+    ...only('waiting', 'wrong', 'interrupted', 'not_saved', 'not_set_up', 'damaged', 'over', 'wrong_number', 'replaced', 'too_late'),
+  }),
+  passkey: choice<Answers['passkey']>('status', only('waiting', 'over', 'bad_name', 'name_taken', 'too_many', 'no_factor')),
+  passkey_result: choice<Answers['passkey_result']>('status', only('waiting', 'done', 'not_usable', 'over', 'not_recorded', 'not_saved')),
+  factors: choice<Answers['factors']>('status', {
+    factors: object({
+      status: literal('factors'), app: { jsonSchema: {}, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) },
+      passkeys: list(object({ name: word, added: word }), { maxItems: MAX_PASSKEYS }), recovery_left: count,
+    }),
+    ...only('over'),
+  }),
+  remove_factor: choice<Answers['remove_factor']>('status', only('done', 'unknown', 'last', 'no_recovery', 'over', 'not_recorded', 'not_saved')),
 };

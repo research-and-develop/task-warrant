@@ -3,10 +3,10 @@ import type { OperatorSide } from '../service/index.ts';
 import type { SignIn } from '../sign-in/index.ts';
 
 /** What the operator can do without a sign-in: take away, and look at numbers. */
-export const operatorCalls = (operator: OperatorSide, signIn: SignIn, agents: () => number): OperatorCalls => ({
+export const operatorCalls = (operator: OperatorSide, signIn: SignIn, agents: () => number, hasPage: boolean): OperatorCalls => ({
   summary() {
     const { session, jobs, unrecorded, logFull } = operator.view();
-    const { is, secondFactor } = signIn.state;
+    const { is, app, passkeys } = signIn.state;
     const about = {
       agents: agents(),
       running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length,
@@ -14,7 +14,9 @@ export const operatorCalls = (operator: OperatorSide, signIn: SignIn, agents: ()
       unrecorded,
       log_full: logFull,
       sign_in: is,
-      second_factor: secondFactor ? 'on' : 'off',
+      second_factor: app || passkeys.length > 0 ? 'on' : 'off',
+      app: app ? 'on' : 'off',
+      page: hasPage ? 'on' : 'off',
       format: FORMAT,
     } as const;
     if (session.state === 'locked') return { status: 'locked', until: null, ...about };

@@ -20,7 +20,7 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
     return 'kept' as const;
   };
   const demo = createDemo(all.runtime, { record });
-  const desk = (signIn = all.signIn) => new Desk({ signIn, demo, keys: () => keys });
+  const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, keys: () => keys });
   const signsIn = async (at: Desk, purpose: Purpose = 'unlock') => {
     const code = await all.phone.nextCode();
     const answer = await finished(at.sign_in({ purpose, password: PASSWORD, code }), all.runtime);

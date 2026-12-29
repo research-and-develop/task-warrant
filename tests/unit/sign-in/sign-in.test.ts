@@ -43,9 +43,9 @@ describe('a code', () => {
     assert.deepEqual(answers, Array(4).fill({ status: 'wrong', after: 1_000 }));
     assert.deepEqual(wrong, ['wrong-password', 'wrong-code', 'wrong-code', 'wrong-password']);
     const right = await attempt(code);
-    assert.deepEqual(right.status === 'signed_in' && right.wrong, { passwords: 2, codes: 2 });
+    assert.deepEqual(right.status === 'signed_in' && right.wrong, { passwords: 2, codes: 2, passkeys: 0 });
     const next = await attempt(await phone.nextCode());
-    assert.deepEqual(next.status === 'signed_in' && next.wrong, { passwords: 0, codes: 0 });
+    assert.deepEqual(next.status === 'signed_in' && next.wrong, { passwords: 0, codes: 0, passkeys: 0 });
   });
 
   it('works again after a clock that was a year ahead, with the help of a recovery code', async () => {
@@ -161,7 +161,7 @@ describe('after five wrong codes', () => {
     for (let count = 0; count < 3; count++) await attempt('000000');
     const { signIn } = again();
     const signed = await attempt(await phone.nextCode(), { by: signIn });
-    assert.deepEqual(signed.status === 'signed_in' && signed.wrong, { passwords: 0, codes: 3 });
+    assert.deepEqual(signed.status === 'signed_in' && signed.wrong, { passwords: 0, codes: 3, passkeys: 0 });
   });
 
   it('they count also when they can\'t be written down', async () => {

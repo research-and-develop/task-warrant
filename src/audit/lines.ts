@@ -41,7 +41,7 @@ export type EventLine = { readonly kind: 'event'; readonly at: string } & (
   | { readonly event: 'session_opened'; readonly until: string; readonly warrants: readonly string[]; readonly agents: readonly string[] | null; readonly factor: Factor | null }
   | { readonly event: 'sign_in_changed'; readonly what: string }
   /** Counted per hour. `at` is the last one. */
-  | { readonly event: 'sign_in_failed'; readonly reason: 'wrong_password' | 'wrong_code'; readonly count: number; readonly first: string }
+  | { readonly event: 'sign_in_failed'; readonly reason: 'wrong_password' | 'wrong_code' | 'wrong_passkey'; readonly count: number; readonly first: string }
   | { readonly event: 'session_closed'; readonly why: 'locked' | 'ended' }
   | { readonly event: 'entries_lost'; readonly count: number }
 );
@@ -106,7 +106,7 @@ type Said =
   | { readonly event: 'entries-lost'; readonly detail: { readonly count: number } };
 
 const texts = list(text, { maxItems: 100_000 });
-const openedNow = object({ end, warrants: texts, agents: orNull(texts), factor: orNull(oneOf('code', 'recovery_code', 'none')) });
+const openedNow = object({ end, warrants: texts, agents: orNull(texts), factor: orNull(oneOf('code', 'recovery_code', 'passkey', 'none')) });
 /** Version 1 of the log knew neither the agents nor the factor. */
 const opened: typeof openedNow = { ...openedNow, parse: (value, path) => openedNow.parse(typeof value === 'object' ? { agents: null, factor: null, ...value } : value, path) };
 
@@ -114,7 +114,7 @@ const said = choice<Said>('event', {
   'service-started': object({ event: literal('service-started'), detail: anything() }),
   'service-stopped': object({ event: literal('service-stopped'), detail: anything() }),
   'session-opened': object({ event: literal('session-opened'), detail: opened }),
-  'sign-in-changed': object({ event: literal('sign-in-changed'), detail: object({ what: oneOf('set-up', 'password', 'second-factor-new', 'second-factor-off', 'not-saved') }) }),
+  'sign-in-changed': object({ event: literal('sign-in-changed'), detail: object({ what: oneOf('set-up', 'password', 'second-factor-new', 'second-factor-off', 'passkey-added', 'passkey-removed', 'app-removed', 'not-saved') }) }),
   'session-closed': object({ event: literal('session-closed'), detail: object({ why: oneOf('locked', 'ended') }) }),
   'entries-lost': object({ event: literal('entries-lost'), detail: object({ count: number }) }),
 });
@@ -140,10 +140,11 @@ export function eventLine(row: unknown): Numbered {
   }
 }
 
-const failedRow = object({ seq: number, reason: oneOf('wrong-password', 'wrong-code'), count: number, first: time, last: time });
+const failedRow = object({ seq: number, reason: oneOf('wrong-password', 'wrong-code', 'wrong-passkey'), count: number, first: time, last: time });
+const FAILED = { 'wrong-password': 'wrong_password', 'wrong-code': 'wrong_code', 'wrong-passkey': 'wrong_passkey' } as const;
 export const FAILED_COLUMNS = 'seq, reason, count, first, last';
 
 export function failedLine(row: unknown): Numbered {
   const { seq, reason, count, first, last } = checked(failedRow, row);
-  return { seq, line: { kind: 'event', at: utc(last), event: 'sign_in_failed', reason: reason === 'wrong-code' ? 'wrong_code' : 'wrong_password', count, first: utc(first) } };
+  return { seq, line: { kind: 'event', at: utc(last), event: 'sign_in_failed', reason: FAILED[reason], count, first: utc(first) } };
 }

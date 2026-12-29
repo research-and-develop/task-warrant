@@ -11,7 +11,7 @@ if (problem === null) {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, run);
   });
   // The commands that it names are those of `twarrant`, which lies beside it.
-  process.exitCode = await runCommand(command.name, command, process.argv.slice(2), { io: processIo, stdio: stdioOf(process), script: import.meta.dirname.replace(/daemon$/, 'cli/index.js'), terminal: () => null });
+  process.exitCode = await runCommand(command.name, command, process.argv.slice(2), { io: processIo, stdio: stdioOf(process), script: import.meta.dirname.replace(/daemon$/, 'cli/index.js'), terminal: () => null, browser: async () => false });
 } else {
   processIo.err(problem);
   process.exitCode = 1;

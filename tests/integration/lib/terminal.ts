@@ -33,7 +33,8 @@ export function inTerminal([executable, ...first]: Command, args: readonly strin
   const folder = mkdtempSync(path.join(tmpdir(), 'tw-code-'));
   const codeFile = path.join(folder, 'code');
   const [program, ...rest] = terminalCommand([process.execPath, path.join(import.meta.dirname, 'exit-code.ts'), codeFile, executable, ...first, ...args]);
-  const child = spawn(program, rest, { cwd: tmpdir(), env: { ...emptyEnvironment(), PATH: WINDOWS ? '' : '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  // No test opens the browser of whoever runs it.
+  const child = spawn(program, rest, { cwd: tmpdir(), env: { ...emptyEnvironment(), BROWSER: 'none', PATH: WINDOWS ? '' : '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   let [raw, from] = ['', 0];
   const waiting = new Set<() => void>();
   for (const stream of [child.stdout, child.stderr]) {

@@ -24,7 +24,7 @@ export async function start(t: Pick<TestContext, 'after'>, folder: DataFolder, c
   const process = { stop: () => {}, uncaught: () => {}, kills: 0 };
   const command = daemonCommand((run) => { process.stop = run; }, create);
   const stdio = { ...printing(io).stdio, onUncaught: (run: () => void) => { process.uncaught = run; }, kill: () => { process.kills += 1; } };
-  const exitCode = runCommand('twarrantd', command, ['--environment', 'demo', '--data', folder.path], { ...printing(io), stdio });
+  const exitCode = runCommand('twarrantd', command, ['--environment', 'demo', '--page-port', 'none', '--data', folder.path], { ...printing(io), stdio });
   t.after(async () => { process.stop(); await exitCode; });
   const ended = { is: false };
   void exitCode.then(() => { ended.is = true; });

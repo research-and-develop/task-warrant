@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.ts",
-    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.page.json --noEmit && tsc -p tsconfig.json",
     "test": "npm run build && node scripts/test.ts",
     "smoke": "node scripts/smoke.ts",
     "docs:index": "node scripts/docs-index.ts",

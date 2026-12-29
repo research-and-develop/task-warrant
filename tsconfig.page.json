@@ -1,0 +1,6 @@
+{
+  // The script of the page, with the types of a browser and without Node's.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2025", "dom", "dom.iterable"], "rootDir": "src", "outDir": "dist" },
+  "include": ["src/page/browser/**/*"]
+}

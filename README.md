@@ -50,6 +50,15 @@ node dist/cli/index.js unlock claude codex
 The next time `unlock` alone proposes the same agents, and `--all` takes all of them. If an
 old Git Bash says that there is no terminal, put `winpty` in front.
 
+**In the browser instead:** press Enter at `Password`, and a page opens on your own computer,
+where your password manager can help. Type the number that the terminal shows there, sign in,
+and go back to the terminal. For a fingerprint, a face or a PIN instead of the code, add a
+passkey once:
+
+```sh
+node dist/cli/index.js second-factor add laptop
+```
+
 Now ask an agent for the disk usage of
 `web-01`. The other servers are `slow-01`, which never answers, and `broken-01`, which
 fails. All of it is synthetic. Meanwhile, from any terminal:

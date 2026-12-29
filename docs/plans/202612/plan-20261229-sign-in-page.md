@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Sign-in on a page
-status: draft
+status: active
 created: 2026-12-29
 updated: 2026-12-29
 scope: [sign-in, page, service, cli, security]
@@ -53,7 +53,7 @@ Agreed earlier: the page signs in and does nothing else; the offer and Enter sta
 terminal; a passkey doesn't need a code from an app; the page can't be reached from
 another machine.
 
-To confirm:
+Confirmed by the owner on 2026-12-29:
 
 1. **Enter alone at `Password:` opens the page.** No option to remember, and typing the password
    works as before. After the page you go back to the terminal, see what opens, and press
@@ -242,41 +242,55 @@ service will accept.
 
 ## Tasks
 
-- [ ] **1. Real browsers and managers** (first: it may change decision 2 or 4)
+- [x] **1. Real browsers and managers** (first: it may change decision 2 or 4)
   - Do: a small page outside `src/`, tried with Firefox, Windows Hello and the owner's own
     password manager, also whether it fills in on another port; the headers that each browser
     sends; a `localhost` that wants HTTPS; a service in WSL with the browser on Windows
   - Proof: a table in this plan of what works. The owner touches the sensor once
-- [ ] **2. The check of a passkey**
+- [x] **2. The check of a passkey**
   - Files: `src/sign-in/passkey.ts`, `judge.ts`, `sealed-file.ts`, `new-factor.ts`
   - Proof: each comparison broken in turn; answers that Chrome made as fixtures; the same
     verdict as the library in npm on changed answers; a file of version 1 is read and
     rewritten, killed in between it is whole; the last factor can't be removed; without the app the
     password alone opens nothing, which today's `judge.ts` would allow
-- [ ] **3. The listener and the page**
+- [x] **3. The listener and the page**
   - Files: `src/page/`, `src/opener/`, the `tsconfig` files, `scripts/build.ts`, guards for layers
     and `fetch`
   - Proof: every rule under Requests with a raw connection; both addresses or none; slow, huge,
     half and silent requests; a lock during 16 hanging connections is as fast as without
-- [ ] **4. Service and commands**
+- [x] **4. Service and commands**
   - Files: `src/daemon/`, `src/link/`, `src/cli/`, `src/audit/`, `contracts/v1/`
   - Do: the calls; Enter for the page; opening the browser, or only the address when that
     fails; the new `second-factor` commands
   - Proof: contract cases; a lock, a lost connection, a newer attempt and a timeout at each
     step; a program that races the page with requests of its own,
     without a browser; a log of version 2 is opened, continued and read
-- [ ] **5. All of it in a browser:** Chrome or Edge without a window, steered over its own protocol, no
+- [x] **5. All of it in a browser:** Chrome or Edge without a window, steered over its own protocol, no
   package, on Windows and Linux and on GitHub. So `npm run check` needs one of them: Windows
   always has Edge
   - Do: every service in a test gets a free port with `--page-port 0`, or it would meet the owner's
     own, and `BROWSER=none`
   - Proof: password and code; add a passkey and unlock with it; a false page on another port
     gets nothing; the page inside a frame stays empty; keyboard alone is enough
-- [ ] **6. Try to break it:** each check removed in turn; random requests; `npm run clients`; a
+- [x] **6. Try to break it:** each check removed in turn; random requests; `npm run clients`; a
   reviewer who didn't write it
 - [ ] **By the owner:** add a real passkey, unlock with it, and let the password manager fill in
-- [ ] **Docs:** contracts, design, threat model, `README.md`, `AGENTS.md`
-- [ ] **Roadmap review:** pending plans and phases checked against what was learned
+- [x] **Docs:** contracts, design, threat model, `README.md`, `AGENTS.md`
+- [x] **Roadmap review:** pending plans and phases checked against what was learned
+
+## What task 1 found
+
+| Tried on 2026-12-29 | Result |
+| --- | --- |
+| Firefox 162, Chrome 159, Edge, each with a passkey in software | make and use work on `http://localhost`; Firefox refuses `127.0.0.1` too |
+| A page on another port, in all three | gets a valid signature that names its own address |
+| Headers | all three send `Origin` and `Sec-Fetch-Site: same-origin` with our requests |
+| `https://localhost` that demands HTTPS for the name | didn't stop our page in any of them |
+| A service in WSL, Edge on Windows | works, also with a passkey |
+| Bitwarden in Firefox, by the owner | makes a passkey and signs in with it. It typed its user name into the number |
+
+**Not tried:** whether Bitwarden saves the password and fills it in, on our port and on another;
+Windows Hello and a security key. None of it changes a decision.
 
 ## Not in this plan
 
@@ -287,6 +301,27 @@ service will accept.
 - Passkeys safe from quantum computers: open decision 2 in [design](../../design.md)
 
 ## Changes while building
+
+- **A sign-in of a later version stops the start of the service,** as a later audit log does. The plan
+  wanted a message at the sign-in; now nobody is even shown a service that can't be opened.
+- **No passkey while the second factor is off.** There would be no recovery codes, and whoever
+  loses the only passkey would be locked out. First `second-factor new`.
+- **The page sends the number by itself** after the second digit, and all fields are there from
+  the start, or a password manager that looks only once finds none. After the number it says
+  what the sign-in is for.
+- **Enter alone in the password uses the passkey** when there is one and no code was typed.
+- **Over SSH no browser is started,** and in WSL the one of Windows is.
+- **A password manager may take the number for the user name.** The field asks four of them to leave
+  it alone, and the page throws away what no person typed.
+- **The app can't go when no recovery code is left,** or a lost passkey would lock you out.
+- **The audit log gets version 3 with the first entry about a passkey,** not at the first start, so that
+  whoever has none can go back.
+- **Another page that sends the right number once more** is told that a page has the attempt already.
+- **The browser's answers are not kept as fixtures:** a passkey in software makes them, so each
+  comparison can be broken alone, and the browser itself runs in `page.contract.test.ts`.
+- **Compared once with `@simplewebauthn/server` 14.2.1** on 20,000 answers, right and changed ones.
+  Ours refuses more in two points on purpose: inside another page, and badly formed signatures.
+  It had missed one that gives nobody anything: "has a copy" without "may have copies". Added.
 
 ## Review notes
 
@@ -301,5 +336,13 @@ service will accept.
   can have the same address. It also tried Node's time limits and the ports of WSL.
 - **Round 3, over the changes:** a ticket alone would have been enough to add a passkey after a sign-in
   in the terminal, so adding one always signs in on the page; the number counts once.
-- **Verdict:** ready once the owner has confirmed the five decisions. Task 1 may still
+- **Round 4, over the finished code, by a reviewer who had not written it:** no way in without the
+  password and a factor. Nine findings, all taken up: the four changes above about the
+  app, the log and the number; "passkey added" stayed in the log when writing it had failed
+  and nobody asked; a service from before gave a misleading answer; an attempt didn't end
+  while a laptop slept; the reason was wrong when a port can't be had; three tests were missing.
+- **Tried to break:** about 380 checks changed one at a time, and what no test noticed got one or is a
+  check that another one doubles; about 31,000 random steps with 2,762 sign-ins and 421 new
+  passkeys against a simple model.
+- **Verdict:** ready; the owner confirmed the five decisions on 2026-12-29. Task 1 may still
   change the second and the fourth.

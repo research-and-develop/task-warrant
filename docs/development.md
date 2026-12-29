@@ -63,7 +63,7 @@ changes your settings of the clients, and deletes the recordings.
 One file in `src/cli/commands/`, one entry in its `index.ts`. A command writes
 only through `CliIo`, which escapes terminal control characters, and returns an
 exit code from `src/cli/exit-code.ts`. One that asks a person runs in `withPerson` from
-`src/cli/signing-in.ts`, which gives the terminal back whatever happens.
+`src/cli/person.ts`, which gives the terminal back whatever happens.
 What a person should type next is printed with `ownCommand`, alone on its line, so that it can
 be copied and works in every folder. Labels stand in one column. Only a command that speaks a protocol uses
 `Stdio`, the raw bytes. Add the command and its cases to the
@@ -86,6 +86,12 @@ terminal, through `winpty` from Git for Windows or `script` on Linux, and shares
 the product. `tests/unit/daemon/sign-in.support.ts` answers the same questions without one.
 Each test takes about a second. A code works once, so a person who signs in a third time
 takes a recovery code.
+
+Tests of the page: `tests/integration/lib/browser.ts` steers Chrome, Chromium or Edge without a
+window, over the browser's own protocol. So `npm run check` needs one of them;
+`TWARRANT_TEST_BROWSER` can name one that lies elsewhere. `tests/unit/sign-in/authenticator.ts` is
+a passkey in software that can also answer wrongly. A test never uses the usual port, which may
+belong to your own service, and never opens your browser.
 
 Tests of the audit log use `tests/unit/audit/support.ts`: small limits, a file of their
 own, and a way to change it as another program could.

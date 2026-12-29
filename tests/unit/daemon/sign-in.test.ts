@@ -204,12 +204,12 @@ describe('unlock', () => {
     for (const args of [['--all', 'claude'], ['--for', '0m'], ['--for', '8'], ['--for', '4000d'], ['--for', 'forever'], ['Claude'], ['--for', '']]) {
       assert.equal((await operator.runs(['unlock', ...args], [])).exitCode, 2, args.join(' '));
     }
-    for (const command of [['setup'], ['unlock'], ['password'], ['second-factor', 'new'], ['second-factor', 'off']]) {
+    for (const command of [['setup'], ['unlock'], ['password'], ['second-factor'], ['second-factor', 'new'], ['second-factor', 'off'], ['second-factor', 'add', 'laptop'], ['second-factor', 'remove', 'app']]) {
       const { exitCode, out, err } = await twarrant(folder, ...command);
       assert.deepEqual([exitCode, out], [1, []]);
       assert.match(err.join(), /needs a terminal/);
     }
-    for (const args of [[], ['on'], ['new', 'off']]) assert.equal((await operator.runs(['second-factor', ...args], [])).exitCode, 2);
+    for (const args of [['on'], ['new', 'off'], ['add'], ['remove'], ['add', 'app'], ['add', 'My-Key'], ['add', '-x'], ['remove', 'a b'], ['remove', 'one', 'two'], ['new', 'x']]) assert.equal((await operator.runs(['second-factor', ...args], [])).exitCode, 2);
   });
 });
 

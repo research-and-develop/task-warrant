@@ -8,8 +8,8 @@ import { oldNodeLine } from './node-version.ts';
 
 const problem = oldNodeLine(process.versions.node);
 if (problem === null) {
-  const [{ main }, { stdioOf }, { openTerminal }] = await Promise.all([import('./main.ts'), import('./stdio.ts'), import('./terminal.ts')]);
-  process.exitCode = await main(process.argv.slice(2), { io: processIo, stdio: stdioOf(process), script: import.meta.filename, terminal: () => openTerminal(process) });
+  const [{ main }, { stdioOf }, { openTerminal }, { openInBrowser }] = await Promise.all([import('./main.ts'), import('./stdio.ts'), import('./terminal.ts'), import('../opener/index.ts')]);
+  process.exitCode = await main(process.argv.slice(2), { io: processIo, stdio: stdioOf(process), script: import.meta.filename, terminal: () => openTerminal(process), browser: (address) => openInBrowser(address, process) });
 } else {
   processIo.err(problem);
   process.exitCode = 1;
