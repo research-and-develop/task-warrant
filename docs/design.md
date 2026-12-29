@@ -218,7 +218,7 @@ chosen while building and can be changed cheaply.
 | One allowance of one warrant must cover the whole request (2026-12-28) | Two grants together could permit what nobody granted |
 | A schema module of our own instead of a port (2026-12-28) | It refuses unknown fields and needs no casts |
 | [Ports and adapters](#modules), listed in the source (2026-12-28; the owner asked for modules, the pattern is a *default*) | New features plug in without touching the decision |
-| Telegram may lock and send notices; an unlock is only requested there and confirmed on the sign-in page (2026-12-28) | [Telegram](#telegram): whoever can write in the chat could otherwise unlock |
+| Telegram may lock and send notices; an unlock is only requested there and takes a [sign-in](#sign-in) (2026-12-28) | [Telegram](#telegram): whoever can write in the chat could otherwise unlock |
 | The first usable version has one [local vault](#local-vault); backup and sharing are optional (2026-12-28) | The common case is one machine, and it must not carry the cost of sync |
 | A plan runs once, and running it again returns the same job (2026-12-28) | An agent that invents a new retry key each time would run a job twice |
 | No queue: a job starts at once, or the answer is `busy` (2026-12-28) | A queue would hold work allowed under conditions that may have changed |
@@ -232,6 +232,9 @@ chosen while building and can be changed cheaply.
 | Without a service the tools stay and say so (2026-12-28) | An agent that runs for months survives a restart of the service |
 | `lock` and `status` never need a sign-in; `status` shows only numbers (2026-12-28) | A lock only takes away, and an agent with a shell can ask for the status too |
 | Everything of a service is in one folder, `~/.taskwarrant` (2026-12-28) | One place to look, to back up and to remove |
+| [Sign-in](#sign-in) with a password and a second factor, in the terminal or on a page on this computer (2026-12-29) | The terminal also works over SSH, the page is easier at the desk |
+| The second factor is on from the start and can be turned off (2026-12-29) | Easy for whoever wants that, but never by accident |
+| TaskWarrant opens no port to other machines (2026-12-29) | A remote unlock goes through SSH, over a private network if needed. Both exist and are maintained by others |
 | `src/cli/` is a folder with one file per command | Commands will grow; small modules are a standing rule |
 | Repository rules are tests over the syntax tree, no linter (*default*) | No extra packages, and a rule can explain itself and prove that it bites |
 | `node:test`, compiled with plain `tsc`, no bundler (*default*) | The packed files map one to one to the sources, which makes them reviewable |
@@ -244,6 +247,7 @@ chosen while building and can be changed cheaply.
 | `src/cli.ts` | `src/cli/` |
 | Tools `operations_list`, `jobs_plan`, … | the same with `twarrant_` in front |
 | 30-minute operator idle lock | none |
+| Unlock takes a password and a passkey, always in the browser | a password and a second factor, a code or a passkey, in the terminal or the browser; the operator may turn the second factor off. See [Sign-in](#sign-in) |
 | `jobs_run` takes a plan and an idempotency key | it takes the plan only |
 | Arbitrary shell strings are always rejected | they are possible on targets with the level [`full`](#scripts-and-server-notes), never by default |
 | Eight-hour hard maximum for a session | the default; the operator may choose another end, or none |
@@ -272,6 +276,32 @@ Before the first live target:
 
 Open without a deadline: the licence (`private: true` until chosen).
 
+## Sign-in
+
+Agreed with the owner on 2026-12-29, not built yet:
+
+- **Two ways, one check.** `twarrant unlock` asks in the terminal, or opens a page that
+  only this computer can reach. The service checks both the same way.
+- **A password and a second factor.** The factor is a code from an authenticator app
+  (TOTP), which works in both ways, or a passkey, on the page only.
+- **The second factor is on from the start.** Turning it off takes a valid one, and
+  `twarrant status` then says that it is off.
+- **Recovery codes** are shown once at setup, each works once. They are the way back in
+  after a lost phone. So a passkey doesn't need a TOTP: a weaker way that always works
+  would take away what the passkey adds.
+- **From afar:** over SSH to the machine of the service, and through a private network
+  such as WireGuard if there is no other way to it. No port of ours is ever open to
+  other machines. The page isn't reached that way, the terminal is.
+
+**What it can't do:**
+
+- The second factor guards the unlock, not the file of the vault. Who has a copy of the
+  file and the password needs no code, so the password has to be strong.
+- A prompt can be imitated. A program of the same account that shows a false one gets the
+  password and one fresh code. A passkey is harder to trick. But browsers bind it to a
+  name, and `localhost` belongs to every program on the computer.
+- Both factors in one password manager are one factor.
+
 ## Local vault
 
 What the first usable version has (owner, 2026-12-28): **one vault on the machine
@@ -298,7 +328,7 @@ users this is all they ever need, so nothing in it may depend on sharing.
 | Doesn't hold against | a program of the same account that sets out to get them | an administrator |
 
   `twarrant status` always names the mode. In both, an unlock needs something no
-  program of the operator's account has: the password and the passkey. **Not tried
+  program of the operator's account has: the password and the second factor. **Not tried
   yet:** whether Windows can run the service under a built-in account through a
   scheduled task, without extra software. That comes before the first real secret.
 
@@ -420,7 +450,7 @@ that follows, confirmed by the owner on 2026-12-28:
 | --- | --- | --- |
 | notices: a secret ends soon, a session was opened, a job failed | yes, without names of targets or secrets | useful, and little is lost if read |
 | lock | yes, at once | a forged lock only stops work |
-| unlock | the request only; it takes effect after password and passkey on the sign-in page | a forged unlock would give away everything |
+| unlock | the request only; it takes effect after a [sign-in](#sign-in), which never goes through Telegram | a forged unlock would give away everything |
 | secrets, passwords, codes | never | they would stay in the chat |
 
 The bot's token is a secret like any other. The module that talks to Telegram

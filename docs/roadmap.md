@@ -18,7 +18,7 @@ agreed to the split of phase 1 and to the review rule on 2026-12-28.
 | ---: | --- | --- | --- |
 | 0 | Review and scaffold | conventions decided, every check green | complete |
 | 1 | Demonstration with synthetic data | a real MCP client gets one disk report; locked, unauthorized and cancelled jobs are tested | complete |
-| 2 | Operator controls: sign-in page, password and passkey, lock, audit log | wrong origin, replay, missing factor, expired session and cross-client access all fail | |
+| 2 | Operator controls: [sign-in](design.md#sign-in) in the terminal and on a local page, lock, audit log | wrong origin, replay, missing factor, expired session and cross-client access all fail | |
 | 3 | Isolated execution of scripts | two languages can request the same operation; other hosts, files and networks are out of reach | |
 | 4 | First live, read-only target | transport, identity, isolation and cleanup verified; [two decisions](design.md#open-decisions) made | |
 | 5 | Approved secret injection | every change to an approved script is detected | |
@@ -45,9 +45,10 @@ will change them.
 | # | Plan for phase 2 | Delivers |
 | ---: | --- | --- |
 | 1 | [The service on its own](plans/202612/plan-20261228-separate-service.md), complete | `twarrantd` runs apart from the agents; several clients connect, each known by something it can't just claim; a client that goes leaves the others alone; `twarrant status` and `lock` |
-| 2 | The audit log | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
-| 3 | Sign-in | password and passkey on one page; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
-| 4 | Notices | the port for operator channels, with the command line as its first adapter |
+| 2 | [The audit log](plans/202612/plan-20261229-audit-log.md) | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
+| 3 | Sign-in in the terminal | password, code and recovery codes; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
+| 4 | Sign-in on a page | the same on `localhost`, with a passkey as another second factor. First to try: which password managers and passkeys work there, and how a false page is noticed |
+| 5 | Notices | the port for operator channels, with the command line as its first adapter |
 
 ## Kept in mind
 
