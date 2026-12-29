@@ -26,7 +26,7 @@ Three rules keep this page honest:
 3. **The operator's decision:** nobody else opens a session, widens a warrant or
    undoes a lock.
 4. **The record:** afterwards the operator can see what was done and what was refused.
-   Not yet: today it is kept in memory and nobody can read it. Phase 2.
+5. **The sign-in:** the password, the secret of the codes and the recovery codes.
 
 ## Who attacks
 
@@ -50,11 +50,11 @@ TaskWarrant.
 | Attack | Today | What is left |
 | --- | --- | --- |
 | Use an operation, target or argument that wasn't granted | **Stopped:** everything that no single warrant covers is [denied](../tests/unit/core/policy/decide.test.ts), and it [never reaches a target](../tests/unit/service/sessions.test.ts) | A warrant that is too wide is still a warrant |
-| Unlock, approve, widen a warrant or lengthen a session | **Stopped:** [no tool](../tests/unit/mcp/tools.test.ts) does it, and the client's object [has no way there](../tests/unit/service/sessions.test.ts) | |
+| Unlock, approve, widen a warrant or lengthen a session | **Stopped:** the service [starts locked](../tests/integration/sign-in.contract.test.ts), [no tool](../tests/unit/mcp/tools.test.ts) does it, and the client's object [has no way there](../tests/unit/service/sessions.test.ts) | |
 | Lengthen a session by setting the computer's clock back | **Stopped:** [time that passes counts](../tests/unit/service/sessions.test.ts), whatever the clock says | Who may set the clock is an administrator anyway |
 | Claim to be somebody else | **Stopped:** a name counts only [with its key](../tests/unit/local/pipe.test.ts), the name a client gives in MCP is [never read](../tests/fixtures/v1/mcp.json), and another client's plans and jobs [look like ones that don't exist](../tests/integration/service.process.test.ts) | Who can read the other's key file is the other: see [below](#by-a-neighbour-under-the-same-account) |
 | Go on after its key was removed | **Stopped** at [its next call](../tests/unit/daemon/daemon.test.ts), and a session kept from before [doesn't help](../tests/unit/local/pipe.test.ts) | Its jobs run to their own end, unless the operator locks |
-| Reach the operator's side over the pipe | **Stopped:** an agent's connection has [five calls and no other](../tests/unit/link/service-end.test.ts); the operator's has two, and neither gives anything away | |
+| Reach the operator's side over the pipe | **Stopped:** an agent's connection has [five calls and no other](../tests/unit/link/service-end.test.ts); the operator's gives nothing away [before a sign-in](../tests/unit/daemon/sign-in.test.ts) | |
 | Disturb other agents or keep a lock out | **Stopped:** [a flood](../tests/unit/daemon/daemon.test.ts) meets a limit per name, [silent connections](../tests/unit/local/pipe.test.ts) push out only each other, a lock [has no limit](../tests/unit/link/service-end.test.ts), and there is a limit on [connections](../tests/unit/daemon/visitors.test.ts) | A flood costs processor time, and a lock can take seconds to get through |
 | Make an agent believe that a job didn't start | **Stopped:** a lost answer is [`unknown`](../tests/unit/link/agent.test.ts) | After a restart the agent can't find out, but the operator can: `twarrant audit <plan>` [knows it](../tests/integration/audit.contract.test.ts) |
 | Find out what exists by trying | **Stopped:** a refusal [doesn't say why](../tests/unit/core/policy/decide.test.ts) | An agent sees everything it was granted; how long an answer takes was not measured |
@@ -72,7 +72,12 @@ TaskWarrant.
 | Attack | Today | What is left |
 | --- | --- | --- |
 | Read a key in the data folder, and be that agent or lock | **Not stopped.** Other accounts [can't read it](../tests/unit/local/folder.test.ts): Linux checks that; on Windows it depends on the folder, and the usual one is closed | **Never** in the simple mode. A key keeps agents apart by mistake, not by force. The protected mode of phase 4 ends it for the service's own files |
-| Make itself a key with `twarrant clients add` | **Not stopped,** and in the demo there is nothing to gain | Not yet: a key alone gives nothing once warrants are chosen at the unlock, plan 3 of phase 2 |
+| Make itself a key with `twarrant clients add` | It can, and **gets nothing:** a key [opens nothing](../tests/integration/sign-in.contract.test.ts) until an unlock names it, and it is shown as new | A hurried operator with `--all` |
+| Guess the password or the codes over the pipe | **Slowed:** one attempt [at a time](../tests/unit/sign-in/sign-in.test.ts), a second for each wrong one, and a growing pause for codes. Every attempt is [counted](../tests/unit/daemon/sign-in.test.ts), and the operator is told at the next sign-in | It can keep the operator from unlocking by asking all the time, never from locking |
+| Copy the file of the sign-in | [Nothing secret](../tests/unit/sign-in/sealed-file.test.ts) can be read in it without the password | It can guess as fast as Argon2id lets it. With the password it has the secret of the codes too |
+| Replace the file of the sign-in by one of its own, unlock, and put the old one back | **Not stopped.** The log shows a setup, unless it changes that too | **Never** in the simple mode. Once there is a vault, its key is in that file, so a new one doesn't open it |
+| Stop the service, wait in its place with the operator's key, and take the password and a code from the real `twarrant unlock` | **Not stopped,** and neither is a false prompt | **Never** in the simple mode |
+| Learn from the log that a code was wrong, and so that the password was right | **Not stopped.** The operator needs that line more | The protected mode of phase 4 closes the log |
 | Read, change or delete the audit log | **Not stopped.** A changed file is [noticed only if it makes no sense](../tests/unit/audit/file.test.ts) | **Never** in the simple mode. It tells an agent with a shell which targets exist and why it was refused. The protected mode of phase 4 takes the file out of its reach |
 | Hold the audit log so that nothing can be written | No job starts, a lock [works at once](../tests/unit/daemon/log.test.ts), and the gap is recorded | **Never** in the simple mode |
 | Take the place of the service and wait for agents | **Stopped** for whoever doesn't have the key: [nothing is sent](../tests/unit/local/pipe.test.ts) before the service has proven itself, a certificate counts for nothing, also when another account does it | The name can be taken, and then the service says that it can't start |
@@ -104,8 +109,11 @@ TaskWarrant.
 | Attack | Today | What is left |
 | --- | --- | --- |
 | Text that changes what the terminal shows | **Stopped:** [control characters are shown, not sent](../tests/fixtures/v1/cli.json) | |
-| A trick to unlock or approve | There is nothing to unlock yet | Not yet: sign-in in phase 2, approvals in phase 5 |
-| Steal a session or a passkey | There is none | Not yet: phase 2 |
+| A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything. Approvals come in phase 5 |
+| Look over the shoulder, or into what the terminal keeps | The password [is never shown](../tests/integration/sign-in.contract.test.ts). Secret and recovery codes are on a second screen, which most terminals don't keep | Whoever films the screen during the setup |
+| Use a code again | **Stopped:** [once](../tests/unit/sign-in/sign-in.test.ts), also after a restart, and with a clock that was set back | An old copy of the file, put back before a start, revives a recovery code. It takes the password too |
+| Steal a session | **Stopped:** a sign-in [is no token](../tests/unit/sign-in/sign-in.test.ts), and [ends](../tests/unit/sign-in/sign-in.test.ts) with its connection, a lock or two minutes | |
+| Lock the operator out for good | An interrupted change [costs nothing](../tests/unit/sign-in/changes.test.ts) | A lost password, or a lost phone together with all recovery codes. Then only a new setup helps |
 
 ## Inside one process
 

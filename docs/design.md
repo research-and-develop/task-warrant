@@ -31,14 +31,15 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/wire` | nothing | none | Lines, a queue for a slow reader, and a pace: what both sides of a connection need. Apart from the kit, which has to do without `TextDecoder` |
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
 | `src/audit` | `src/core`, `src/kit` | `node:sqlite` | The [audit log](#the-audit-log) in its file: a writer, which fulfils the service's port, and a reader. Gets a path, so it knows no folder and no key |
+| `src/sign-in` | `src/core`, `src/kit` | `node:crypto` | The [sign-in](#sign-in): password, codes, and the sealed file as bytes. Knows no folder and no connection |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
-| `src/demo` | all of the above | none | Connects the service to synthetic targets. It opens its own session, so it must have no way to anything real |
+| `src/demo` | all of the above | none | Connects the service to synthetic targets. For the quick try it opens its own session, so it must have no way to anything real |
 | `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
 | `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
 | `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket, and only on this machine |
 | `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
-| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
+| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
 `tests/lib` holds what unit and integration tests share about the contracts. It
@@ -78,7 +79,7 @@ run code beside the credentials.
 it, its shape is a guess.
 
 `src/kit` holds what knows nothing about warrants: `json` (strict parsing),
-`schema` (checks and JSON Schema), `text` (safe terminal output) and `time`. Others use a
+`schema` (checks and JSON Schema), `text` (safe terminal output), `time` and `qr`. Others use a
 module only through its `index.ts`. They become packages of their own when a
 second project needs one. Guard: `layering`.
 
@@ -170,7 +171,7 @@ What a user sees is in the [contract](../contracts/v1/service.md). Behind it, al
   keep a lock out.
 - **Limits count in the service and per name.** Those in `twarrant mcp` only protect the
   process itself: an agent can leave it out.
-- **The operator's two calls never change,** nor does the way to say them. After an
+- **`summary` and `lock` never change,** nor does the way to say them. After an
   update, the new `twarrant lock` still has to stop the old service. An agent instead
   greets with the number of the format, and is told when it doesn't fit.
 - **`unknown` is an answer.** When the connection breaks after a `run`, nobody knows
@@ -265,6 +266,12 @@ chosen while building and can be changed cheaply.
 | The log keeps at least 90 days, and a full share stops that agent's jobs (2026-12-29) | Nobody can push out what was done, not even their own |
 | Refusals are counted per hour (2026-12-29) | An agent decides how many there are |
 | A log that can't be read stops the start (2026-12-29) | Beginning a new one by itself would hide that something is gone |
+| The service starts locked, and an unlock is for agents chosen by name; `--all` takes those with a key at that moment (2026-12-29) | A key that an agent made for itself gives nothing, and is seen |
+| Questions only in a terminal (2026-12-29) | Nobody leaves the password in a script by habit. It is no wall: a program can imitate a terminal |
+| A password of at least 15 characters, no other rule (2026-12-29) | It alone protects the file |
+| Wrong codes cause a pause, wrong passwords never do (2026-12-29) | Whoever causes the pause knows the password. Anybody could cause the other |
+| Every change of the sign-in locks (2026-12-29) | What was given under the old one may have been given by somebody else |
+| A QR code module of our own (2026-12-29) | About 250 lines and no package; compared with the library in npm for 212 texts |
 | `src/cli/` is a folder with one file per command | Commands will grow; small modules are a standing rule |
 | Repository rules are tests over the syntax tree, no linter (*default*) | No extra packages, and a rule can explain itself and prove that it bites |
 | `node:test`, compiled with plain `tsc`, no bundler (*default*) | The packed files map one to one to the sources, which makes them reviewable |
@@ -308,28 +315,57 @@ Open without a deadline: the licence (`private: true` until chosen).
 
 ## Sign-in
 
-Agreed with the owner on 2026-12-29, not built yet:
+What a user sees is in the [contract](../contracts/v1/service.md#the-sign-in). Agreed with the
+owner on 2026-12-29. The terminal is built; the page is [planned](roadmap.md#plans).
 
-- **Two ways, one check.** `twarrant unlock` asks in the terminal, or opens a page that
-  only this computer can reach. The service checks both the same way.
+- **Two ways, one check.** `twarrant unlock` asks in the terminal, and later also on a page
+  that only this computer can reach. The service checks both the same way.
 - **A password and a second factor.** The factor is a code from an authenticator app
   (TOTP), which works in both ways, or a passkey, on the page only.
 - **The second factor is on from the start.** Turning it off takes a valid one, and
   `twarrant status` then says that it is off.
-- **Recovery codes** are shown once at setup, each works once. They are the way back in
-  after a lost phone. So a passkey doesn't need a TOTP: a weaker way that always works
-  would take away what the passkey adds.
+- **Recovery codes** are the way back in after a lost phone. So a passkey doesn't need a
+  TOTP: a weaker way that always works would take away what the passkey adds.
 - **From afar:** over SSH to the machine of the service, and through a private network
   such as WireGuard if there is no other way to it. No port of ours is ever open to
   other machines. The page isn't reached that way, the terminal is.
 
+Behind it, tried on 2026-12-29 with Node 26.15.1 on Windows and 24.16.0 on Linux:
+
+- **A sign-in is an object in the service, not a token.** It belongs to one connection and
+  to one thing, so there is nothing to steal or to replay. At most one exists. A lock ends
+  it, and a check that a lock overtook gives nothing.
+- **Enter opens what was shown.** The service keeps its last offer, with the exact end, and
+  `open` carries nothing. Names are told only after the sign-in.
+- **No hash of the password.** The key from Argon2id opens the seal of the file, or it
+  doesn't. Everything secret is inside, and what must be readable before is bound to it.
+  The key of the vault can go into the same seal.
+- **Argon2id with 128 MiB** takes 0.1 to 0.2 seconds, outside the event loop, so a lock isn't
+  held up. The settings stand in the file and have limits: with absurd ones Linux killed
+  the process.
+- **One attempt at a time.** Two at once could use one code twice, or write an old state
+  over a new one and bring back a recovery code. Attempts of connections that are gone
+  are skipped, so a flood leaves no queue.
+- **A code counts as used once that is on the disk.** A change is written at its very end,
+  so an interruption costs nothing, not even the recovery code that began it.
+- **Two clocks.** Codes go by the clock of the computer, as the phone does. The pause after
+  wrong codes goes by the time that passes, and over a restart by the shorter of both.
+- **A pause only for whoever knows the password.** One after wrong passwords would let any
+  program shut the operator out.
+- **Hide first, then ask.** What is typed between a question and the switch to hidden input
+  was lost on Linux, and could be seen.
+- **Damaged is not wrong and not missing.** A checksum tells it apart, or the operator would
+  look for a password that was right, and anybody could set up anew.
+
 **What it can't do:**
 
-- The second factor guards the unlock, not the file of the vault. Who has a copy of the
-  file and the password needs no code, so the password has to be strong.
-- A prompt can be imitated. A program of the same account that shows a false one gets the
-  password and one fresh code. A passkey is harder to trick. But browsers bind it to a
-  name, and `localhost` belongs to every program on the computer.
+- The second factor guards the unlock, not the file. Who has a copy of the file and the
+  password also has the secret of the codes, so the password has to be strong.
+- In the [simple mode](#local-vault) a program of the same account can get around it: it can
+  replace the file, or stop the service and wait in its place with the operator's key, and
+  the real command hands it the password and a code. A false prompt does the same. A
+  passkey is harder to trick. But browsers bind it to a name, and `localhost` belongs to
+  every program on the computer.
 - Both factors in one password manager are one factor.
 
 ## Local vault
@@ -357,8 +393,8 @@ users this is all they ever need, so nothing in it may depend on sharing.
 | Holds against | secrets in chats, logs, Git and files an agent reads | also an agent that was tricked into attacking the vault |
 | Doesn't hold against | a program of the same account that sets out to get them | an administrator |
 
-  `twarrant status` always names the mode. In both, an unlock needs something no
-  program of the operator's account has: the password and the second factor. **Not tried
+  `twarrant status` always names the mode. In both, an unlock takes the password and the
+  second factor. Only in the protected mode is there no [way around](#sign-in) them. **Not tried
   yet:** whether Windows can run the service under a built-in account through a
   scheduled task, without extra software. That comes before the first real secret.
 

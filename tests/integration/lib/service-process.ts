@@ -8,6 +8,7 @@ import type { TestContext } from 'node:test';
 
 import { commandUnderTest, emptyEnvironment, type Outcome, runOnce, serviceUnderTest } from './executable.ts';
 import { type McpProcess, startMcp } from './mcp-process.ts';
+import { Person } from './person.ts';
 
 export interface ServiceProcess {
   readonly child: ChildProcess;
@@ -23,6 +24,9 @@ export interface Place {
   /** The same with another folder. */
   at(other: string): (...args: string[]) => Outcome;
   service(): ServiceProcess;
+  readonly person: Person;
+  /** A service that serves, with a session for these agents. The first time, the sign-in is set up too. */
+  openFor(...clients: string[]): Promise<ServiceProcess>;
   agent(client: string): McpProcess;
 }
 
@@ -39,13 +43,23 @@ export function place(t: Pick<TestContext, 'after'>, ...clients: string[]): Plac
     rmSync(outer, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   });
   for (const client of clients) assert.equal(twarrant('clients', 'add', client).exitCode, 0);
+  const person = new Person(folder, (typing) => void running.push(typing));
+  const serve = () => {
+    const service = startService(folder);
+    running.push(service);
+    return service;
+  };
   return {
     folder,
     at,
     twarrant,
-    service() {
-      const service = startService(folder);
-      running.push(service);
+    person,
+    service: serve,
+    async openFor(...agents) {
+      const service = serve();
+      assert.match(await service.ready, /serving the demo/);
+      if (person.secret === '') await person.setsUp();
+      await person.unlocks(...agents);
       return service;
     },
     agent(client) {

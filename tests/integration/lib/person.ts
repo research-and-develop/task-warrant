@@ -1,0 +1,92 @@
+/** The operator of one service, at a real terminal, with a phone and a sheet of recovery codes. Shares no code with the product. */
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+
+import { commandUnderTest } from './executable.ts';
+import { inTerminal, type Typing } from './terminal.ts';
+
+export const PASSWORD = 'fünf wörter und noch eins';
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+/** RFC 6238, written a second time. */
+function codeOf(secret: string, step: number): string {
+  const bits = [...secret].map((letter) => LETTERS.indexOf(letter).toString(2).padStart(5, '0')).join('');
+  const key = Uint8Array.from({ length: Math.floor(bits.length / 8) }, (_, index) => Number.parseInt(bits.slice(8 * index, 8 * index + 8), 2));
+  const counter = Buffer.alloc(8);
+  counter.writeUInt32BE(step, 4);
+  const mac = createHmac('sha1', key).update(counter).digest();
+  const number = mac.readUInt32BE((mac.at(-1) ?? 0) % 16) % 2 ** 31;
+  return String(number % 1_000_000).padStart(6, '0');
+}
+
+export class Person {
+  readonly #folder: string;
+  readonly #started: (typing: Typing) => void;
+  password = PASSWORD;
+  secret = '';
+  recovery: string[] = [];
+  #lastStep = 0;
+
+  constructor(folder: string, started: (typing: Typing) => void) {
+    this.#folder = folder;
+    this.#started = started;
+  }
+
+  /** `twarrant` with this folder, in a terminal. */
+  runs(...args: string[]): Typing {
+    const typing = inTerminal(commandUnderTest(), [...args, '--data', this.#folder]);
+    this.#started(typing);
+    return typing;
+  }
+
+  /** One that counts now and was not used yet: of the app as long as there is one, then of the sheet. */
+  code(): string {
+    const now = Math.floor(Date.now() / 30_000);
+    const step = Math.max(now - 1, this.#lastStep + 1);
+    if (step > now + 1) return this.recovery.pop() ?? assert.fail('no code is left');
+    this.#lastStep = step;
+    return codeOf(this.secret, step);
+  }
+
+  async signsIn(typing: Typing, code = this.code()): Promise<void> {
+    await typing.shows('Password:');
+    typing.type(`${this.password}\r`);
+    await typing.shows('recovery code:');
+    typing.type(`${code}\r`);
+  }
+
+  /** From the QR code to the end, for `setup` and for a new phone. */
+  async takesFactor(typing: Typing): Promise<void> {
+    const shown = await typing.shows('that the app shows now:');
+    this.secret = (shown.split('secret there:')[1] ?? '').replaceAll(/\s/g, '').slice(0, 32);
+    assert.match(this.secret, /^[A-Z2-7]{32}$/);
+    this.#lastStep = 0;
+    typing.type(`${this.code()}\r`);
+    this.recovery = (await typing.shows('type one of them:')).match(/[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3}/g) ?? [];
+    assert.equal(this.recovery.length, 8);
+    typing.type(`${this.recovery[0] ?? ''}\r`);
+  }
+
+  async setsUp(): Promise<void> {
+    const typing = this.runs('setup');
+    await typing.shows('New password:');
+    typing.type(`${this.password}\r`);
+    await typing.shows('same again:');
+    typing.type(`${this.password}\r`);
+    await this.takesFactor(typing);
+    const { exitCode, output } = await typing.ended;
+    assert.equal(exitCode, 0, output);
+  }
+
+  /** Signs in and presses Enter. Gives what was shown before that. */
+  async unlocks(...args: string[]): Promise<string> {
+    const typing = this.runs('unlock', ...args);
+    await this.signsIn(typing);
+    const shown = await typing.shows('Enter opens it');
+    typing.type('\r');
+    const { exitCode, output } = await typing.ended;
+    assert.equal(exitCode, 0, output);
+    return shown;
+  }
+}

@@ -42,7 +42,7 @@ describe('a lock', () => {
     target.last.answer();
     await settle();
     await operator.lock();
-    operator.open('never', [warrant()]);
+    operator.open('never', [warrant()], 'code');
     assert.deepEqual([client.run(plan), client.status(job)], [{ status: 'not_found' }, { status: 'not_found' }]);
     assert.equal(target.calls.length, 1);
     assert.equal(operator.view().jobs.length, 1);
@@ -60,7 +60,7 @@ describe('a lock', () => {
   it('happens by itself when the next session opens', () => {
     const { client, operator, target, entries } = setUp();
     const job = started(client);
-    operator.open('never', [warrant()]);
+    operator.open('never', [warrant()], 'code');
     assert.equal(target.last.signal.aborted, true);
     assert.deepEqual(client.status(job), { status: 'not_found' });
     assert.deepEqual(entries.map(({ type }) => type).filter((type) => type.startsWith('session')), ['session-opened', 'session-closed', 'session-opened']);
@@ -81,7 +81,7 @@ describe('a lock', () => {
     assert.equal(client.status(job).status, 'locked');
     assert.equal(target.last.signal.aborted, true);
     assert.ok(operator.view().unrecorded >= 2);
-    assert.throws(() => operator.open('never', [warrant()]), /stays locked/);
+    assert.equal(operator.open('never', [warrant()], 'code'), false);
     assert.equal(client.operations({}).status, 'locked');
   });
 });
@@ -89,7 +89,7 @@ describe('a lock', () => {
 describe('a target that ignores being stopped', () => {
   const stuck = async () => {
     const all = setUp();
-    all.operator.open(START + 50, [warrant()]);
+    all.operator.open(START + 50, [warrant()], 'code');
     started(all.client);
     return all;
   };
@@ -109,7 +109,7 @@ describe('a target that ignores being stopped', () => {
     assert.deepEqual(await late, { unconfirmed: 1 }, 'the end came first');
 
     const replaced = await stuck();
-    replaced.operator.open('never', [warrant()]);
+    replaced.operator.open('never', [warrant()], 'code');
     await replaced.runtime.advance(20);
     assert.deepEqual(await replaced.operator.lock(), { unconfirmed: 1 }, 'another session came first');
     replaced.target.last.answer();
@@ -121,7 +121,7 @@ describe('a target that ignores being stopped', () => {
     const { client, operator, target, other } = setUp();
     started(client);
     started(client);
-    operator.open('never', [warrant(), warrant('agent-02')]);
+    operator.open('never', [warrant(), warrant('agent-02')], 'code');
     assert.deepEqual(client.run(planned(client)), { status: 'busy' });
     assert.equal(other.run(planned(other)).status, 'running', 'only for its own client');
     target.calls[0]?.answer();
@@ -146,10 +146,10 @@ describe('a target that ignores being stopped', () => {
 it('a session that ended by itself is not recorded as locked, also when only a lock notices', async () => {
   for (const close of ['lock', 'open'] as const) {
     const { operator, runtime, entries } = setUp();
-    operator.open(runtime.now() + 50, [warrant()]);
+    operator.open(runtime.now() + 50, [warrant()], 'code');
     await runtime.advance(60);
     if (close === 'lock') await operator.lock();
-    else operator.open('never', [warrant()]);
+    else operator.open('never', [warrant()], 'code');
     const whys = entries.flatMap((entry) => (entry.type === 'session-closed' ? [entry.why] : []));
     assert.deepEqual(whys, ['locked', 'ended'], close);
   }
@@ -188,7 +188,7 @@ it('the clock follows the wall, never goes back, and goes on when the wall is se
 describe('the end', () => {
   it('of a session stops its job and locks', async () => {
     const { client, operator, target, runtime } = setUp();
-    operator.open(START + 50, [warrant()]);
+    operator.open(START + 50, [warrant()], 'code');
     const job = started(client);
     await runtime.advance(49);
     assert.equal(client.status(job).status, 'running');
@@ -202,7 +202,7 @@ describe('the end', () => {
 
   it('of a warrant cancels the job and denies the plan, while the session goes on', async () => {
     const { client, operator, target, runtime } = setUp();
-    operator.open('never', [warrant('agent-01', START + 50)]);
+    operator.open('never', [warrant('agent-01', START + 50)], 'code');
     const [job, plan] = [started(client), planned(client)];
     await runtime.advance(49);
     const answer = client.plan(request());
@@ -220,7 +220,7 @@ describe('the end', () => {
   it('may be far away or never, without a timer that waits for it', async () => {
     for (const end of [START + DAYS_30, 'never'] as const) {
       const { client, operator, target, runtime } = setUp();
-      operator.open(end, [warrant('agent-01', end)]);
+      operator.open(end, [warrant('agent-01', end)], 'code');
       assert.equal(runtime.waiting, 0);
       await runtime.advance(DAYS_30 - 1);
       const job = started(client);
@@ -234,18 +234,18 @@ describe('the end', () => {
 
   it('must be given and lie ahead', () => {
     const { operator, client } = setUp();
-    for (const end of [START, START - 1, Number.NaN, undefined, null] as unknown as End[]) assert.throws(() => operator.open(end, []), /needs an end/);
+    for (const end of [START, START - 1, Number.NaN, undefined, null] as unknown as End[]) assert.throws(() => operator.open(end, [], 'code'), /needs an end/);
     assert.equal(client.operations({}).status, 'ok', 'the open session is untouched');
   });
 
   it('is not undone by a clock that goes back', async () => {
     const { client, operator, runtime } = setUp();
-    operator.open(START + 50, [warrant()]);
+    operator.open(START + 50, [warrant()], 'code');
     await runtime.advance(50);
     assert.equal(client.operations({}).status, 'locked');
     runtime.time = START;
     assert.equal(client.operations({}).status, 'locked');
-    operator.open('never', [warrant('agent-01', START + 60)]);
+    operator.open('never', [warrant('agent-01', START + 60)], 'code');
     await runtime.advance(60);
     assert.deepEqual(client.plan(request()), { status: 'denied' });
     runtime.time = START;
@@ -254,7 +254,7 @@ describe('the end', () => {
 
   it('is not put off by a clock that is set back: time that passes counts', async () => {
     const { client, operator, runtime } = setUp();
-    operator.open(START + 100, [warrant()]);
+    operator.open(START + 100, [warrant()], 'code');
     runtime.time -= 1_000;
     await runtime.advance(99);
     assert.equal(client.operations({}).status, 'ok');
@@ -295,7 +295,7 @@ describe('a client', () => {
     const names = new Set([...Object.keys(client), ...Object.getOwnPropertyNames(Object.getPrototypeOf(client))]);
     assert.deepEqual([...names].sort(), ['cancel', 'constructor', 'operations', 'plan', 'run', 'status']);
     const mine = { ...warrant(), allows: [{ operation: 'host.disk_usage', targets: ['web-01'], arguments: { mount: ['/'] } }] };
-    operator.open('never', [mine]);
+    operator.open('never', [mine], 'code');
     mine.allows[0]?.targets.push('web-02');
     const listed = client.operations({});
     assert.ok(listed.status === 'ok');
@@ -328,7 +328,7 @@ it('a service refuses limits and operations it can not keep apart', () => {
 
 it('a broker that breaks its promise fails the job', async () => {
   const service = createService({ environment: 'test', operations: [diskUsage], broker: { execute: () => Promise.reject(new Error('synthetic-1')) }, journal: new MemoryJournal(9), runtime: new FakeRuntime(), limits: LIMITS });
-  service.operator.open('never', [warrant()]);
+  service.operator.open('never', [warrant()], 'code');
   const client = service.forClient('agent-01');
   const job = started(client);
   await settle();

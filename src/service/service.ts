@@ -1,4 +1,6 @@
 import type { ClientSide } from '../core/jobs/client-side.ts';
+import type { JournalEvent } from '../core/journal/events.ts';
+import type { Factor } from '../core/operator/desk.ts';
 import type { Operation } from '../core/operations/operation.ts';
 import type { End } from '../core/policy/end.ts';
 import type { Warrant } from '../core/policy/warrant.ts';
@@ -20,9 +22,14 @@ export interface ServiceParts {
 
 /** Never hand this to anything an agent can reach. */
 export interface OperatorSide {
-  open(end: End, warrants: readonly Warrant[]): void;
+  /** False: it could not be recorded, and everything is locked. */
+  open(end: End, warrants: readonly Warrant[], factor: Factor): boolean;
   lock(): Promise<LockReport>;
   view(): OperatorView;
+  /** For what happens at the sign-in. False: it was not kept, so it must not happen. */
+  record(event: JournalEvent): boolean;
+  /** The clock that sessions end by. */
+  now(): number;
   /** The last entry of this service, after the lock. */
   noteStop(): void;
 }

@@ -6,7 +6,7 @@ import { asProblem, AuditProblem, MOVE_IT } from './problem.ts';
 
 /** "TWAL", so that another program's file is never taken for a log. */
 const APPLICATION = 0x5457_414c;
-const VERSION = 1;
+const VERSION = 2;
 
 /**
  * `seq` is one running number over all tables: the order, whatever the clock says.
@@ -37,24 +37,43 @@ const TABLES = `
   CREATE TABLE days (day INTEGER PRIMARY KEY, date INTEGER NOT NULL) STRICT;
 `;
 
+/** New in version 2: wrong attempts to sign in, counted, because any program can make as many as it likes. */
+const SIGN_INS = `
+  CREATE TABLE sign_ins (
+    hour INTEGER NOT NULL, reason TEXT NOT NULL,
+    seq INTEGER NOT NULL, day INTEGER NOT NULL, count INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
+    PRIMARY KEY (hour, reason)
+  ) STRICT;
+`;
+
 /** All or none: a start that is killed here must not leave half a log. */
 export function makeTables(database: DatabaseSync): void {
   inTransaction(database, () => {
     database.exec(TABLES);
+    database.exec(SIGN_INS);
     database.exec(`PRAGMA application_id = ${APPLICATION}`);
+    database.exec(`PRAGMA user_version = ${VERSION}`);
+  });
+}
+
+/** Brings a log of version 1 to this one, whole or not at all. */
+export function upgrade(database: DatabaseSync): void {
+  inTransaction(database, () => {
+    database.exec(SIGN_INS);
     database.exec(`PRAGMA user_version = ${VERSION}`);
   });
 }
 
 const counted = object({ n: integer({ min: Number.MIN_SAFE_INTEGER }) });
 
-/** An empty file is a log that was never written to. Anything else that isn't ours is refused. */
-export function kindOf(database: DatabaseSync): 'empty' | 'log' {
+/** An empty file is a log that was never written to. `old`: of version 1, which can still be read. Anything else that isn't ours is refused. */
+export function kindOf(database: DatabaseSync): 'empty' | 'old' | 'log' {
   const { n: tables } = one(database, counted, 'SELECT count(*) AS n FROM sqlite_schema');
   if (tables === 0) return 'empty';
   const { n: application } = one(database, counted, 'SELECT application_id AS n FROM pragma_application_id');
   if (application !== APPLICATION) throw new AuditProblem(`the file of the log is something else. ${MOVE_IT}`);
   const { n: version } = one(database, counted, 'SELECT user_version AS n FROM pragma_user_version');
+  if (version === 1) return 'old';
   if (version !== VERSION) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${VERSION})`);
   return 'log';
 }

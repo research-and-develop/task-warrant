@@ -204,6 +204,62 @@
       "exitCode": 2,
       "stdout": { "equals": "" },
       "stderr": { "matches": "^twarrant audit: [^\\n]*--before[^\\n]*\\n$" }
+    },
+    {
+      "name": "unlock shows its arguments in the usage line",
+      "args": ["unlock", "--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrant unlock \\[agent\\.\\.\\.\\] " },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "unlock asks nobody without a terminal",
+      "args": ["unlock"],
+      "exitCode": 1,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant unlock: [^\\n]*terminal[^\\n]*\\n$" }
+    },
+    {
+      "name": "setup asks nobody without a terminal",
+      "args": ["setup"],
+      "exitCode": 1,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant setup: [^\\n]*terminal[^\\n]*\\n$" }
+    },
+    {
+      "name": "unlock: names or all, not both",
+      "args": ["unlock", "a", "--all"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant unlock: [^\\n]+\\n$" }
+    },
+    {
+      "name": "unlock: how long must be a time",
+      "args": ["unlock", "--for", "8"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant unlock: [^\\n]*--for[^\\n]*\\n$" }
+    },
+    {
+      "name": "unlock: not longer than ten years",
+      "args": ["unlock", "--for", "3651d"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant unlock: [^\\n]*--for[^\\n]*\\n$" }
+    },
+    {
+      "name": "a password is no option",
+      "args": ["unlock", "--password", "x"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant unlock: [^\\n]*--password[^\\n]*\\n$" }
+    },
+    {
+      "name": "second-factor does not guess what to do",
+      "args": ["second-factor"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant second-factor: [^\\n]+\\n$" }
     }
   ]
 }

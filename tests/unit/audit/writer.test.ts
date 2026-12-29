@@ -11,7 +11,7 @@ describe('what was recorded', () => {
   it('is there after a restart, in the order it was written', (t) => {
     const { open, read } = setUp(t);
     const first = open();
-    first.record({ at: START, type: 'session-opened', end: 'never', warrants: ['w-1'] });
+    first.record({ at: START, type: 'session-opened', end: 'never', warrants: ['w-1'], agents: ['a'], factor: 'code' });
     first.record(started('j-1'));
     first.record(refused('web-02'));
     first.record(ended('j-1'));
@@ -22,7 +22,7 @@ describe('what was recorded', () => {
     const time = (ms: number) => `2026-12-29T09:00:00.00${ms}Z`;
     assert.deepEqual(read(), [
       { kind: 'event', at: time(0), event: 'service_started' },
-      { kind: 'event', at: time(0), event: 'session_opened', until: 'never', warrants: ['w-1'] },
+      { kind: 'event', at: time(0), event: 'session_opened', until: 'never', warrants: ['w-1'], agents: ['a'], factor: 'code' },
       {
         ...{ kind: 'job', job_id: 'j-1', plan_id: 'plan-j-1', client: 'a', environment: 'test', operation: 'host.disk_usage', target: 'web-01', warrant: 'w-1' },
         ...{ started: time(0), ended: time(1), status: 'succeeded', problem: null, returned: time(1) },

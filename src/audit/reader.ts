@@ -1,7 +1,7 @@
 /** Reads the log, also while a service writes it, and lets go of it before anybody prints. */
 import { DatabaseSync } from 'node:sqlite';
 
-import { type AuditLine, EVENT_COLUMNS, eventLine, JOB_COLUMNS, jobLine, type Numbered, REFUSAL_COLUMNS, refusalLine } from './lines.ts';
+import { type AuditLine, EVENT_COLUMNS, eventLine, FAILED_COLUMNS, failedLine, JOB_COLUMNS, jobLine, type Numbered, REFUSAL_COLUMNS, refusalLine } from './lines.ts';
 import { guarded, kindOf } from './tables.ts';
 
 export interface AuditQuestion {
@@ -18,7 +18,7 @@ export interface AuditQuestion {
 const BUSY_WAIT_MS = 5_000;
 
 /** The newest at the end. */
-export const readAudit = (file: string, question: AuditQuestion): readonly AuditLine[] => reading(file, (database) => {
+export const readAudit = (file: string, question: AuditQuestion): readonly AuditLine[] => reading(file, (database, isOld) => {
   const { client, unconfirmed, since = 0, before = Number.MAX_SAFE_INTEGER, last } = question;
   const mine = client === undefined ? '' : 'AND client = ?';
   const names = client === undefined ? [] : [client];
@@ -27,6 +27,7 @@ export const readAudit = (file: string, question: AuditQuestion): readonly Audit
   if (!unconfirmed) lines.push(...newest(`SELECT ${REFUSAL_COLUMNS} FROM refusals WHERE last < ? AND last >= ? ${mine}`, refusalLine));
   // An event belongs to no client.
   if (!unconfirmed && client === undefined) lines.push(...newest(`SELECT ${EVENT_COLUMNS} FROM events WHERE at < ? AND at >= ?`, eventLine));
+  if (!unconfirmed && client === undefined && !isOld) lines.push(...newest(`SELECT ${FAILED_COLUMNS} FROM sign_ins WHERE last < ? AND last >= ?`, failedLine));
   return lines.sort((a, b) => a.seq - b.seq).slice(-last).map(({ line }) => line);
 });
 
@@ -34,13 +35,14 @@ export const readAudit = (file: string, question: AuditQuestion): readonly Audit
 export const findInAudit = (file: string, id: string): readonly AuditLine[] =>
   reading(file, (database) => database.prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq LIMIT 1`).all(id, id).map((row) => jobLine(row).line));
 
-function reading(file: string, read: (database: DatabaseSync) => readonly AuditLine[]): readonly AuditLine[] {
+function reading(file: string, read: (database: DatabaseSync, isOld: boolean) => readonly AuditLine[]): readonly AuditLine[] {
   return guarded(() => {
     const database = new DatabaseSync(file, { readOnly: true, timeout: BUSY_WAIT_MS });
     try {
       // One moment for all that is read.
       database.exec('BEGIN');
-      return kindOf(database) === 'empty' ? [] : read(database);
+      const kind = kindOf(database);
+      return kind === 'empty' ? [] : read(database, kind === 'old');
     } finally {
       // An open reader lets the side file of the log grow without an end.
       database.close();

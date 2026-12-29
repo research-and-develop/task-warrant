@@ -44,10 +44,9 @@ TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' TWARRANTD_TEST_COMMAND='["/path/to
 
 ## Real clients
 
-`npm run clients`, after a build, starts a service in a folder of its own, connects
-Claude Code and Codex with it at the same time if they are installed, and checks what
-they send: a report, a cancelled job, a failure, a
-refusal, a job that needs permission, a client that is killed, and whether the audit
+`npm run clients`, after a build, starts a service in a folder of its own, unlocks it as a
+person would, connects Claude Code and Codex with it at the same time if they are
+installed, and checks what they send: a report, a cancelled job, a failure, a refusal, a job that needs permission, a client that is killed, and whether the audit
 log tells the same. It takes about half
 a minute, uses your quota with both, and depends on a model, so it is not part of
 `npm run check`. Run it after a change to the tools or the protocol.
@@ -63,7 +62,8 @@ changes your settings of the clients, and deletes the recordings.
 
 One file in `src/cli/commands/`, one entry in its `index.ts`. A command writes
 only through `CliIo`, which escapes terminal control characters, and returns an
-exit code from `src/cli/exit-code.ts`. Only a command that speaks a protocol uses
+exit code from `src/cli/exit-code.ts`. One that asks a person runs in `withPerson` from
+`src/cli/signing-in.ts`, which gives the terminal back whatever happens. Only a command that speaks a protocol uses
 `Stdio`, the raw bytes. Add the command and its cases to the
 [contract](../contracts/v1/cli.md).
 
@@ -78,6 +78,12 @@ the program is put together, such as `src/demo/index.ts`.
 Tests of the pipe use `tests/unit/local/support.ts`, those of what is said over it
 `tests/unit/link/support.ts`, which joins both ends without one. Every test has a data
 folder of its own and never touches the usual one.
+
+Tests with a question to a person: `tests/integration/lib/person.ts` types into a real
+terminal, through `winpty` from Git for Windows or `script` on Linux, and shares no code with
+the product. `tests/unit/daemon/sign-in.support.ts` answers the same questions without one.
+Each test takes about a second. A code works once, so a person who signs in a third time
+takes a recovery code.
 
 Tests of the audit log use `tests/unit/audit/support.ts`: small limits, a file of their
 own, and a way to change it as another program could.

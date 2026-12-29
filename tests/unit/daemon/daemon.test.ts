@@ -8,25 +8,29 @@ import { systemClock } from '../../../src/cli/clock.ts';
 import { runCommand } from '../../../src/cli/run-command.ts';
 import { connectAs } from '../../../src/cli/service.ts';
 import { daemonCommand } from '../../../src/daemon/command.ts';
+import type { OperatorDesk } from '../../../src/core/operator/desk.ts';
 import { createDemo } from '../../../src/demo/index.ts';
 import { createAgentEnd, FORMAT, Quota, serveOperator } from '../../../src/link/index.ts';
 import { addKey, connect, type DataFolder, ensureOperatorKey, identityOf, listen, removeKey } from '../../../src/local/index.ts';
 import { bufferIo, printing } from '../cli/buffer-io.ts';
 import { ON_WINDOWS, until } from '../local/support.ts';
-import { agentOf, disk, nobody, setUp, start, twarrant } from './support.ts';
+import { agentOf, disk, nobody, openFor, setUp, start, twarrant } from './support.ts';
+
+const NOT_SET_UP = 'sign-in      not set up: run "twarrant setup"';
+const unused = { open: () => assert.fail('nobody opens'), record: () => assert.fail('nobody records'), now: () => Date.now() };
 
 describe('its life', () => {
-  it('says whom it serves, then nothing, and locks and says so when it is told to stop', async (t) => {
+  it('says that it serves and what comes next, then nothing, and locks and says so when it is told to stop', async (t) => {
     const folder = setUp('a', 'b');
     const { io, process, exitCode } = await start(t, folder);
-    assert.match(io.stdout[0] ?? '', /to a, b\./);
+    assert.match(io.stdout.join('\n'), /serving the demo environment, locked\..*\n.*twarrant setup$/);
     const agent = agentOf(t, folder, 'a');
     const plan = await agent.plan(disk('slow-01'));
     assert.equal((await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' })).status, 'running');
-    assert.equal(io.stdout.length, 1);
+    assert.equal(io.stdout.length, 2);
     process.stop();
     assert.equal(await exitCode, 0);
-    assert.deepEqual([io.stdout.slice(1), io.stderr], [['twarrantd: locked and stopped'], []]);
+    assert.deepEqual([io.stdout.slice(2), io.stderr], [['twarrantd: locked and stopped'], []]);
     assert.equal(existsSync(path.join(folder.path, 'service.sock')), false);
     assert.deepEqual(await agent.operations({}), { status: 'unavailable', reason: 'not_running' });
   });
@@ -50,9 +54,9 @@ describe('its life', () => {
     const folder = setUp('a');
     const order: string[] = [];
     const agent = agentOf(t, folder, 'a');
-    const { process, exitCode } = await start(t, folder, (clients) => {
-      const demo = createDemo(clients);
-      return { ...demo, operator: { open: () => assert.fail('nobody opens'), noteStop: () => { order.push('stop'); }, view: () => demo.operator.view(), lock: async () => { order.push(`lock ${(await agent.operations({})).status}`); return demo.operator.lock(); } } };
+    const { process, exitCode } = await start(t, folder, (...parts) => {
+      const demo = openFor(folder)(...parts);
+      return { ...demo, operator: { ...unused, noteStop: () => { order.push('stop'); }, view: () => demo.operator.view(), lock: async () => { order.push(`lock ${(await agent.operations({})).status}`); return demo.operator.lock(); } } };
     });
     process.stop();
     await exitCode;
@@ -103,11 +107,11 @@ describe('the commands', () => {
     const job = await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
     const open = await twarrant(folder, 'status');
     assert.deepEqual([open.exitCode, open.err], [0, []]);
-    assert.match(open.out.join('\n'), /^session +open, until \d{4}-\d\d-\d\dT[\d:.]+Z\nagents +1 connected\njobs +1 running$/);
+    assert.match(open.out.join('\n'), /^session +open, until \d{4}-\d\d-\d\dT[\d:.]+Z\nsign-in +not set up[^\n]+\nagents +1 connected\njobs +1 running$/);
     for (const name of ['secret-name', 'slow-01', 'host.disk_usage', 'job_id' in job ? job.job_id : assert.fail()]) assert.equal(open.out.join().includes(name), false, name);
 
     assert.deepEqual(await twarrant(folder, 'lock'), { exitCode: 0, out: ['locked'], err: [] });
-    assert.deepEqual((await twarrant(folder, 'status')).out, ['session      locked', 'agents       1 connected', 'jobs         0 running']);
+    assert.deepEqual((await twarrant(folder, 'status')).out, ['session      locked', NOT_SET_UP, 'agents       1 connected', 'jobs         0 running']);
     assert.deepEqual(await agent.status({ job_id: 'job_id' in job ? job.job_id : '' }, nobody), { status: 'locked' });
     assert.deepEqual(await twarrant(folder, 'lock'), { exitCode: 0, out: ['locked'], err: [] }, 'again is fine');
   });
@@ -115,12 +119,12 @@ describe('the commands', () => {
   it('all say how many jobs never confirmed that they stopped', async (t) => {
     const folder = setUp();
     const job = { status: 'cancelled', cleanup: 'unconfirmed' };
-    const { io, process, exitCode } = await start(t, folder, (clients) => {
-      const demo = createDemo(clients);
+    const { io, process, exitCode } = await start(t, folder, (...parts) => {
+      const demo = createDemo(...parts);
       const view = () => ({ ...demo.operator.view(), jobs: [job, job, { ...job, cleanup: 'confirmed' }] as never, unrecorded: 7, logFull: 3 });
-      return { ...demo, operator: { open: () => assert.fail('nobody opens'), noteStop: () => {}, view, lock: () => Promise.resolve({ unconfirmed: 2 }) } };
+      return { ...demo, operator: { ...unused, noteStop: () => {}, view, lock: () => Promise.resolve({ unconfirmed: 2 }) } };
     });
-    assert.deepEqual((await twarrant(folder, 'status')).out.slice(2).map((line) => line.slice(0, 14).trim()), ['jobs         0', 'unconfirmed  2', 'unrecorded   7', 'log full     f']);
+    assert.deepEqual((await twarrant(folder, 'status')).out.slice(3).map((line) => line.slice(0, 14).trim()), ['jobs         0', 'unconfirmed  2', 'unrecorded   7', 'log full     f']);
     const locked = await twarrant(folder, 'lock');
     assert.deepEqual([locked.exitCode, locked.out], [0, ['locked']]);
     assert.match(locked.err.join(), /^twarrant lock: 2 jobs did not confirm/);
@@ -132,9 +136,9 @@ describe('the commands', () => {
   it('status says when the service is of another version', async (t) => {
     const folder = setUp();
     ensureOperatorKey(folder);
-    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, format: FORMAT + 1 }) as const;
+    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', format: FORMAT + 1 }) as const;
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
-    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail }));
+    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail }, {} as OperatorDesk));
     t.after(() => listener.close());
     assert.match((await twarrant(folder, 'status')).out.join('\n'), /different versions: restart/);
   });

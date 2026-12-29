@@ -14,6 +14,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { type Client, CLIENTS } from './lib/mcp-clients.ts';
 import { CASES, type Entry, isWaiting, NOTHING_RUNS, readRecording, remarks, type Verdict } from './lib/mcp-recording.ts';
 import { ROOT } from './lib/paths.ts';
+import { Person } from '../tests/integration/lib/person.ts';
 
 const CONVERSATION_MS = 150_000;
 const GONE_MS = 10_000;
@@ -143,10 +144,18 @@ async function startService(): Promise<ChildProcess> {
   return service;
 }
 
+/** As the operator does it, in a real terminal. */
+async function unlock(): Promise<void> {
+  const person = new Person(DATA, () => {});
+  await person.setsUp();
+  await person.unlocks('--all');
+}
+
 let service: ChildProcess | null = null;
 try {
   if (!existsSync(TWARRANT)) throw new Error('dist/ is missing: run "npm run build" first');
   service = await startService();
+  await unlock();
   await Promise.all(CLIENTS.map(check));
   for (const client of CLIENTS) if (client.find() !== null) report(client, 'the audit log tells the same', loggedAll(client));
   console.log(execFileSync(process.execPath, [TWARRANT, 'status', '--data', DATA], { encoding: 'utf8' }).trim().replaceAll(/^/gm, '     service: '));

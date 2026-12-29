@@ -13,10 +13,11 @@ The files in the folder are not part of the contract; what `--json` prints is.
 - **Every refusal, counted:** per client, hour, call, reason, operation and target. After 100
   different ones with an operation and a target, new ones of that client in that hour are
   counted without these two. After a power cut, the last moments can be missing.
-- **When the service** started and stopped, and when a session opened and closed. A lock
-  never waits until it is recorded.
+- **When the service** started and stopped, and when a session opened and closed, for whom and
+  with which factor. A lock never waits until it is recorded.
+- **Every change of the sign-in, before it is done,** and wrong attempts, counted per hour.
 - **How much is missing:** entries that couldn't be written are counted per hour.
-- **Never** arguments, results, secrets or the text of an error.
+- **Never** arguments, results, passwords, codes, other secrets or the text of an error.
 
 **For how long.** Refusals and events for at least 90 days on which something was recorded.
 Jobs longer: up to 1,000,000 per client, of which the oldest goes when a new one needs its
@@ -25,7 +26,8 @@ and `twarrant status` says so once it has tried.
 
 **Beginning a new log:** stop the service and move the folder `audit`, always whole, into
 another folder. `twarrant audit --data <that folder>` reads it there. A service doesn't
-start with a log that is damaged, of another version or not a log at all.
+start with a log that is damaged, of a later version or not a log at all. It brings one of an
+earlier version to its own; `twarrant audit` reads both.
 
 ## Reading it
 
@@ -76,6 +78,8 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 | `event` | Besides |
 | --- | --- |
 | `service_started`, `service_stopped` | nothing. A start without a stop before it: the service was killed |
-| `session_opened` | `until`, a time or `never`; `warrants`, a list of their ids |
+| `session_opened` | `until`, a time or `never`; `warrants`, a list of their ids; `agents`, a list of names; `factor`: `code`, `recovery_code` or `none`. The last two are null in a log from before there was a sign-in |
 | `session_closed` | `why`: `locked` or `ended` |
 | `entries_lost` | `count` |
+| `sign_in_changed` | `what`: `set_up`, `password`, `second_factor_new`, `second_factor_off`, or `not_saved` when the change before it was not kept after all |
+| `sign_in_failed` | `reason`: `wrong_password`, or `wrong_code` with the right password; `count`, `first`. `at` is the last one |

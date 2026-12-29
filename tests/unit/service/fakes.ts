@@ -49,6 +49,11 @@ export class FakeRuntime implements Runtime {
     return this.#timers.length;
   }
 
+  /** Whether something is due so soon. */
+  isDueWithin(ms: number): boolean {
+    return this.#timers.some(({ at }) => at <= this.#elapsed + ms);
+  }
+
   /** Moves the time and runs what is due, in order. */
   async advance(ms: number): Promise<void> {
     const end = this.#elapsed + ms;
@@ -120,7 +125,7 @@ export function setUp({ limits = {}, record }: { readonly limits?: Partial<Limit
     limits: { ...LIMITS, ...limits },
   });
   const { operator } = service;
-  operator.open('never', [warrant('agent-01'), warrant('agent-02')]);
+  operator.open('never', [warrant('agent-01'), warrant('agent-02')], 'code');
   return { runtime, target, entries, service, operator, client: service.forClient('agent-01'), other: service.forClient('agent-02') };
 }
 

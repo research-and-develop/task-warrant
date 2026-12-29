@@ -47,6 +47,7 @@
 !/tests/**/
 !/tests/**/*.ts
 !/tests/fixtures/**/*.json
+!/tests/fixtures/**/*.sql
 !/scripts/
 !/scripts/**/
 !/scripts/**/*.ts

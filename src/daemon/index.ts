@@ -10,7 +10,7 @@ if (problem === null) {
     // Ctrl+C, a polite kill, a closed terminal, and Ctrl+Break on Windows.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, run);
   });
-  process.exitCode = await runCommand(command.name, command, process.argv.slice(2), { io: processIo, stdio: stdioOf(process) });
+  process.exitCode = await runCommand(command.name, command, process.argv.slice(2), { io: processIo, stdio: stdioOf(process), terminal: () => null });
 } else {
   processIo.err(problem);
   process.exitCode = 1;

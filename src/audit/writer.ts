@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { JournalEntry } from '../core/journal/events.ts';
 import { integer, object, string } from '../kit/schema/index.ts';
 import { AuditProblem, MOVE_IT } from './problem.ts';
-import { all, guarded, inTransaction, kindOf, makeTables, one } from './tables.ts';
+import { all, guarded, inTransaction, kindOf, makeTables, one, upgrade } from './tables.ts';
 
 export interface AuditLimits {
   /** Per client. The oldest makes room once it is old enough; until then the client starts no more. */
@@ -30,6 +30,8 @@ type Of<T extends JournalEntry['type']> = Extract<JournalEntry, { readonly type:
 const number = integer({ min: 0 });
 const count = object({ n: number });
 
+const isCounted = ({ type }: JournalEntry): boolean => type === 'refused' || type === 'sign-in-failed';
+
 /** Fulfils the service's port for a journal. Only the process that has claimed the folder may open it. */
 export class AuditLog {
   readonly #database: DatabaseSync;
@@ -46,7 +48,7 @@ export class AuditLog {
     this.#limits = limits;
     const share = object({ client: string({ maxLength: 100, pattern: '^', description: 'a client' }), n: number });
     this.#jobs = new Map(all(database, share, 'SELECT client, count(*) AS n FROM jobs GROUP BY client').map(({ client, n }) => [client, n]));
-    this.#seq = one(database, count, 'SELECT max(ifnull((SELECT max(seq) FROM jobs), 0), ifnull((SELECT max(seq) FROM refusals), 0), ifnull((SELECT max(seq) FROM events), 0)) AS n').n;
+    this.#seq = one(database, count, 'SELECT max(ifnull((SELECT max(seq) FROM jobs), 0), ifnull((SELECT max(seq) FROM refusals), 0), ifnull((SELECT max(seq) FROM events), 0), ifnull((SELECT max(seq) FROM sign_ins), 0)) AS n').n;
     const [latest] = all(database, object({ day: number, date: number }), 'SELECT day, date FROM days ORDER BY day DESC LIMIT 1');
     this.#day = latest?.day ?? 0;
     this.#date = latest?.date ?? 0;
@@ -54,7 +56,7 @@ export class AuditLog {
 
   record(entry: JournalEntry): 'kept' | 'full' {
     // Counting may lose its last moments in a power cut. For all else the disk confirms first.
-    this.#database.exec(`PRAGMA synchronous = ${entry.type === 'refused' ? 'NORMAL' : 'FULL'}`);
+    this.#database.exec(`PRAGMA synchronous = ${isCounted(entry) ? 'NORMAL' : 'FULL'}`);
     // Nothing is left that waiting could hold up, and the ends that are still owed come right after it.
     if (entry.type === 'service-stopped') this.#database.exec(`PRAGMA busy_timeout = ${WAIT_MS}`);
     const makesRoom = entry.type === 'job-started' && (this.#jobs.get(entry.client) ?? 0) >= this.#limits.jobs;
@@ -86,7 +88,7 @@ export class AuditLog {
   }
 
   #removeOld(upTo: number): void {
-    for (const table of ['refusals', 'events', 'days']) {
+    for (const table of ['refusals', 'events', 'sign_ins', 'days']) {
       this.#run(`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE day <= ? LIMIT ${REMOVED_AT_ONCE})`, upTo);
     }
   }
@@ -113,7 +115,17 @@ export class AuditLog {
         this.#countLost(entry, seq, day);
         return;
       case 'session-opened':
-        this.#event(entry, seq, day, { end: entry.end, warrants: entry.warrants });
+        this.#event(entry, seq, day, { end: entry.end, warrants: entry.warrants, agents: entry.agents, factor: entry.factor });
+        return;
+      case 'sign-in-changed':
+        this.#event(entry, seq, day, { what: entry.what });
+        return;
+      case 'sign-in-failed':
+        this.#run(
+          `INSERT INTO sign_ins (hour, reason, seq, day, count, first, last) VALUES (?, ?, ?, ?, 1, ?, ?)
+           ON CONFLICT DO UPDATE SET count = count + 1, last = excluded.last, seq = excluded.seq, day = excluded.day`,
+          ...[Math.floor(entry.at / HOUR), entry.reason, seq, day, entry.at, entry.at],
+        );
         return;
       case 'session-closed':
         this.#event(entry, seq, day, { why: entry.why });
@@ -168,6 +180,8 @@ export function openAuditLog(file: string, at: number, limits: AuditLimits = AUD
       if (kind === 'empty') makeTables(database);
       const check = one(database, object({ quick_check: string({ maxLength: 10_000, pattern: '^', description: 'a result' }) }), 'PRAGMA quick_check(1)').quick_check;
       if (check !== 'ok') throw new AuditProblem(`the log is damaged. ${MOVE_IT}`);
+      // After the check: a damaged log is left as it is.
+      if (kind === 'old') upgrade(database);
       database.exec(`PRAGMA journal_size_limit = ${SIDE_FILE_BYTES}`);
       const log = new AuditLog(database, limits);
       log.record({ at, type: 'service-started' });

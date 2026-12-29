@@ -1,18 +1,22 @@
 import type { CliCommand } from './command.ts';
 import type { CliIo } from './io.ts';
 
+/** Where the name of an option doesn't say what to write there. */
+const VALUES: Readonly<Record<string, string>> = { data: 'folder', for: 'time', since: 'time', before: 'time', last: 'number', client: 'name' };
+
 export function printUsage(io: CliIo, commands: readonly CliCommand[]): void {
   io.out('TaskWarrant: time-limited grants for AI agents that run scripts against infrastructure');
   io.out('');
   io.out('usage: twarrant <command> [options]');
   io.out('');
-  for (const command of commands) io.out(`  ${command.name.padEnd(10)} ${command.summary}`);
+  const width = Math.max(...commands.map(({ name }) => name.length), '--help'.length);
+  for (const command of commands) io.out(`  ${command.name.padEnd(width)}  ${command.summary}`);
   io.out('');
-  io.out('  --help     show this help, or the help of a command');
+  io.out(`  ${'--help'.padEnd(width)}  show this help, or the help of a command`);
 }
 
 export function printCommandUsage(io: CliIo, title: string, command: CliCommand): void {
-  const options = Object.entries(command.options).map(([name, { type }]) => ` [--${name}${type === 'string' ? ` <${name}>` : ''}]`);
+  const options = Object.entries(command.options).map(([name, { type }]) => ` [--${name}${type === 'string' ? ` <${VALUES[name] ?? name}>` : ''}]`);
   io.out(`usage: ${title}${command.takes === undefined ? '' : ` ${command.takes}`}${options.join('')}`);
   io.out('');
   io.out(`  ${command.summary}`);

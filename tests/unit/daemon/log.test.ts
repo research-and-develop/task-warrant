@@ -7,11 +7,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { it } from 'node:test';
 
 import { readAudit } from '../../../src/audit/index.ts';
-import { createDemo } from '../../../src/demo/index.ts';
 import { addressOf } from '../../../src/local/address.ts';
 import type { DataFolder } from '../../../src/local/index.ts';
 import { ON_WINDOWS } from '../local/support.ts';
-import { agentOf, disk, setUp, start, twarrant } from './support.ts';
+import { agentOf, disk, openFor, setUp, start, twarrant } from './support.ts';
 
 const fileOf = (folder: DataFolder) => path.join(folder.path, 'audit', 'log.db');
 const jobsIn = (folder: DataFolder) => readAudit(fileOf(folder), { unconfirmed: false, last: 99 }).filter(({ kind }) => kind === 'job').length;
@@ -54,7 +53,7 @@ it('a start that fails after the log was opened does not look like a kill', asyn
     } else {
       mkdirSync(path.join(folder.path, 'service.sock', 'in-the-way'), { recursive: true });
     }
-    return createDemo(...parts);
+    return openFor(folder)(...parts);
   });
   assert.equal(await exitCode, 1);
   const events = readAudit(fileOf(folder), { unconfirmed: false, last: 99 }).map((line) => (line.kind === 'event' ? line.event : line.kind));

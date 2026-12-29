@@ -1,5 +1,5 @@
 import { waitingSide } from '../../core/jobs/waiting.ts';
-import { createDemo, DEMO_CLIENT } from '../../demo/index.ts';
+import { DEMO_CLIENT, openDemo } from '../../demo/index.ts';
 import { createAgentEnd } from '../../link/index.ts';
 import { identityOf, isClientName } from '../../local/index.ts';
 import { systemClock } from '../clock.ts';
@@ -11,7 +11,7 @@ import { connectAs } from '../service.ts';
 
 /** A demo of its own, in this process. It ends with its one agent. */
 function ownDemo(): Served {
-  const demo = createDemo();
+  const demo = openDemo();
   return { agent: waitingSide(demo.forClient(DEMO_CLIENT), systemClock), leave: () => demo.operator.lock() };
 }
 

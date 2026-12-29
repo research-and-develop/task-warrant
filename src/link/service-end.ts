@@ -1,6 +1,8 @@
 /** The service's end of one connection: reads calls, passes them on and sends the answers. */
 import type { AgentSide, NotReached, NotReachedReason } from '../core/jobs/agent-side.ts';
+import type { DeskCall, OperatorDesk } from '../core/operator/desk.ts';
 import type { TypeOf } from '../kit/schema/index.ts';
+import { deskInputs } from './desk-words.ts';
 import { FORMAT, greeting, request, withdrawal } from './format.ts';
 import { type Bytes, type BytesEvents, Lines } from './lines.ts';
 import type { LockAnswer, Summary } from './operator-answers.ts';
@@ -19,7 +21,7 @@ export interface Caller {
   readonly quota: Quota;
 }
 
-/** Everything the operator can ask over the pipe. Anything that gives something away has to wait for the sign-in. */
+/** What the operator can ask without a sign-in. Anything that gives something away is at the desk, and waits for one. */
 export interface OperatorCalls {
   summary(): Summary;
   lock(): Promise<LockAnswer>;
@@ -35,11 +37,26 @@ export const serveAgent = (bytes: Bytes, caller: Caller, agent: AgentSide): Byte
     ['cancel', (input) => agent.cancel(input)],
   ]));
 
-export const serveOperator = (bytes: Bytes, caller: Caller, operator: OperatorCalls): BytesEvents =>
+/** `desk` belongs to this one connection. */
+export const serveOperator = (bytes: Bytes, caller: Caller, operator: OperatorCalls, desk: OperatorDesk): BytesEvents =>
   new ServiceEnd(bytes, caller, false, new Map<string, Call>([
     ['summary', async () => operator.summary()],
     ['lock', () => operator.lock()],
+    ...atDesk(desk),
   ]));
+
+function atDesk(desk: OperatorDesk): readonly (readonly [string, Call])[] {
+  const call = <C extends DeskCall>(name: C): readonly [string, Call] => [
+    name,
+    async (input) => {
+      const asked = deskInputs[name].parse(input);
+      // Our own commands never send such a thing. It ends the connection.
+      if (!asked.ok) throw new Error('not an input');
+      return desk[name](asked.value);
+    },
+  ];
+  return [call('sign_in'), call('offer'), call('open'), call('set_up'), call('new_factor'), call('confirm_app'), call('confirm_recovery'), call('factor_off'), call('password')];
+}
 
 /** Says why and closes. */
 export function turnAway(bytes: Bytes, reason: NotReachedReason): BytesEvents {

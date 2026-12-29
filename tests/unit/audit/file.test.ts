@@ -14,7 +14,7 @@ describe('a file that can not be used stops the start and the reader, and stays 
   const cases: readonly [name: string, spoil: (set: ReturnType<typeof setUp>) => void, says: RegExp][] = [
     ['another kind of file', ({ file }) => { writeFileSync(file, texts); }, /damaged/],
     ['the database of another program', ({ tamper }) => { tamper('CREATE TABLE theirs (x)'); }, /something else/],
-    ['a newer version', ({ open, tamper }) => { open().close(); tamper('PRAGMA user_version = 2'); }, /another version/],
+    ['a newer version', ({ open, tamper }) => { open().close(); tamper('PRAGMA user_version = 3'); }, /another version/],
     ['half of it gone', ({ open, file }) => {
       const log = open();
       for (let n = 0; n < 200; n++) log.record(started(`${n}`, START, `c-${n}`));

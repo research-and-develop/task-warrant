@@ -12,14 +12,17 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant version` | the version and nothing else, on one line |
 | `twarrant mcp --client <name>` | an [MCP server](mcp.md) for one client, until that client goes, connected with the [service](service.md) |
 | `twarrant mcp --environment demo` | the same without a service, for trying it: a demo in its own process |
+| `twarrant setup` | after some questions, the [sign-in](service.md#the-sign-in) of the operator |
+| `twarrant unlock [agent...]` | after some questions, for whom the [service](service.md#unlocking) is open, and until when |
 | `twarrant status` | whether the [service](service.md) is open, and how much is going on |
 | `twarrant lock` | `locked`, once it is |
 | `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
+| `twarrant password`, `second-factor new`, `second-factor off` | after some questions, that the [sign-in](service.md#the-sign-in) was changed |
 | `twarrant clients add <name>`, `remove <name>`, `list` | which agents have a [key](service.md#agents) |
 | `twarrant <command> --help`, `-h` | the usage of that command; the command does not run |
 
-All of these work offline and without configuration. `status` and `lock` need a running
-service. `--data <folder>`, for all that use a service, names its folder by a full path;
+All of these work offline and without configuration. `status`, `lock` and all that ask
+questions need a running service. `--data <folder>`, for all that use a service, names its folder by a full path;
 left out, it is `.taskwarrant` in the user's home.
 
 ## Exit codes
@@ -34,6 +37,7 @@ left out, it is `.taskwarrant` in the user's home.
 
 - Results go to stdout, problems to stderr. On exit codes 1 and 2 stdout is empty,
   except that `mcp` may have answered before it failed with 1.
+- Questions go to the terminal, and what is typed as a password or a code is never shown.
 - An error is one line that starts with `twarrant`. An unexpected failure says
   `INTERNAL` and never repeats the underlying error's text.
 - Text from outside (arguments, later also targets and scripts) is never printed

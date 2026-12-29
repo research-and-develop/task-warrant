@@ -1,0 +1,30 @@
+/** Somebody at a terminal who answers each question as the test says. */
+import assert from 'node:assert/strict';
+
+import type { Terminal } from '../../../src/cli/terminal.ts';
+
+type Answer = string | null | (() => string | null | Promise<string | null>);
+
+export function scriptedPerson(answers: readonly (readonly [question: RegExp, answer: Answer])[], size = { rows: 40, columns: 120 }) {
+  const left = [...answers];
+  const seen: string[] = [];
+  /** What could be scrolled back to later. */
+  const kept: string[] = [];
+  const state = { isOpen: false, isAside: false };
+  const terminal: Terminal = {
+    ...size,
+    interrupted: new Promise(() => {}),
+    say: (line) => { seen.push(line); if (!state.isAside) kept.push(line); },
+    async ask(question, how) {
+      const [expected, answer] = left.shift() ?? assert.fail(`nobody expected: ${question}\n${seen.join('\n')}`);
+      assert.match(question, expected, seen.join('\n'));
+      seen.push(`${question}${how ?? ''}`);
+      return typeof answer === 'function' ? answer() : answer;
+    },
+    draw: (picture) => { seen.push(...picture); },
+    aside: () => { state.isAside = true; },
+    back: () => { state.isAside = false; },
+    close: () => { state.isOpen = state.isAside = false; },
+  };
+  return { seen, kept, state, left, open: () => { state.isOpen = true; return terminal; } };
+}

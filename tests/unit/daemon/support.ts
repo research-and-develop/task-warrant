@@ -5,18 +5,26 @@ import { systemClock } from '../../../src/cli/clock.ts';
 import { main } from '../../../src/cli/main.ts';
 import { runCommand } from '../../../src/cli/run-command.ts';
 import { daemonCommand } from '../../../src/daemon/command.ts';
-import type { createDemo } from '../../../src/demo/index.ts';
+import { createDemo } from '../../../src/demo/index.ts';
 import { createAgentEnd } from '../../../src/link/index.ts';
-import { addKey, connect, type DataFolder, identityOf } from '../../../src/local/index.ts';
+import { addKey, connect, type DataFolder, identityOf, listClients } from '../../../src/local/index.ts';
 import { bufferIo, printing } from '../cli/buffer-io.ts';
 import { temporaryFolder, until } from '../local/support.ts';
 
-export async function start(t: Pick<TestContext, 'after'>, folder: DataFolder, create?: typeof createDemo) {
+/** Open for everybody who has a key, as if somebody had unlocked it. */
+export const openFor = (folder: DataFolder): typeof createDemo => (...parts) => {
+  const demo = createDemo(...parts);
+  const end = demo.operator.now() + 3_600_000;
+  demo.operator.open(end, demo.warrantsFor(listClients(folder), end), 'code');
+  return demo;
+};
+
+export async function start(t: Pick<TestContext, 'after'>, folder: DataFolder, create = openFor(folder)) {
   const io = bufferIo();
   const process = { stop: () => {}, uncaught: () => {}, kills: 0 };
   const command = daemonCommand((run) => { process.stop = run; }, create);
   const stdio = { ...printing(io).stdio, onUncaught: (run: () => void) => { process.uncaught = run; }, kill: () => { process.kills += 1; } };
-  const exitCode = runCommand('twarrantd', command, ['--environment', 'demo', '--data', folder.path], { io, stdio });
+  const exitCode = runCommand('twarrantd', command, ['--environment', 'demo', '--data', folder.path], { io, stdio, terminal: () => null });
   t.after(async () => { process.stop(); await exitCode; });
   const ended = { is: false };
   void exitCode.then(() => { ended.is = true; });

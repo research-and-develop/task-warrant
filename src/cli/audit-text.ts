@@ -3,6 +3,15 @@ import type { AuditLine } from '../audit/index.ts';
 
 type Kind<K extends AuditLine['kind']> = Extract<AuditLine, { readonly kind: K }>;
 
+const FACTOR = { code: 'signed in with a code', recovery_code: 'signed in with a RECOVERY CODE', none: 'without a second factor' } as const;
+const CHANGED: Readonly<Record<string, string>> = {
+  set_up: 'sign-in set up',
+  password: 'password changed',
+  second_factor_new: 'new second factor and recovery codes',
+  second_factor_off: 'second factor turned OFF',
+  not_saved: 'the change of the sign-in before this was not kept',
+};
+
 const words = (text: string): string => text.replaceAll('_', ' ');
 
 export function auditText(line: AuditLine): string {
@@ -31,7 +40,11 @@ function refusal({ call, reason, operation, target, count, first }: Kind<'refusa
 function event(line: Kind<'event'>): string {
   switch (line.event) {
     case 'session_opened':
-      return `session opened, ${line.until === 'never' ? 'without an end' : `until ${line.until}`}, warrants: ${line.warrants.join(', ') || 'none'}`;
+      return `session opened for ${(line.agents ?? line.warrants).join(', ') || 'nobody'}, ${line.until === 'never' ? 'without an end' : `until ${line.until}`}${line.factor === null ? '' : `, ${FACTOR[line.factor]}`}`;
+    case 'sign_in_changed':
+      return CHANGED[line.what] ?? `sign-in changed: ${words(line.what)}`;
+    case 'sign_in_failed':
+      return `sign-in refused: ${line.reason === 'wrong_code' ? 'wrong code WITH THE RIGHT PASSWORD' : 'wrong password'}${line.count === 1 ? '' : `, ${line.count} times since ${line.first}`}`;
     case 'session_closed':
       return `session ${line.why === 'locked' ? 'locked' : 'ended by itself'}`;
     case 'entries_lost':

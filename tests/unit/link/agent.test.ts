@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { systemClock } from '../../../src/cli/clock.ts';
 import type { AgentSide } from '../../../src/core/jobs/agent-side.ts';
 import { waitingSide } from '../../../src/core/jobs/waiting.ts';
-import { createDemo, DEMO_CLIENT } from '../../../src/demo/index.ts';
+import { openDemo, DEMO_CLIENT } from '../../../src/demo/index.ts';
 import { type Connect, createAgentEnd, Quota, serveAgent, turnAway } from '../../../src/link/index.ts';
 import { type Ask, jobsCases, runJobsCase } from '../../lib/jobs-cases.ts';
 import type { JsonObject } from '../../lib/matching.ts';
@@ -29,7 +29,7 @@ function setUp({ limits = PLENTY, side }: { limits?: typeof PLENTY; side?: Parti
 describe('jobs contract v1, through both ends', () => {
   for (const jobsCase of jobsCases()) {
     it(jobsCase.name, async () => {
-      const demo = createDemo();
+      const demo = openDemo();
       const side = waitingSide(demo.forClient(DEMO_CLIENT), systemClock);
       const { connect, wires } = inMemory((bytes) => serveAgent(bytes, { quota: new Quota(PLENTY, () => 0), isWelcome: () => true }, side));
       const agent = createAgentEnd(connect, systemClock);

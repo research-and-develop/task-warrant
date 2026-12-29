@@ -12,7 +12,7 @@ const add: Action = (name, data, io) => {
     return EXIT.failed;
   }
   io.out(`${name} has a key now. Its MCP server is: twarrant mcp --client ${name}`);
-  io.out('If twarrantd is running, start it again: the demo serves only agents that had a key when it started.');
+  io.out(`It can do nothing until you say so: twarrant unlock ${name}`);
   return EXIT.ok;
 };
 

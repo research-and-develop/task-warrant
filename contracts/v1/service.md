@@ -4,7 +4,9 @@
 account on one machine. Any implementation must pass
 [`tests/fixtures/v1/twarrantd.json`](../../tests/fixtures/v1/twarrantd.json), written like
 the [fixture of `twarrant`](cli.md#fixture-format), and
-[`tests/integration/service.contract.test.ts`](../../tests/integration/service.contract.test.ts).
+[`tests/integration/service.contract.test.ts`](../../tests/integration/service.contract.test.ts)
+and [`sign-in.contract.test.ts`](../../tests/integration/sign-in.contract.test.ts), which types
+into a real terminal.
 
 ## Running it
 
@@ -15,9 +17,9 @@ and rules for [output](cli.md#output) are those of `twarrant`.
 
 - **One service per folder.** A second one exits with 1 and changes nothing. After a
   crash or a kill it can simply be started again.
-- **Only the [audit log](audit.md) survives a restart:** plans, jobs and the session are gone. The demo opens a
-  new session of eight hours, for every agent that has a key at that moment. After
-  `twarrant lock` only a restart opens it again.
+- **It starts locked** and stays so until somebody [unlocks](#unlocking) it.
+- **Only the [audit log](audit.md) and the [sign-in](#the-sign-in) survive a restart:** plans,
+  jobs and the session are gone.
 - **Folder:** `.taskwarrant` in the user's home, or the one that `--data` names. It must
   belong to the user alone. Linux refuses any other mode than 700; on Windows, choose a
   folder where nobody else has access. Windows and WSL are two systems, so a service in
@@ -40,14 +42,62 @@ the key was made anew. At most 16 of them can be connected.
 **A key separates agents that don't look for the others' keys.** Every program that runs
 under the same account can read all keys in the folder.
 
+**A key alone gives nothing.** What an agent may do comes from an unlock that names it.
+
 ## The operator
 
 | Command | Prints | Exit code 1 when |
 | --- | --- | --- |
-| `twarrant status` | `session` with `open` and its end, or `locked`; how many `agents` are connected; how many `jobs` are running; more lines only for what needs attention | no service answers |
+| `twarrant status` | `session` with `open` and its end, or `locked`; how many `agents` are connected; how many `jobs` are running; more lines only for what needs attention, such as a second factor that is off | no service answers |
 | `twarrant lock` | `locked`. From then on nothing starts, and every job was told to stop. It waits for that at most about five seconds. Jobs that did not confirm it are counted on stderr | none is running, or it is **not** certain that it is locked. stderr says which |
 
 Neither needs a sign-in: one shows no names, the other only takes away. `lock` keeps
 trying for 30 seconds when there is a service that doesn't answer, and no other command
 can use up its turn. Both understand services of
 other versions.
+
+## The sign-in
+
+All commands from here on ask a person. They need the service, and a terminal for input,
+output and errors. Without one they exit with 1 and change nothing. They take a password
+or a code from nowhere else. Ctrl+C at a question ends them with 1, and nothing was opened or
+changed. While the service is at work it ends them too, and `twarrant status` says how it stands.
+
+| Command | Does |
+| --- | --- |
+| `twarrant setup` | chooses a password, hands a secret to an authenticator app, as a QR code and as text, and shows eight recovery codes. Exit code 1 when there is a sign-in already |
+| `twarrant password` | changes the password |
+| `twarrant second-factor new` | a new secret and new recovery codes. The old ones count until the end of it, and never after. Also turns the second factor on again |
+| `twarrant second-factor off` | from then on the password is enough, and `twarrant status` says so |
+
+- **Password:** 15 to 256 characters, no other rule. Different ways to type the same
+  character are the same. Nobody can recover it.
+- **Code:** of an app that knows RFC 6238 with SHA-1, 6 digits and 30 seconds. The code before
+  and the one after count too. Each works once, and then none before it.
+- **Recovery code:** works once instead of a code, never instead of the password. Small
+  letters, spaces and dashes don't matter. For an unlock it is used up as soon as it was
+  right, for a change once that is done.
+- **Wrong:** the answer doesn't say which of the two it was, and takes a second. Five wrong
+  codes with the right password cause a pause for codes of the app: a minute, and twice as
+  long after each further one, up to a day. Recovery codes still work. Wrong passwords
+  cause no pause.
+- **A change locks.** It counts once its last question is answered; before that,
+  everything is as it was. What can't be recorded or written down doesn't happen.
+- **At most one is signed in,** for two minutes to unlock and ten for a change. A newer
+  sign-in ends it, and so does a lock.
+- **Starting over:** stop the service, delete the file `sign-in` in its folder, start it, and run
+  `twarrant setup`. So can every program that runs under the same account.
+
+## Unlocking
+
+`twarrant unlock [agent...] [--all] [--for <time>]` signs in, shows what would open, and opens
+exactly that when Enter is pressed.
+
+- **For whom:** the agents named; or, with `--all`, all that have a key at that moment; or
+  those of the last unlock. Names typed at the last question change it, and it is asked
+  again. One unlock is for at most 100 agents.
+- **An agent that no unlock was for yet** is marked as new. Without its name or `--all` it
+  stays closed. A key that is made later gets nothing.
+- **How long:** `30m`, `8h`, `90d`, at most ten years, or `never`. Eight hours if left out.
+- **An open session is replaced,** and its jobs are stopped. How many is said before.
+- In the demo every agent gets the same three targets.

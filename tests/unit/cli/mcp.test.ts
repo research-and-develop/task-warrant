@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { systemClock } from '../../../src/cli/clock.ts';
 import { waitingSide } from '../../../src/core/jobs/waiting.ts';
-import { createDemo, type Demo, DEMO_CLIENT } from '../../../src/demo/index.ts';
+import { openDemo, type Demo, DEMO_CLIENT } from '../../../src/demo/index.ts';
 import { main } from '../../../src/cli/main.ts';
 import { serveMcp } from '../../../src/cli/serve-mcp.ts';
 import type { Stdio } from '../../../src/cli/stdio.ts';
@@ -37,7 +37,7 @@ function standIn(write?: Stdio['write']) {
 function start(write?: Stdio['write']) {
   const io = bufferIo();
   const { stdio, process, received } = standIn(write);
-  const exitCode = main(['mcp', '--environment', 'demo'], { io, stdio });
+  const exitCode = main(['mcp', '--environment', 'demo'], { io, stdio, terminal: () => null });
   const send = (line: string) => { process.bytes(Buffer.from(`${line}\n`)); };
   const peer: Peer = {
     send,
@@ -89,7 +89,7 @@ it('an error nobody caught: INTERNAL without its text, exit code 1', async () =>
 it('a client that goes away: the session is locked, once', async () => {
   const { stdio, process } = standIn();
   let locked = 0;
-  const why = serveMcp({ agent: agentOf(createDemo()), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
+  const why = serveMcp({ agent: agentOf(openDemo()), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
   process.end();
   assert.equal(await why, 'client-gone');
   assert.equal(locked, 1);
@@ -109,7 +109,7 @@ it('a service that throws: no answer, the session is locked, and the caller is t
 
 it('an error nobody caught while it ends is reported all the same', async () => {
   const { stdio, process } = standIn();
-  const why = serveMcp({ agent: agentOf(createDemo()), leave: () => { process.uncaught(); return Promise.resolve(); } }, stdio);
+  const why = serveMcp({ agent: agentOf(openDemo()), leave: () => { process.uncaught(); return Promise.resolve(); } }, stdio);
   process.end();
   assert.equal(await why, 'unexpected');
 });
@@ -118,7 +118,7 @@ describe('the limits of the program', () => {
   /** A connection whose time stands still, so no call is given back. */
   async function connection() {
     const { stdio, process, received } = standIn();
-    const demo = createDemo();
+    const demo = openDemo();
     const client = demo.forClient(DEMO_CLIENT);
     const standing = { now: () => 0, after: () => () => {} };
     const why = serveMcp({ agent: waitingSide(client, standing), leave: () => demo.operator.lock() }, stdio, standing);

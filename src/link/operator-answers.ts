@@ -1,5 +1,5 @@
-/** What the service tells the operator's commands. Numbers and no names: an agent with a shell can ask for it too. */
-import { choice, integer, literal, object, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
+/** What the service tells the operator's commands. No names: an agent with a shell can ask for it too. */
+import { choice, integer, literal, object, oneOf, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
 
 /**
  * Never changes, except that fields may be added: a newer command has to
@@ -18,6 +18,9 @@ export interface Summary {
   readonly unrecorded: number;
   /** Agents that start no job, because their share of the log is used up. A service from before the log doesn't say it. */
   readonly log_full: number;
+  /** `unknown`: a service from before there was one. */
+  readonly sign_in: 'none' | 'ready' | 'damaged' | 'unknown';
+  readonly second_factor: 'on' | 'off';
   /** The FORMAT of the service, so that a difference can be named. */
   readonly format: number;
 }
@@ -29,12 +32,12 @@ export interface LockAnswer {
 }
 
 const count = integer({ min: 0 });
-const numbers = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count };
+const about = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off') };
 const moment = string({ maxLength: 40, pattern: '^[0-9A-Za-z:.-]+$', description: 'a time or "never"' });
 
-export const summaryAnswer: Schema<Summary> = known(['status', 'until', ...Object.keys(numbers)], { log_full: 0 }, choice<Summary>('status', {
-  open: object({ status: literal('open'), until: moment, ...numbers }),
-  locked: object({ status: literal('locked'), until: literal(null), ...numbers }),
+export const summaryAnswer: Schema<Summary> = known(['status', 'until', ...Object.keys(about)], { log_full: 0, sign_in: 'unknown', second_factor: 'off' }, choice<Summary>('status', {
+  open: object({ status: literal('open'), until: moment, ...about }),
+  locked: object({ status: literal('locked'), until: literal(null), ...about }),
 }));
 
 export const lockAnswer: Schema<LockAnswer> = known(['status', 'unconfirmed'], {}, object({ status: literal('locked'), unconfirmed: count }));

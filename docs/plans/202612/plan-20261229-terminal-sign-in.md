@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Sign-in in the terminal
-status: draft
+status: active
 created: 2026-12-29
 updated: 2026-12-29
 scope: [sign-in, service, cli, security]
@@ -44,7 +44,7 @@ Tried on 2026-12-29 with Node 26.15.1 on Windows and 24.16.0 in WSL:
 Agreed earlier: password and second factor; the factor is on from the start, and turning
 it off takes a valid one; recovery codes; nothing over Telegram; no open port.
 
-Proposed, to be confirmed:
+Confirmed on 2026-12-29:
 
 1. **The commands ask only in a terminal.** They take the password from no option, no
    variable and no pipe, so that nobody leaves it in a script by habit. This is no wall: a
@@ -60,11 +60,13 @@ Proposed, to be confirmed:
    password.
 4. **You choose the agents.** `twarrant unlock claude codex` opens for these two. Without
    names it proposes those of last time, and Enter accepts. An agent that wasn't among
-   them is listed as new and opens only when you type its name.
+   them is listed as new and opens only when you type its name. `--all` opens for every agent
+   that has a key at that moment. It lists them first, the new ones marked; a key made
+   later gets nothing.
 5. **Eight hours,** unless you say `--for 30m`, `--for 90d` or `--for never`. An unlock while
    a session is open replaces it and stops its jobs, and so does every change of the
    password or the second factor. You see how many jobs before you confirm.
-6. **A QR code in the terminal** for the setup, made by a small module of our own, about
+6. **A QR code in the terminal** for the setup, with the secret as text below it, made by a small module of our own, about
    200 lines and no package. Otherwise you would type 32 characters into your phone. A
    mistake in it can't harm: the setup only counts once a code from the app was right.
 
@@ -91,7 +93,7 @@ Enter opens it, other names change it, Ctrl+C leaves it locked:
 | Command | Does |
 | --- | --- |
 | `twarrant setup` | makes the password, the second factor and the recovery codes. Refuses when there are any |
-| `twarrant unlock [agent…] [--for <time>]` | as above. The first time there is nothing to propose, so it asks for names |
+| `twarrant unlock [agent… or --all] [--for <time>]` | as above. The first time there is nothing to propose, so it asks for names |
 | `twarrant password` | changes the password |
 | `twarrant second-factor new` | a new secret and new recovery codes, for a new phone; also turns it on again |
 | `twarrant second-factor off` | turns it off. `twarrant status` then says so |
@@ -126,15 +128,17 @@ a change, because a new phone takes time. There is no token that could be stolen
 replayed. **There is at most one:** a newer one ends the one before. A lock ends it too,
 and also a check that is still under way: that is looked at again after every wait.
 
-**What Enter opens is what you saw.** `sign_in` carries the names and the time. The service
-answers with the whole offer: agents, targets and the exact end, by its own clock.
-`open` carries nothing and opens the last offer. Other names give a new offer. What was
+**What Enter opens is what you saw.** After `sign_in` the command asks for an `offer`, for
+these names and this time. The service answers with all of it: agents, targets and the
+exact end, by its own clock. `open` carries nothing and opens the last offer. Other names
+give a new offer. What was
 typed before the question is thrown away, so a second Enter doesn't answer it.
 
 **What an agent can be given** is said by the environment: in the demo three targets. The
 service makes warrants from it for the agents you confirmed, also for one that got its key
 after the start. Of the new ones at most 20 are shown, and how many more there are, or an
-agent that makes thousands of keys would push the rest off the screen.
+agent that makes thousands of keys would push the rest off the screen. One unlock is for at
+most 100 agents, and all of them are shown.
 
 **The longest time** is ten years, or `never`: beyond that a date can't be shown.
 
@@ -225,7 +229,7 @@ factor without the password, and the vault's key can be put in the same seal in 
 
 ## Tasks
 
-- [ ] **1. A terminal for the commands, and one for the tests** (first: every test with a
+- [x] **1. A terminal for the commands, and one for the tests** (first: every test with a
   session needs it from now on)
   - Files: `src/cli/terminal.ts`, `tests/integration/lib/terminal.ts`, guards
   - Do: hide, then ask; backspace, Ctrl+C, pasting, keys that send control characters;
@@ -233,40 +237,41 @@ factor without the password, and the vault's key can be put in the same seal in 
   - Proof: typed into a real terminal, on Windows and Linux, and pushed early to see it on
     GitHub, which is **not tried yet**; no terminal or a redirected output gives exit code 1;
     the password is in no output
-- [ ] **2. The check**
+- [x] **2. The check**
   - Files: `src/sign-in/`, `src/local/sign-in-file.ts`
   - Do: codes, recovery codes, seal, settings with limits, pauses, one at a time
   - Proof: test vectors of RFC 6238 and 9106; every byte of the file changed in turn; a code
     twice, also by two at once; the clock a year ahead and back; full disk, file held open,
     killed while writing; the last recovery code and an interruption at every step; the
     pauses in simulated time, over a restart; equal answers for password and code
-- [ ] **3. The audit log, version 2**
+- [x] **3. The audit log, version 2**
   - Files: `src/core/journal/`, `src/audit/`, `contracts/v1/audit.md`
   - Proof: a log written by the version before is opened, continued and read; killed while it
     is brought to version 2, it is still whole
-- [ ] **4. The service starts locked**
+- [x] **4. The service starts locked**
   - Files: `src/daemon/`, `src/demo/`, `src/service/`, `src/link/`
   - Do: `sign_in`, the offer, `open`, `set_up` and the changes, for one connection; what can
     be opened; the summary
   - Proof: the time over, a lock before, during and after the check, a newer sign-in,
     another connection, a client's connection: nothing opens. Two setups at once: one
     counts. A lock during ten attempts is as fast as without. A log that can't be written
-- [ ] **5. The commands**
+- [x] **5. The commands**
   - Files: `src/cli/commands/`, `contracts/v1/{cli,service}.md`, fixtures, `scripts/`
   - Do: the five commands; every test and script that counted on an open demo unlocks it
   - Proof: contract cases in a real terminal: set up, unlock for one of two agents, the other
     gets nothing; a new key gives nothing; lock and unlock without a restart; Enter twice
     after the code opens nothing by itself; a service of the version before
-- [ ] **6. The QR code,** black on white whatever the colours of the terminal are
+- [x] **6. The QR code,** black on white whatever the colours of the terminal are
   - Files: `src/kit/qr/`
-  - Proof: the example of the standard; a plain reader in the tests. Once by the owner, in
-    VS Code and in Git Bash: scan it with a real phone, and scroll back to look for secrets
-- [ ] **7. Try to break it:** remove each check in turn; random bytes in the file and in the
+  - Proof: the example of the standard; a plain reader in the tests
+- [ ] **By the owner,** in VS Code and in Git Bash: scan the code with a real phone, and scroll
+  back afterwards to look for secrets
+- [x] **7. Try to break it:** remove each check in turn; random bytes in the file and in the
   calls; `npm run clients`; a reviewer who didn't write it
-- [ ] **Docs:** contracts, design (also what [local vault](../../design.md#local-vault) says
+- [x] **Docs:** contracts, design (also what [local vault](../../design.md#local-vault) says
   about an unlock in the simple mode), threat model (also the rows for the made-up key and
   the trick to unlock), `README.md`, `AGENTS.md`
-- [ ] **Roadmap review:** pending plans and phases checked against what was learned
+- [x] **Roadmap review,** already done: pending plans and phases checked against what was learned
 
 ## Not in this plan
 
@@ -277,6 +282,19 @@ factor without the password, and the vault's key can be put in the same seal in 
 - Several operators: nobody needs it yet
 
 ## Changes while building
+
+- **Names stay behind the sign-in, and the offer is a call of its own,** so that other names can
+  be typed at the last question without signing in again.
+- **Known and new** are two things: the file also keeps every agent that any unlock was for.
+- **After a restart** the wrong codes with the right password are still reported.
+- **A sign-in also ends by the clock,** because on Linux the other time stands still while a
+  laptop sleeps, and what was unsealed for it is forgotten then.
+- **Ctrl+C is heard while the service is at work,** and so is the end of the program, or the
+  second screen would stay open with the secret on it.
+- **After a wrong code the QR code is drawn again,** because the second screen can't be
+  scrolled back.
+- **The log written by the last commit of version 1** is a fixture, so that every later version
+  can be tried on it.
 
 ## Review notes
 
@@ -296,4 +314,18 @@ factor without the password, and the vault's key can be put in the same seal in 
 - **Round 4, over the changes:** the driver for the tests, tried again without a window, eight
   at once, on both systems. It also showed that the input has to be hidden before the
   question.
-- **Verdict:** ready to build once the owner has confirmed the six decisions.
+- **After building, another reviewer read the code:** nothing opened without a right sign-in or
+  other than shown. Nine findings, all fixed. The main ones: in a rare overlap, a change
+  brought back a recovery code that somebody else had just used; after a failed write the
+  command said that nothing had changed, although everything was locked; Ctrl+C did nothing
+  while the service was at work; a session could be opened while the service was ending.
+- **Each protection removed in turn,** 133 changes: 44 went unnoticed at first, most of them in
+  the part that belongs to one connection, which got tests of its own. Six are left: three
+  are doubled by another one, and three only show in a power cut.
+- **Random calls** over three connections, with locks, lost connections and failing writes, about
+  57,000 steps: never a session without a right sign-in, or other than offered.
+- **The QR code** is the same, square by square, as that of the library in npm, for 212 texts.
+- **Claude Code and Codex** through a service that was unlocked in a terminal: 17 of 17 checks.
+- **Not tried:** a real phone, what VS Code and Git Bash keep of the second screen, `ssh -t`,
+  `winpty twarrant.cmd` with an installed package, a laptop that really sleeps.
+- **Verdict:** built. It is complete once the owner has scanned the code. Before building: ready. The owner confirmed the six decisions on 2026-12-29 and added `--all`.

@@ -1,22 +1,28 @@
 import { FORMAT, type OperatorCalls } from '../link/index.ts';
 import type { OperatorSide } from '../service/index.ts';
+import type { SignIn } from '../sign-in/index.ts';
 
 /** What the operator can do without a sign-in: take away, and look at numbers. */
-export const operatorCalls = (operator: OperatorSide, agents: () => number): OperatorCalls => ({
+export const operatorCalls = (operator: OperatorSide, signIn: SignIn, agents: () => number): OperatorCalls => ({
   summary() {
     const { session, jobs, unrecorded, logFull } = operator.view();
-    const numbers = {
+    const { is, secondFactor } = signIn.state;
+    const about = {
       agents: agents(),
       running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length,
       unconfirmed: jobs.filter(({ cleanup }) => cleanup === 'unconfirmed').length,
       unrecorded,
       log_full: logFull,
+      sign_in: is,
+      second_factor: secondFactor ? 'on' : 'off',
       format: FORMAT,
-    };
-    if (session.state === 'locked') return { status: 'locked', until: null, ...numbers };
-    return { status: 'open', until: session.end === 'never' ? 'never' : new Date(session.end).toISOString(), ...numbers };
+    } as const;
+    if (session.state === 'locked') return { status: 'locked', until: null, ...about };
+    return { status: 'open', until: session.end === 'never' ? 'never' : new Date(session.end).toISOString(), ...about };
   },
   async lock() {
+    // First: whoever is about to open a session must not do it right after this.
+    signIn.interrupt();
     const { unconfirmed } = await operator.lock();
     return { status: 'locked', unconfirmed };
   },

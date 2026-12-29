@@ -8,9 +8,9 @@ grant for named operations on named targets, and a trusted service checks it on
 every call. Credentials stay with the service.
 
 **Status: early.** AI agents can connect over MCP and run one operation, a disk
-report, on made-up servers. You can see how much is going on, lock everything, and look
-up later what each agent did. There is no sign-in, no vault and no real target yet. Do
-not use it to protect anything.
+report, on made-up servers. You decide with a password and a code who may work and how
+long, lock everything, and look up later what each agent did. There is no vault and no
+real target yet. Do not use it to protect anything.
 
 ## Try it
 
@@ -41,7 +41,18 @@ claude mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --client cl
 codex mcp add taskwarrant-demo -- node "$PWD/dist/cli/index.js" mcp --client codex
 ```
 
-(Replace `$PWD` by this folder if you are elsewhere.) Then ask for the disk usage of
+(Replace `$PWD` by this folder if you are elsewhere.) Choose a password and scan the QR code
+with your authenticator app, once. Then let them work, for eight hours:
+
+```sh
+node dist/cli/index.js setup
+node dist/cli/index.js unlock claude codex
+```
+
+The next time `unlock` alone proposes the same agents, and `--all` takes all of them. If an
+old Git Bash says that there is no terminal, put `winpty` in front.
+
+Now ask an agent for the disk usage of
 `web-01`. The other servers are `slow-01`, which never answers, and `broken-01`, which
 fails. All of it is synthetic. Meanwhile, from any terminal:
 
@@ -51,8 +62,8 @@ node dist/cli/index.js audit
 node dist/cli/index.js lock
 ```
 
-`audit` shows what each agent did and was refused, also after a restart. After a lock, start the service again to go on; an unlock comes with the sign-in. For a
-quick try without a service or a key, use `mcp --environment demo` instead of
+`audit` shows what each agent did and was refused, also after a restart. After a lock,
+`unlock` again to go on. For a quick try without a service or a key, use `mcp --environment demo` instead of
 `mcp --client <name>`.
 
 **Codex asks you before each job.** That is right: the same tool will one day start

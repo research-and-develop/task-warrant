@@ -1,6 +1,8 @@
 import type { Clock } from '../core/jobs/waiting.ts';
+import type { Answers, Asked, DeskCall } from '../core/operator/desk.ts';
 import type { Schema } from '../kit/schema/index.ts';
 import { type Connect, Conversation, type NotConnected } from './conversation.ts';
+import { deskAnswers } from './desk-words.ts';
 import { lockAnswer, type LockAnswer, summaryAnswer, type Summary } from './operator-answers.ts';
 
 /** `no_answer`: somebody is there, and what they do now is not known. */
@@ -31,4 +33,32 @@ async function askOnce<T>(connect: Connect, clock: Clock, call: string, ms: numb
   talk.close();
   const checked = schema.parse(answer);
   return checked.ok ? { ok: true, answer: checked.value } : { ok: false, reason: 'no_answer' };
+}
+
+/** Others may be waiting in front of us, and each takes its second. */
+const DESK_MS = 60_000;
+
+/** `no_answer`: the connection is gone, so whatever was signed in there is too. `too_many`: the service has too much to do. */
+export type Unanswered = { readonly status: 'no_answer' | 'too_many' };
+
+export interface FarDesk {
+  ask<C extends DeskCall>(call: C, input: Asked[C]): Promise<Answers[C] | Unanswered>;
+  close(): void;
+}
+
+/** One connection for everything after the sign-in, because that is where it counts. */
+export async function openDesk(connect: Connect, clock: Clock): Promise<FarDesk | NotConnected> {
+  const talk = await Conversation.open(connect, clock);
+  if (typeof talk === 'string') return talk;
+  return {
+    async ask(call, input) {
+      const answer = await talk.ask(call, input, { ms: DESK_MS });
+      if (answer?.['status'] === 'unavailable') return { status: 'too_many' };
+      const checked = deskAnswers[call].parse(answer);
+      return checked.ok ? checked.value : { status: 'no_answer' };
+    },
+    close: () => {
+      talk.close();
+    },
+  };
 }

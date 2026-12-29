@@ -1,4 +1,5 @@
 /** What the log says to the outside. Public: contracts/v1/audit.md. */
+import type { Factor } from '../core/operator/desk.ts';
 import { parseJson } from '../kit/json/index.ts';
 import { anything, choice, integer, list, literal, object, oneOf, type Schema, string } from '../kit/schema/index.ts';
 import { checked } from './tables.ts';
@@ -37,7 +38,10 @@ export interface RefusalLine {
 
 export type EventLine = { readonly kind: 'event'; readonly at: string } & (
   | { readonly event: 'service_started' | 'service_stopped' }
-  | { readonly event: 'session_opened'; readonly until: string; readonly warrants: readonly string[] }
+  | { readonly event: 'session_opened'; readonly until: string; readonly warrants: readonly string[]; readonly agents: readonly string[] | null; readonly factor: Factor | null }
+  | { readonly event: 'sign_in_changed'; readonly what: string }
+  /** Counted per hour. `at` is the last one. */
+  | { readonly event: 'sign_in_failed'; readonly reason: 'wrong_password' | 'wrong_code'; readonly count: number; readonly first: string }
   | { readonly event: 'session_closed'; readonly why: 'locked' | 'ended' }
   | { readonly event: 'entries_lost'; readonly count: number }
 );
@@ -96,14 +100,21 @@ const end: Schema<number | 'never'> = { jsonSchema: {}, parse: (value, path) => 
 
 type Said =
   | { readonly event: 'service-started' | 'service-stopped' }
-  | { readonly event: 'session-opened'; readonly detail: { readonly end: number | 'never'; readonly warrants: readonly string[] } }
+  | { readonly event: 'session-opened'; readonly detail: { readonly end: number | 'never'; readonly warrants: readonly string[]; readonly agents: readonly string[] | null; readonly factor: Factor | null } }
+  | { readonly event: 'sign-in-changed'; readonly detail: { readonly what: string } }
   | { readonly event: 'session-closed'; readonly detail: { readonly why: 'locked' | 'ended' } }
   | { readonly event: 'entries-lost'; readonly detail: { readonly count: number } };
+
+const texts = list(text, { maxItems: 100_000 });
+const openedNow = object({ end, warrants: texts, agents: orNull(texts), factor: orNull(oneOf('code', 'recovery_code', 'none')) });
+/** Version 1 of the log knew neither the agents nor the factor. */
+const opened: typeof openedNow = { ...openedNow, parse: (value, path) => openedNow.parse(typeof value === 'object' ? { agents: null, factor: null, ...value } : value, path) };
 
 const said = choice<Said>('event', {
   'service-started': object({ event: literal('service-started'), detail: anything() }),
   'service-stopped': object({ event: literal('service-stopped'), detail: anything() }),
-  'session-opened': object({ event: literal('session-opened'), detail: object({ end, warrants: list(text, { maxItems: 100_000 }) }) }),
+  'session-opened': object({ event: literal('session-opened'), detail: opened }),
+  'sign-in-changed': object({ event: literal('sign-in-changed'), detail: object({ what: oneOf('set-up', 'password', 'second-factor-new', 'second-factor-off', 'not-saved') }) }),
   'session-closed': object({ event: literal('session-closed'), detail: object({ why: oneOf('locked', 'ended') }) }),
   'entries-lost': object({ event: literal('entries-lost'), detail: object({ count: number }) }),
 });
@@ -119,10 +130,20 @@ export function eventLine(row: unknown): Numbered {
     case 'service-stopped':
       return { seq, line: { ...start, event: 'service_stopped' } };
     case 'session-opened':
-      return { seq, line: { ...start, event: 'session_opened', until: it.detail.end === 'never' ? 'never' : utc(it.detail.end), warrants: it.detail.warrants } };
+      return { seq, line: { ...start, event: 'session_opened', until: it.detail.end === 'never' ? 'never' : utc(it.detail.end), warrants: it.detail.warrants, agents: it.detail.agents, factor: it.detail.factor } };
+    case 'sign-in-changed':
+      return { seq, line: { ...start, event: 'sign_in_changed', what: word(it.detail.what) } };
     case 'session-closed':
       return { seq, line: { ...start, event: 'session_closed', why: it.detail.why } };
     case 'entries-lost':
       return { seq, line: { ...start, event: 'entries_lost', count: it.detail.count } };
   }
+}
+
+const failedRow = object({ seq: number, reason: oneOf('wrong-password', 'wrong-code'), count: number, first: time, last: time });
+export const FAILED_COLUMNS = 'seq, reason, count, first, last';
+
+export function failedLine(row: unknown): Numbered {
+  const { seq, reason, count, first, last } = checked(failedRow, row);
+  return { seq, line: { kind: 'event', at: utc(last), event: 'sign_in_failed', reason: reason === 'wrong-code' ? 'wrong_code' : 'wrong_password', count, first: utc(first) } };
 }

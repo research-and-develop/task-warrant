@@ -23,7 +23,7 @@ describe('mcp and jobs contract v1, through a shared service', { concurrency: 4 
   const undo: (() => void | Promise<void>)[] = [];
   before(async () => {
     shared = place({ after: (run) => void undo.push(run as () => void) }, ...cases.map((_, index) => `case-${index}`));
-    assert.match(await shared.service().ready, /serving the demo/);
+    await shared.openFor('--all');
   });
   after(async () => {
     for (const run of undo) await run();
@@ -55,8 +55,8 @@ describe('service contract v1', { concurrency: 4 }, () => {
   });
 
   it('a lock reaches the jobs of every agent, and is final', async (t) => {
-    const { service, agent, twarrant } = place(t, 'a', 'b');
-    await service().ready;
+    const { openFor, agent, twarrant } = place(t, 'a', 'b');
+    await openFor('a', 'b');
     const asks = await Promise.all(['a', 'b'].map(async (client) => askOver(agent(client), 'modern')));
     const jobs = [];
     for (const ask of asks) {

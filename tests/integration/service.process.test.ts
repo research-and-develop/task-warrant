@@ -20,8 +20,8 @@ async function start(ask: Ask, target: string): Promise<{ readonly plan: JsonObj
 
 describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
   it('an agent sees only its own plans and jobs', async (t) => {
-    const { service, agent } = place(t, 'a', 'b');
-    await service().ready;
+    const { openFor, agent } = place(t, 'a', 'b');
+    await openFor('a', 'b');
     const [a, b] = [await askOver(agent('a'), 'modern'), await askOver(agent('b'), 'modern')];
     const { plan, job } = await start(a, 'slow-01');
     for (const [call, input] of [['run', plan], ['status', job], ['cancel', job]] as const) assert.deepEqual(await b(call, input), { status: 'not_found' }, call);
@@ -29,8 +29,8 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
   });
 
   it('an agent that is killed leaves its job running, the other agent alone, and finds the job again', async (t) => {
-    const { service, agent, twarrant } = place(t, 'a', 'b');
-    await service().ready;
+    const { openFor, agent, twarrant } = place(t, 'a', 'b');
+    await openFor('a', 'b');
     const [first, other] = [agent('a'), agent('b')];
     const [a, b] = [await askOver(first, 'modern'), await askOver(other, 'modern')];
     const { job } = await start(a, 'slow-01');
@@ -45,16 +45,15 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
   });
 
   it('a service that is killed and started again: the agent stays, says so, and goes on', async (t) => {
-    const { service, agent } = place(t, 'a');
-    const first = service();
-    await first.ready;
+    const { openFor, agent } = place(t, 'a');
+    const first = await openFor('a');
     const a = await askOver(agent('a'), 'modern');
     const { plan } = await start(a, 'slow-01');
     first.child.kill('SIGKILL');
     await first.ended;
     assert.deepEqual(await a('operations', {}), { status: 'unavailable', reason: 'not_running' });
     assert.deepEqual(await a('run', plan), { status: 'unavailable', reason: 'not_running' });
-    assert.match(await service().ready, /serving the demo/);
+    await openFor();
     assert.equal((await a('operations', {}))['status'], 'ok');
     assert.deepEqual(await a('run', plan), { status: 'not_found' }, 'nothing of the old service is left');
   });
@@ -67,7 +66,7 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
       assert.equal(said.filter((text) => text.includes('serving the demo')).length, 1, said.join(''));
       assert.equal(said.filter((text) => text.includes('already runs')).length, 5, said.join(''));
       const a = agent('a');
-      assert.equal((await (await askOver(a, 'modern'))('operations', {}))['status'], 'ok');
+      assert.deepEqual(await (await askOver(a, 'modern'))('operations', {}), { status: 'locked' }, 'it starts locked');
       assert.equal(twarrant('lock').exitCode, 0);
       for (const { child } of all) child.kill('SIGKILL');
       await Promise.all(all.map(({ ended }) => ended));

@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { it } from 'node:test';
+
+import { keyOf } from '../../../src/sign-in/password.ts';
+import { bytesOf, type Content, fileOf, seal, type SealedFile, unseal } from '../../../src/sign-in/sealed-file.ts';
+import { CHEAP } from './support.ts';
+
+const salt = Buffer.alloc(16, 7);
+const open = { version: 1, memory_kib: 128, passes: 1, lanes: 1, salt: salt.toString('base64'), second_factor: 'on', wrong_codes: 0, paused_until: 0 } as const;
+const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'] };
+const key = await keyOf('the password', salt, CHEAP);
+
+it('comes back whole, with the right password only', async () => {
+  const file = fileOf(bytesOf(seal(open, content, key))) ?? assert.fail('damaged');
+  assert.deepEqual(unseal(file, key), content);
+  assert.equal(unseal(file, await keyOf('another password', salt, CHEAP)), null);
+});
+
+it('shows nothing of what is sealed, and is never the same twice', () => {
+  const [one, two] = [bytesOf(seal(open, content, key)), bytesOf(seal(open, content, key))].map((bytes) => Buffer.from(bytes).toString());
+  for (const secret of [content.secret ?? '', 'ABCDEFGHIJKLMN22', 'claude', 'last_step']) assert.equal(one?.includes(secret), false, secret);
+  assert.notEqual(JSON.parse(one ?? '').file.nonce, JSON.parse(two ?? '').file.nonce);
+});
+
+it('every single byte that is changed, added or missing is noticed as damage', () => {
+  const bytes = bytesOf(seal(open, content, key));
+  for (let at = 0; at < bytes.length - 1; at++) {
+    const changed = Uint8Array.from(bytes);
+    changed[at] = (changed[at] ?? 0) ^ 1;
+    assert.equal(fileOf(changed), null, `byte ${at}`);
+    assert.equal(fileOf(bytes.subarray(0, at)), null, `cut at ${at}`);
+  }
+  assert.equal(fileOf(new Uint8Array()), null);
+  assert.equal(fileOf(new Uint8Array(300_000).fill(32)), null);
+});
+
+/** As somebody would who makes the checksum anew. */
+const forged = (file: object): Uint8Array => {
+  const { version, memory_kib, passes, lanes, salt: s, second_factor, wrong_codes, paused_until, nonce, sealed } = file as SealedFile;
+  const checksum = createHash('sha256').update(JSON.stringify([version, memory_kib, passes, lanes, s, second_factor, wrong_codes, paused_until])).update(`${nonce} ${sealed}`).digest('hex');
+  return Buffer.from(JSON.stringify({ file, checksum }));
+};
+
+it('whoever changes the open part on purpose gets a file that no password opens', () => {
+  const file = seal(open, content, key);
+  assert.deepEqual(fileOf(forged(file)), file, 'the forger can do it');
+  for (const change of [{ second_factor: 'off' }, { wrong_codes: 1 }, { paused_until: 9 }, { passes: 2 }, { memory_kib: 256 }, { salt: 'AAAA' }, { nonce: Buffer.alloc(12).toString('base64') }, { nonce: 'AAAA' }, { sealed: 'AAAA' }]) {
+    const read = fileOf(forged({ ...file, ...change })) ?? assert.fail(JSON.stringify(change));
+    assert.equal(unseal(read, key), null, JSON.stringify(change));
+  }
+});
+
+it('settings that could bring the service down, and anything unknown, are damage', () => {
+  const file = seal(open, content, key);
+  for (const change of [{ memory_kib: 2 ** 31 }, { memory_kib: 1024 * 1024 + 1 }, { memory_kib: 0 }, { passes: 1_000_000 }, { passes: 0 }, { lanes: 10_000 }, { lanes: 0 }, { version: 2 }, { wrong_codes: -1 }, { extra: 1 }]) {
+    assert.equal(fileOf(forged({ ...file, ...change })), null, JSON.stringify(change));
+  }
+});

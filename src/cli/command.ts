@@ -3,11 +3,14 @@ import type { ParseArgsOptionsConfig } from 'node:util';
 import type { ExitCode } from './exit-code.ts';
 import type { CliIo } from './io.ts';
 import type { Stdio } from './stdio.ts';
+import type { Terminal } from './terminal.ts';
 
 /** What the process offers a command. */
 export interface CliProcess {
   readonly io: CliIo;
   readonly stdio: Stdio;
+  /** Null when nobody is there to answer. Whoever opens it closes it. */
+  terminal(): Terminal | null;
 }
 
 export interface CommandCall extends CliProcess {

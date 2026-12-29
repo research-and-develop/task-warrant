@@ -1,5 +1,6 @@
 import type { AgentSide } from '../core/jobs/agent-side.ts';
-import { type BytesEvents, type OperatorCalls, Quota, serveAgent, serveOperator, turnAway } from '../link/index.ts';
+import type { Desk } from './desk.ts';
+import { type BytesEvents, type Caller, type OperatorCalls, Quota, serveAgent, serveOperator, turnAway } from '../link/index.ts';
 import { clientOf, type Visitor } from '../local/index.ts';
 
 const QUOTA = { pace: { burst: 50, perSecond: 10 }, callsInProgress: 32 };
@@ -9,6 +10,8 @@ export const CONNECTIONS = { perAgent: 16, agents: 128, operator: 8 } as const;
 export interface VisitorsParts {
   agentSide(client: string): AgentSide;
   readonly operator: OperatorCalls;
+  /** One for each connection of the operator. */
+  desk(): Desk;
   readonly now: () => number;
 }
 
@@ -17,6 +20,7 @@ export class Visitors {
   readonly #parts: VisitorsParts;
   /** By identity, in the order they came. */
   readonly #present = new Map<string, Set<Visitor>>();
+  readonly #desks = new Map<Visitor, Desk>();
   /** Outlives the connections: who comes back has not become somebody new. */
   readonly #quotas = new Map<string, Quota>();
 
@@ -35,8 +39,8 @@ export class Visitors {
     const present = this.#present.get(identity) ?? new Set<Visitor>();
     if (client !== null && (present.size >= CONNECTIONS.perAgent || this.#connectedAgents() >= CONNECTIONS.agents)) return turnAway(channel, 'too_many');
     if (client === null && present.size >= CONNECTIONS.operator) {
-      // The operator is never turned away: a lock has to get in.
-      const [oldest] = present;
+      // The operator is never turned away: a lock has to get in. Nor is the one who is just about to open a session.
+      const oldest = [...present].find((other) => this.#desks.get(other)?.isSignedIn !== true);
       if (oldest !== undefined) {
         present.delete(oldest);
         oldest.channel.close();
@@ -46,7 +50,7 @@ export class Visitors {
     this.#present.set(identity, present);
 
     const caller = { quota: this.#quota(identity), isWelcome: () => visitor.isCurrent() };
-    const events = client === null ? serveOperator(channel, caller, this.#parts.operator) : serveAgent(channel, caller, this.#parts.agentSide(client));
+    const events = client === null ? this.#serveOperator(visitor, caller) : serveAgent(channel, caller, this.#parts.agentSide(client));
     return {
       bytes: (chunk) => {
         events.bytes(chunk);
@@ -54,6 +58,22 @@ export class Visitors {
       closed: () => {
         present.delete(visitor);
         if (present.size === 0 && this.#present.get(identity) === present) this.#present.delete(identity);
+        events.closed();
+      },
+    };
+  }
+
+  #serveOperator(visitor: Visitor, caller: Caller): BytesEvents {
+    const desk = this.#parts.desk();
+    this.#desks.set(visitor, desk);
+    const events = serveOperator(visitor.channel, caller, this.#parts.operator, desk);
+    return {
+      bytes: (chunk) => {
+        events.bytes(chunk);
+      },
+      closed: () => {
+        this.#desks.delete(visitor);
+        desk.closed();
         events.closed();
       },
     };

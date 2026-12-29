@@ -14,6 +14,8 @@ guard({
   find: (file) => named(file, OUTPUT),
   except: {
     'src/cli/io.ts': 'the seam: escapes every line and writes it',
+    'src/cli/terminal.ts': 'the seam for questions: only on a terminal, and it escapes every line too',
+    'src/local/sign-in-file.ts': 'writes the file of the sign-in, through a descriptor that it has just opened',
     'src/local/keys.ts': 'makes the file of a new key, in a folder that was checked, and never replaces one',
   },
   advice: 'write through CliIo (src/cli/io.ts)',

@@ -35,8 +35,7 @@ describe('audit contract v1', { concurrency: 4 }, () => {
 
   it('shows what each agent did and was refused, while the service runs and after', async (t) => {
     const here = place(t, 'a', 'b');
-    const service = here.service();
-    await service.ready;
+    const service = await here.openFor('a', 'b');
     const [a, b] = await Promise.all(['a', 'b'].map(async (client) => askOver(here.agent(client), 'modern')));
     assert.ok(a !== undefined && b !== undefined);
     const planId = String((await a('plan', disk('web-01')))['plan_id']);
@@ -54,7 +53,7 @@ describe('audit contract v1', { concurrency: 4 }, () => {
 
     assert.equal(here.twarrant('lock').exitCode, 0);
     const all = lines(here);
-    assert.deepEqual(all.map((line) => line['event'] ?? line['client']), ['service_started', 'session_opened', 'a', 'b', 'b', 'session_closed']);
+    assert.deepEqual(all.map((line) => line['event'] ?? line['client']), ['service_started', 'sign_in_changed', 'session_opened', 'a', 'b', 'b', 'session_closed']);
     for (const line of all) {
       const fields = Object.keys(line);
       assert.deepEqual(fields.slice(0, FIELDS[String(line['kind'])]?.length), FIELDS[String(line['kind'])]);
@@ -74,17 +73,16 @@ describe('audit contract v1', { concurrency: 4 }, () => {
 
   it('a service killed during a job: nobody knows how it ended, and the plan still finds it', async (t) => {
     const here = place(t, 'a');
-    const first = here.service();
-    await first.ready;
+    const first = await here.openFor('a');
     const ask = await askOver(here.agent('a'), 'modern');
     const planId = String((await ask('plan', disk('slow-01')))['plan_id']);
     await ask('run', { plan_id: planId });
     first.child.kill('SIGKILL');
     await first.ended;
-    assert.match(await here.service().ready, /serving the demo/);
+    await here.openFor();
     const [job] = lines(here, planId);
     assert.deepEqual([job?.['status'], job?.['ended'], job?.['returned']], ['no_end_recorded', null, null]);
-    assert.deepEqual(lines(here).map((line) => line['event'] ?? line['kind']), ['service_started', 'session_opened', 'job', 'service_started', 'session_opened']);
+    assert.deepEqual(lines(here).map((line) => line['event'] ?? line['kind']), ['service_started', 'sign_in_changed', 'session_opened', 'job', 'service_started', 'session_opened']);
   });
 
   it('a damaged log stops the service and is left alone; moved away whole, it can still be read', async (t) => {

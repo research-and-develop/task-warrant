@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
 import type { AgentSide } from '../../../src/core/jobs/agent-side.ts';
+import type { Desk } from '../../../src/daemon/desk.ts';
 import { CONNECTIONS, Visitors } from '../../../src/daemon/visitors.ts';
 import { FORMAT } from '../../../src/link/index.ts';
 import { identityOf, OPERATOR } from '../../../src/local/index.ts';
@@ -13,7 +14,13 @@ function setUp() {
   const signals: AbortSignal[] = [];
   const agentSide = (client: string) => ({ operations: () => { asked.push(client); return Promise.resolve({ status: 'locked' }); }, status: (_: unknown, signal: AbortSignal) => { signals.push(signal); return new Promise(() => {}); } }) as unknown as AgentSide;
   const operator = { summary: assert.fail, lock: () => { asked.push('lock'); return Promise.resolve({ status: 'locked', unconfirmed: 0 } as const); } };
-  const visitors = new Visitors({ agentSide, operator, now: () => 0 });
+  const desks: { isSignedIn: boolean; closed(): void; isClosed: boolean }[] = [];
+  const desk = () => {
+    const made = { isSignedIn: false, isClosed: false, closed() { made.isClosed = true; } };
+    desks.push(made);
+    return made as unknown as Desk;
+  };
+  const visitors = new Visitors({ agentSide, operator, desk, now: () => 0 });
   const come = (identity: string) => {
     const seen = { text: '', closed: false };
     const events = visitors.admit({
@@ -24,7 +31,7 @@ function setUp() {
     const say = async (value: object) => { events.bytes(Buffer.from(`${JSON.stringify(value)}\n`)); await settle(); };
     return { seen, say, leave: () => { events.closed(); } };
   };
-  return { visitors, asked, signals, come };
+  return { visitors, asked, signals, come, desks };
 }
 
 const [a, b] = [identityOf('a'), identityOf('b')];
@@ -67,6 +74,16 @@ it('the operator is never turned away: the oldest of the operator\'s own goes', 
   const all = Array.from({ length: CONNECTIONS.operator + 2 }, () => come(OPERATOR));
   assert.deepEqual(all.map(({ seen }) => seen.closed), [true, true, ...Array<boolean>(CONNECTIONS.operator).fill(false)]);
   assert.equal(visitors.agents, 0, 'the operator is no agent');
+});
+
+it('whoever is signed in is not the one who goes, and the desk hears when its connection ends', () => {
+  const { come, desks } = setUp();
+  const all = Array.from({ length: CONNECTIONS.operator }, () => come(OPERATOR));
+  if (desks[0] !== undefined) desks[0].isSignedIn = true;
+  const more = [come(OPERATOR), come(OPERATOR)];
+  assert.deepEqual([...all, ...more].map(({ seen }) => seen.closed), [false, true, true, ...Array<boolean>(CONNECTIONS.operator - 1).fill(false)]);
+  all[0]?.leave();
+  assert.deepEqual(desks.map(({ isClosed }) => isClosed).slice(0, 2), [true, false]);
 });
 
 it('who comes back has not got a new quota', async () => {

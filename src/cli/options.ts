@@ -1,3 +1,4 @@
+import { MAX_MINUTES } from '../core/operator/desk.ts';
 import { isUtcTime } from '../kit/time/index.ts';
 import { isFullPath } from '../local/index.ts';
 
@@ -42,4 +43,17 @@ export function timeOption(options: Options, name: string): number | undefined {
   const full = text.length === 10 ? `${text}T00:00:00.000Z` : text;
   if (!isUtcTime(full)) throw new UsageProblem(`--${name} must be a day such as 2026-12-29, or a time such as 2026-12-29T14:30:00.000Z, both in UTC`);
   return Date.parse(full);
+}
+
+const MINUTES = { m: 1, h: 60, d: 24 * 60 } as const;
+
+/** How long, in minutes, or null for `never`. That has to be written out. */
+export function durationOption(options: Options, name: string): number | null | undefined {
+  const text = textOption(options, name);
+  if (text === undefined) return undefined;
+  if (text === 'never') return null;
+  const [, count = '', unit = ''] = /^(\d{1,7})([mhd])$/.exec(text) ?? [];
+  const minutes = unit === 'm' || unit === 'h' || unit === 'd' ? Number(count) * MINUTES[unit] : 0;
+  if (!(minutes >= 1 && minutes <= MAX_MINUTES)) throw new UsageProblem(`--${name} must be a time such as 30m, 8h or 90d, at most ten years, or "never"`);
+  return minutes;
 }

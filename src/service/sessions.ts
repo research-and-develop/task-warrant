@@ -1,3 +1,5 @@
+import type { JournalEvent } from '../core/journal/events.ts';
+import type { Factor } from '../core/operator/desk.ts';
 import { type End, isRunning } from '../core/policy/end.ts';
 import { isOpen, type Session } from '../core/policy/session.ts';
 import type { Warrant } from '../core/policy/warrant.ts';
@@ -36,16 +38,16 @@ export class Sessions {
     this.jobs = new JobHistory(limits.history);
   }
 
-  /** Closes the session before it, if there is one. */
-  open(end: End, warrants: readonly Warrant[]): void {
+  /** Closes the session before it, if there is one. False: this one could not be recorded, so everything stays locked. */
+  open(end: End, warrants: readonly Warrant[], factor: Factor): boolean {
     if (!isRunning(end, this.#now())) throw new RangeError("a session needs an end in the future, or 'never'");
     this.current();
     this.#close('locked');
     const next = new WorkSession({ state: 'open', end }, warrants, this.#limits);
-    if (this.#recorder.tryRecord({ type: 'session-opened', end, warrants: warrants.map(({ id }) => id) }) !== 'kept') {
-      throw new Error('the journal could not record the session, so it stays locked');
-    }
+    const agents = [...new Set(warrants.map(({ client }) => client))];
+    if (!this.record({ type: 'session-opened', end, warrants: warrants.map(({ id }) => id), agents, factor })) return false;
     this.#open = next;
+    return true;
   }
 
   /** The session is locked when this returns. The promise only reports how the jobs ended that still ran. */
@@ -62,6 +64,15 @@ export class Sessions {
   current(): WorkSession | null {
     if (this.#open !== null && !isOpen(this.#open.session, this.#now())) this.#close('ended');
     return this.#open;
+  }
+
+  /** False: it was not kept, so what it says must not happen. */
+  record(event: JournalEvent): boolean {
+    return this.#recorder.tryRecord(event) === 'kept';
+  }
+
+  now(): number {
+    return this.#now();
   }
 
   noteStop(): void {
