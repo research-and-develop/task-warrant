@@ -98,6 +98,12 @@ describe('a recovery code', () => {
     assert.equal((await attempt(code)).status, 'signed_in');
   });
 
+  it('begins a change also when nothing can be written at that moment', async () => {
+    const { attempt, phone, disk } = await ready();
+    disk.works = false;
+    assert.equal((await attempt(phone.recovery[2] ?? '', { purpose: 'password' })).status, 'signed_in');
+  });
+
   it('is used up by a change that did', async () => {
     const { attempt, phone, signIn } = await ready();
     const code = phone.recovery[2] ?? '';
@@ -122,6 +128,19 @@ describe('after five wrong codes', () => {
     }
     assert.equal((await attempt(phone.recovery[1] ?? '')).status, 'signed_in');
     assert.equal((await attempt(await phone.nextCode())).status, 'signed_in', 'and with that the pause is over');
+  });
+
+  it('a recovery code for a change ends the pause for good too, also when nothing was changed', async () => {
+    const { attempt, phone, signIn, again } = await paused();
+    const code = phone.recovery[1] ?? '';
+    const signed = await attempt(code, { purpose: 'second-factor' });
+    assert.equal(signed.status === 'signed_in' && signed.wrong.codes, 5);
+    signIn.drop(granted(signed));
+    const { signIn: later } = again();
+    assert.equal((await attempt('000000', { by: later })).status, 'wrong');
+    const next = await attempt(await phone.nextCode(), { by: later });
+    assert.deepEqual(next.status === 'signed_in' && next.wrong.codes, 1, 'told once, and no pause after a single one');
+    assert.equal((await attempt(code, { by: later })).status, 'signed_in', 'and that code still counts');
   });
 
   it('the pause ends, the next wrong one doubles it, and a right one clears the count', async () => {

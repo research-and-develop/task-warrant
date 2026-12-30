@@ -27,6 +27,7 @@ export const HTML = page(`<p id="about" class="about">Sign in for a terminal on 
 <div id="compare" class="compare" hidden>
 <p id="words" class="words"></p>
 <p class="hint">Not the words in your terminal? Close this page.</p>
+<p id="danger" class="danger" hidden>Whoever began this can then change how you sign in.</p>
 </div>
 <form id="sign-in">
 <label for="username">Name</label>
@@ -74,6 +75,7 @@ h1 { margin: 0; font-size: 1.4rem; text-align: center; }
 form, .row { display: grid; grid-template-columns: 5.5rem 1fr; gap: .75rem; align-items: center; }
 .compare { margin: 0 0 1.5rem; padding: .75rem; text-align: center; border: 1px solid var(--line); border-radius: .4rem; }
 .compare p { margin: 0; }
+.danger { color: var(--bad); font-size: .9rem; }
 .words { font-size: 1.3rem; font-weight: 600; }
 .row, .buttons { grid-column: 1 / -1; }
 input { width: 100%; padding: .5rem .65rem; font: inherit; color: inherit; background: var(--back); border: 1px solid var(--line); border-radius: .4rem; }

@@ -6,6 +6,7 @@ import type { Warrant } from '../core/policy/warrant.ts';
 import type { OperatorJobView } from './job.ts';
 import { JobHistory } from './job-history.ts';
 import type { Limits } from './limits.ts';
+import type { Runtime } from './ports.ts';
 import type { Recorder } from './recorder.ts';
 import { WorkSession } from './work-session.ts';
 
@@ -23,18 +24,24 @@ export interface OperatorView {
   readonly logFull: number;
 }
 
+/** The end is looked at so often at least, because a clock can be set, and a timer may stand still while a laptop sleeps. */
+const LOOK_MS = 60_000;
+
 /** The operator's side: at most one session is open, and closing it takes everything back. */
 export class Sessions {
   readonly #limits: Limits;
   readonly #recorder: Recorder;
   readonly #now: () => number;
+  readonly #after: Runtime['after'];
+  #stopTimer = (): void => {};
   readonly jobs: JobHistory;
   #open: WorkSession | null = null;
 
-  constructor(limits: Limits, recorder: Recorder, now: () => number) {
+  constructor(limits: Limits, recorder: Recorder, now: () => number, after: Runtime['after']) {
     this.#limits = limits;
     this.#recorder = recorder;
     this.#now = now;
+    this.#after = after;
     this.jobs = new JobHistory(limits.history);
   }
 
@@ -47,6 +54,7 @@ export class Sessions {
     const agents = [...new Set(warrants.map(({ client }) => client))];
     if (!this.record({ type: 'session-opened', end, warrants: warrants.map(({ id }) => id), agents, factor })) return false;
     this.#open = next;
+    this.#watchEnd(end);
     return true;
   }
 
@@ -88,10 +96,20 @@ export class Sessions {
     };
   }
 
+  /** So that jobs stop and the log says so when the session ends, and not when somebody asks next. */
+  #watchEnd(end: End): void {
+    if (end === 'never') return;
+    const look = () => {
+      if (this.current() !== null) this.#watchEnd(end);
+    };
+    this.#stopTimer = this.#after(Math.min(end - this.#now(), LOOK_MS), look, true);
+  }
+
   #close(why: 'locked' | 'ended'): void {
     const closing = this.#open;
     if (closing === null) return;
     this.#open = null;
+    this.#stopTimer();
     closing.stopAll();
     this.#recorder.note({ type: 'session-closed', why });
   }

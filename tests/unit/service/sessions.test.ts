@@ -147,12 +147,45 @@ it('a session that ended by itself is not recorded as locked, also when only a l
   for (const close of ['lock', 'open'] as const) {
     const { operator, runtime, entries } = setUp();
     operator.open(runtime.now() + 50, [warrant()], 'code');
-    await runtime.advance(60);
+    // The clock was set, so no timer is due yet.
+    runtime.time += 60;
     if (close === 'lock') await operator.lock();
     else operator.open('never', [warrant()], 'code');
     const whys = entries.flatMap((entry) => (entry.type === 'session-closed' ? [entry.why] : []));
     assert.deepEqual(whys, ['locked', 'ended'], close);
   }
+});
+
+it('a session ends on time although nobody asks: its jobs stop, and the record has the right moment', async () => {
+  const { operator, client, runtime, entries, target } = setUp({ limits: { jobMs: 1_000 } });
+  const before = runtime.waiting;
+  const end = runtime.now() + 150_050;
+  operator.open(end, [warrant()], 'code');
+  await runtime.advance(150_000);
+  started(client);
+  await settle();
+  assert.equal(target.calls.length, 1);
+  await runtime.advance(49);
+  assert.equal(entries.at(-1)?.type, 'job-started');
+  await runtime.advance(1);
+  const closed = entries.findLast(({ type }) => type === 'session-closed');
+  assert.deepEqual([closed?.type === 'session-closed' && closed.why, closed?.at], ['ended', end]);
+  assert.equal(target.calls[0]?.signal.aborted, true);
+  await runtime.advance(100);
+  assert.equal(runtime.waiting, before, 'no timer is left');
+});
+
+it('a clock that jumped ahead ends a session within a minute, and one without an end or that was locked leaves no timer', async () => {
+  const { operator, runtime, entries } = setUp();
+  const before = runtime.waiting;
+  operator.open(runtime.now() + 3_600_000, [warrant()], 'code');
+  runtime.time += 3_600_000;
+  await runtime.advance(60_000);
+  assert.equal(entries.at(-1)?.type, 'session-closed');
+  operator.open(runtime.now() + 3_600_000, [warrant()], 'code');
+  await operator.lock();
+  operator.open('never', [warrant()], 'code');
+  assert.equal(runtime.waiting, before);
 });
 
 it('a lock that comes while a job is being recorded: it does not start', async () => {
@@ -217,11 +250,11 @@ describe('the end', () => {
     assert.deepEqual(client.operations({}), { status: 'ok', operations: [] });
   });
 
-  it('may be far away or never, without a timer that waits for it', async () => {
+  it('may be far away or never, without a timer that waits for it: one looks every minute', async () => {
     for (const end of [START + DAYS_30, 'never'] as const) {
       const { client, operator, target, runtime } = setUp();
       operator.open(end, [warrant('agent-01', end)], 'code');
-      assert.equal(runtime.waiting, 0);
+      assert.deepEqual([runtime.waiting, runtime.isDueWithin(60_000)], end === 'never' ? [0, false] : [1, true]);
       await runtime.advance(DAYS_30 - 1);
       const job = started(client);
       target.last.answer();

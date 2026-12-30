@@ -187,14 +187,12 @@ export class SignIn {
       return { status: 'wrong' };
     }
     if (!counts()) return { status: 'interrupted' };
-    // A change writes at its end. Until then a recovery code isn't used up, or an interruption could cost the last one.
+    // A change uses up a recovery code at its end, or an interruption could cost the last one. The wrong attempts are told now, so they go now.
     const isLater = right.factor === 'recovery_code' && purpose !== 'unlock';
-    if (!isLater) {
-      if (!(await this.#save(file, NONE_WRONG, right.content, key))) return { status: 'not_saved' };
-      // Whoever else is signed in holds an older content. Writing that would bring this code back.
-      this.#leave();
-      if (!counts()) return { status: 'interrupted' };
-    }
+    if (!(await this.#save(file, NONE_WRONG, isLater && content !== null ? content : right.content, key)) && !isLater) return { status: 'not_saved' };
+    // Whoever else is signed in holds an older content. Writing that would bring this code back.
+    this.#leave();
+    if (!counts()) return { status: 'interrupted' };
     const grant = this.#begin(purpose, { key, content: right.content, password: '', factor: null });
     return { status: 'signed_in', grant, factor: right.factor, recoveryLeft: right.content.recovery.length, wrong: this.#wrongs.told() };
   }

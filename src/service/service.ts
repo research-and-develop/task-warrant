@@ -47,10 +47,10 @@ export function createService(parts: ServiceParts): Service {
     now: steadyClock(() => parts.runtime.now(), () => parts.runtime.elapsed()),
     elapsed: () => parts.runtime.elapsed(),
     newId: () => parts.runtime.newId(),
-    after: (ms, run) => parts.runtime.after(ms, run),
+    after: (ms, run, isIdle) => parts.runtime.after(ms, run, isIdle),
   };
   const recorder = new Recorder(parts.journal, runtime.now);
-  const sessions = new Sessions(limits, recorder, runtime.now);
+  const sessions = new Sessions(limits, recorder, runtime.now, runtime.after);
   const { environment, operations, broker } = parts;
   return {
     operator: sessions,

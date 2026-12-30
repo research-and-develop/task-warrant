@@ -16,7 +16,7 @@ export const lock: CliCommand = {
   async run({ io, options }) {
     const asked = await askLock(connectAsOperator(dataFolder(options), KEEP_TRYING_MS), systemClock, KEEP_TRYING_MS);
     if (!asked.ok) {
-      io.err(`twarrant lock: ${asked.reason === 'not_running' ? 'nothing to lock' : 'NOT locked'}: ${WHY[asked.reason]}`);
+      io.err(`twarrant lock: ${asked.reason === 'not_running' ? 'nothing to lock' : 'NOT locked'}: ${WHY[asked.reason]}${asked.reason === 'no_answer' ? '. Ctrl+C in the window of twarrantd locks too' : ''}`);
       return EXIT.failed;
     }
     io.out('locked');

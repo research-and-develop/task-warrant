@@ -73,6 +73,7 @@ function stop(why: string, isBad = true): void {
 function show({ app, factor, ids, purpose, words }: Open): void {
   wordsLine.textContent = words;
   compare.hidden = false;
+  element('danger', HTMLElement).hidden = purpose === 'unlock';
   about.textContent = ABOUT[purpose] ?? BEFORE;
   codeRow.hidden = !factor;
   codeLabel.textContent = app ? 'Code' : 'Recovery code';

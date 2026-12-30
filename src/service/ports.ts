@@ -16,8 +16,8 @@ export interface Runtime {
   elapsed(): number;
   /** Unique and not guessable. */
   newId(): string;
-  /** Calls `run` once after `ms`, at most 2^31-1. The returned function cancels that. */
-  after(ms: number, run: () => void): () => void;
+  /** Calls `run` once after `ms`, at most 2^31-1. The returned function cancels that. `isIdle`: no process has to stay alive for it. */
+  after(ms: number, run: () => void, isIdle?: boolean): () => void;
 }
 
 /**

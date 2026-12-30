@@ -29,6 +29,7 @@ async function follows(tab: Tab, { link, words }: OnPage): Promise<void> {
 /** Follows the link of the terminal and types what the person knows, with the keyboard alone. */
 async function signsIn(tab: Tab, person: Person, page: OnPage, how: 'code' | 'passkey' = 'code'): Promise<void> {
   await follows(tab, page);
+  assert.equal(await isShown(tab, 'danger'), (await tab.js("document.getElementById('about').textContent")) !== 'Sign in to let agents work', 'it says when more is at stake than an unlock');
   const has = { passkey: await isShown(tab, 'with-passkey'), hint: await isShown(tab, 'no-passkey') };
   if (how === 'passkey') assert.deepEqual(has, { passkey: true, hint: false });
   await tab.type(person.password);

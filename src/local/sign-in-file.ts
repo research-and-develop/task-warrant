@@ -53,6 +53,7 @@ function replace(file: string, bytes: Uint8Array): boolean {
     closeSync(descriptor);
     descriptor = null;
     renameSync(`${file}.new`, file);
+    // The new one is there from here on, so nobody may hear that the old one still counts.
     if (!ON_WINDOWS) keepName(path.dirname(file));
     return true;
   } catch {
@@ -64,10 +65,13 @@ function replace(file: string, bytes: Uint8Array): boolean {
 
 /** Linux keeps the name of a file apart from it. Without this a power cut could bring back a code that was used. */
 function keepName(folder: string): void {
-  const descriptor = openSync(folder, 'r');
+  let descriptor: number | null = null;
   try {
+    descriptor = openSync(folder, 'r');
     fsyncSync(descriptor);
+  } catch {
+    // Then only a power cut in the next seconds can bring the old one back.
   } finally {
-    closeSync(descriptor);
+    if (descriptor !== null) closeSync(descriptor);
   }
 }
