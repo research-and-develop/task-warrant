@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { it, type TestContext } from 'node:test';
 
-import { AuditProblem, openAuditLog, readAudit } from '../../../src/audit/index.ts';
+import { AuditProblem, lastUnlock, openAuditLog, readAudit, readNews } from '../../../src/audit/index.ts';
 
 const SQL = readFileSync(path.join(import.meta.dirname, '..', '..', 'fixtures', 'v1', 'audit-log-1.sql'), 'utf8');
 const ALL = { unconfirmed: false, last: 99 };
@@ -38,6 +38,8 @@ it('is read without being changed, and says null for what it didn\'t know', (t) 
   assert.deepEqual(lines.map((line) => (line.kind === 'event' ? line.event : line.kind)), ['service_started', 'session_opened', 'job', 'refusal', 'session_closed', 'service_stopped']);
   const opened = lines[1];
   assert.deepEqual(opened?.kind === 'event' && opened.event === 'session_opened' && [opened.warrants, opened.agents, opened.factor], [['demo-a'], null, null]);
+  const news = readNews(file, { after: 0, since: 0, anchor: null });
+  assert.deepEqual([news?.events.length, news?.refusals.length, lastUnlock(file)?.line], [4, 1, opened]);
   assert.equal(print(file), before);
 });
 

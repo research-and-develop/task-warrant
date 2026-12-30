@@ -10,7 +10,7 @@ Work in progress comes first. How documents are named and labelled is in the
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
 | active | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md) | sign-in, page, service, cli, security | 2026-12-30 |
-| draft | [Notices](plans/202612/plan-20261230-notices.md) | notices, audit, cli, security | 2026-12-30 |
+| complete | [Notices](plans/202612/plan-20261230-notices.md) | notices, audit, cli, security | 2026-12-30 |
 | complete | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
 | complete | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md) | sign-in, service, cli, security | 2026-12-29 |
 | complete | [Contract and decisions](plans/202612/plan-20261228-contract-and-decisions.md) | contract, policy, input | 2026-12-28 |
@@ -23,6 +23,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
+| open | [Phase 2](audits/202612/audit-20261230-phase-2.md) | security, service, sign-in, page, audit, notices | 2026-12-30 |
 | resolved | [Phase 1](audits/202612/audit-20261228-phase-1.md) | security, policy, service, mcp, tooling | 2026-12-28 |
 
 ## Reference
@@ -33,7 +34,7 @@ Work in progress comes first. How documents are named and labelled is in the
 | [Development](development.md) | tooling, testing | 2026-12-29 |
 | [Project brief](project-brief.md) | product, security | 2026-12-24 |
 | [Roadmap](roadmap.md) | planning | 2026-12-30 |
-| [Threat model](threat-model.md) | security | 2026-12-29 |
+| [Threat model](threat-model.md) | security | 2026-12-30 |
 | [Documentation conventions](wiki-conventions.md) | docs, skills | 2026-12-28 |
 
 ## Contracts
@@ -45,4 +46,5 @@ Work in progress comes first. How documents are named and labelled is in the
 | [Operation host.disk_usage, contract v1](../contracts/v1/host.disk_usage.md) |
 | [Jobs, contract v1](../contracts/v1/jobs.md) |
 | [MCP server, contract v1](../contracts/v1/mcp.md) |
+| [Notices, contract v1](../contracts/v1/notices.md) |
 | [The service, contract v1](../contracts/v1/service.md) |

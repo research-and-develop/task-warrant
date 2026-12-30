@@ -326,6 +326,9 @@ service will accept.
   sign-in with a wrong number, and nobody gets in between. Worse: a page that a program
   opened for its own sign-in now works, if you sign in there without having asked for it. The owner
   takes that on: they know when they unlock. What this plan says about the number is how it was.
+- **More than an unlock is at stake** on a page for a new password or second factor: the program that began it gets that
+  change. Found by the [audit](../../audits/202612/audit-20261230-phase-2.md); the page warns in red now, and
+  whether it asks for more is the owner's decision.
 - **Tried with the link:** Firefox 162, started as Windows starts it, hands over the key, shows an address without
   it, and lets the page close itself. **Not tried:** the opener of Windows with this link, because it
   opens the owner's own browser.

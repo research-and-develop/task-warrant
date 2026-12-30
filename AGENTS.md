@@ -7,7 +7,7 @@ trusted service checks every call and keeps the credentials. TypeScript 7, Node
 
 **Now:** `twarrantd` decides, runs jobs and keeps sessions over a synthetic environment. It
 starts locked. Agents reach it with `twarrant mcp --client <name>`, which serves an MCP
-client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `audit`,
+client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`,
 `clients`, `password` and `second-factor`, and signs in there or on a page at `localhost`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
@@ -50,6 +50,7 @@ src/core/       pure logic: operations/, jobs/, journal/, operator/, policy/ (de
 src/wire/       lines, outbox and pace: for both sides of a connection
 src/service/    sessions, plans, jobs; the operator's side and one side per client
 src/audit/      the audit log on the disk: its writer and its reader
+src/notices/    what of the log a person should hear, and when; knows no channel
 src/sign-in/    password, codes, passkeys and the sealed file; no folder and no connection
 src/page/       the page at localhost: listener, rules for requests, HTML; browser/ runs in the browser
 src/opener/     starts the browser, and is the only place that can start a program

@@ -40,7 +40,7 @@ will change them.
 | 3 | [MCP server](plans/202612/plan-20261228-mcp-server.md), complete | `twarrant mcp --environment demo`: protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
 | 4 | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md), complete | a repeatable check with Claude Code and Codex, every check on Linux too, the threat model, and an independent audit of phase 1 |
 
-**Phase 2.** The last is next:
+**Phase 2.** All five are built, and an [audit](audits/202612/audit-20261230-phase-2.md) has looked at them together:
 
 | # | Plan for phase 2 | Delivers |
 | ---: | --- | --- |
@@ -48,7 +48,7 @@ will change them.
 | 2 | [The audit log](plans/202612/plan-20261229-audit-log.md), complete | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
 | 3 | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md), complete | password, code and recovery codes; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
 | 4 | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md), built; the owner's try with the changed page is open | the same on `localhost`, with a passkey as another second factor |
-| 5 | [Notices](plans/202612/plan-20261230-notices.md), draft | the port for operator channels, with the command line as its first adapter |
+| 5 | [Notices](plans/202612/plan-20261230-notices.md), complete | `twarrant notices`: what the operator should hear of, from the audit log; the port for channels, with the terminal as its first adapter |
 
 ## Kept in mind
 
@@ -64,8 +64,8 @@ Wanted later, not planned yet. Each plan checks that it doesn't block them.
 - **[A library of scripts](design.md#scripts-and-server-notes)** with an overview
   of each server, in a private repository of its own.
 
-Proposed places: the port for operator channels comes with phase 2, where the
-command line is its first adapter; Telegram follows once sign-in works. The
+Proposed places: the port for operator channels came with phase 2. Telegram is one more
+adapter, once the vault of phase 4 can keep its token. The
 [local vault](design.md#local-vault) and the end of a secret come with the first
 real target in phase 4, its backup next, and sharing after that. Phase 4 starts
 with a trial of the protected mode on Windows. Of the
@@ -95,3 +95,4 @@ A plan is not complete until the plans after it have been looked at again:
 | 2026-12-29 | [plan-20261229-audit-log](plans/202612/plan-20261229-audit-log.md) | Plan 3: writes to the log who signed in, with which factor, and what was unlocked; failed attempts are counted like refusals, because anybody can cause them; the first new fields need a way to bring an existing log to the next version. Plan 4, the page on `localhost`, is new. Plan 5: notices before a share is full and after lost entries. Phase 3: the hash of a script joins the job. Phase 4: the protected mode moves the log out of the account, so `twarrant audit` then needs another way to it, and writing gets a thread of its own, so that a disk that hangs can't hold up a lock. Phase 5: an agent can't look up what became of an `unknown` job, only the operator can; before an operation changes something, that has to be settled. Phase 6: unchanged |
 | 2026-12-29 | [plan-20261229-terminal-sign-in](plans/202612/plan-20261229-terminal-sign-in.md) | Plan 4: the page only has to sign in; the offer and the question stay in the terminal that asked, as the brief wants. The check, the pause and the file are ready for it: a passkey is one more second factor in the seal. It must not bring a way around the limits, and a code typed on a false page is worth as much as one typed at a false prompt. Plan 5: notices for wrong codes with the right password, for a changed sign-in and for a new agent. Phase 3: unchanged. Phase 4: the key of the vault goes into the seal, so that a sign-in made anew doesn't open it, and starting over then loses the secrets, which setup has to say; what an agent may be given comes from the operator instead of the demo; the protected mode ends the ways around the sign-in. Phase 5: an approval asks for a fresh sign-in, for which only a new purpose is missing. Phase 6: the winpty advice has to be tried with the installed package |
 | 2026-12-29 | [plan-20261229-sign-in-page](plans/202612/plan-20261229-sign-in-page.md) | Plan 5: notices also for a new or removed passkey, and for a wrong passkey with the right password; they must not open the browser, which is the only program we start. The page stays for the sign-in alone: a notice may point to the terminal, not to an address, or people learn to click on one. Phase 3: unchanged; the ban on starting programs has one exception now, and scripts need their own. Phase 4: the key of the vault goes into the same seal, which has a version for new fields now; whether a passkey can also seal it is to be looked at; in the protected mode the port is held from the start of the computer, which ends the false page before the service runs. Phase 5: an approval can ask for a passkey, with a new purpose. Phase 6: an update has to say that a passkey ends the way back to an older version, and `npm run check` needs a browser |
+| 2026-12-30 | [plan-20261230-notices](plans/202612/plan-20261230-notices.md) | Phase 2 is built; the owner's try of the page is open. Phase 3: a script that is refused or doesn't stop is told like a job, so nothing new is needed. Phase 4: the protected mode takes the log out of the account, and `twarrant notices` then needs the same way to it as `twarrant audit`; the end of a secret becomes a new kind of notice; Telegram becomes a channel once its token has a place. Phase 5: a request for an approval is something a channel has to answer, and the port can only tell today. Phase 6: the program that tells notices has to be started with the service, or nobody runs it |

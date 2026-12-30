@@ -6,6 +6,7 @@ import { counted } from '../count-text.ts';
 import { dataOption, durationOption, flag, UsageProblem } from '../options.ts';
 import { answerTo, QUESTIONS, Stopped, stopped, tooOften, withPerson } from '../person.ts';
 import { signIn } from '../signing-in.ts';
+import { sayLastUnlock } from '../last-unlock.ts';
 import type { Terminal } from '../terminal.ts';
 import { localTime, minutesText } from '../time-text.ts';
 
@@ -29,6 +30,7 @@ export const unlock: CliCommand = {
     const minutes = given === undefined ? EIGHT_HOURS : given;
     return withPerson('twarrant unlock', call, async (session) => {
       const { desk } = await signIn(session, 'unlock');
+      sayLastUnlock(session.terminal, options);
       const offer = await choose(session.terminal, desk, isAll ? 'all' : args.length > 0 ? args : 'last', minutes);
       const opened = await desk.ask('open', {});
       if (opened.status !== 'open') throw stopped(opened.status);

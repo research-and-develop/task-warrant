@@ -18,7 +18,7 @@ export interface AuditQuestion {
 const BUSY_WAIT_MS = 5_000;
 
 /** The newest at the end. */
-export const readAudit = (file: string, question: AuditQuestion): readonly AuditLine[] => reading(file, (database, version) => {
+export const readAudit = (file: string, question: AuditQuestion): readonly AuditLine[] => reading<readonly AuditLine[]>(file, [], (database, version) => {
   const { client, unconfirmed, since = 0, before = Number.MAX_SAFE_INTEGER, last } = question;
   const mine = client === undefined ? '' : 'AND client = ?';
   const names = client === undefined ? [] : [client];
@@ -33,16 +33,17 @@ export const readAudit = (file: string, question: AuditQuestion): readonly Audit
 
 /** The job with this id, or the one that was started from the plan with it. */
 export const findInAudit = (file: string, id: string): readonly AuditLine[] =>
-  reading(file, (database) => database.prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq LIMIT 1`).all(id, id).map((row) => jobLine(row).line));
+  reading<readonly AuditLine[]>(file, [], (database) => database.prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq LIMIT 1`).all(id, id).map((row) => jobLine(row).line));
 
-function reading(file: string, read: (database: DatabaseSync, version: number) => readonly AuditLine[]): readonly AuditLine[] {
+/** `nothing` is the answer for a file that was never written to. */
+export function reading<T>(file: string, nothing: T, read: (database: DatabaseSync, version: number) => T): T {
   return guarded(() => {
     const database = new DatabaseSync(file, { readOnly: true, timeout: BUSY_WAIT_MS });
     try {
       // One moment for all that is read.
       database.exec('BEGIN');
       const kind = kindOf(database);
-      return kind === 'empty' ? [] : read(database, kind);
+      return kind === 'empty' ? nothing : read(database, kind);
     } finally {
       // An open reader lets the side file of the log grow without an end.
       database.close();

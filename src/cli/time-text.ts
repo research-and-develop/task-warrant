@@ -6,6 +6,9 @@ export function localTime(utc: string): string {
   return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())} ${two(time.getHours())}:${two(time.getMinutes())}`;
 }
 
+/** The same with seconds, for something that happened. */
+export const localMoment = (utc: string): string => `${localTime(utc)}:${two(new Date(utc).getSeconds())}`;
+
 const UNITS = [[24 * 60, 'day'], [60, 'hour'], [1, 'minute']] as const;
 
 /** `480` is "8 hours", in the largest unit that gives a whole number. */

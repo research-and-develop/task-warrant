@@ -3,9 +3,9 @@ import type { AuditLine } from '../audit/index.ts';
 
 type Kind<K extends AuditLine['kind']> = Extract<AuditLine, { readonly kind: K }>;
 
-const FACTOR = { code: 'signed in with a code', recovery_code: 'signed in with a RECOVERY CODE', passkey: 'signed in with a passkey', none: 'without a second factor' } as const;
-const FAILED = { wrong_password: 'wrong password', wrong_code: 'wrong code WITH THE RIGHT PASSWORD', wrong_passkey: 'wrong passkey WITH THE RIGHT PASSWORD' } as const;
-const CHANGED: Readonly<Record<string, string>> = {
+export const FACTOR = { code: 'signed in with a code', recovery_code: 'signed in with a RECOVERY CODE', passkey: 'signed in with a passkey', none: 'without a second factor' } as const;
+export const FAILED = { wrong_password: 'wrong password', wrong_code: 'wrong code WITH THE RIGHT PASSWORD', wrong_passkey: 'wrong passkey WITH THE RIGHT PASSWORD' } as const;
+export const CHANGED: Readonly<Record<string, string>> = {
   set_up: 'sign-in set up',
   password: 'password changed',
   second_factor_new: 'new second factor and recovery codes',
@@ -16,7 +16,7 @@ const CHANGED: Readonly<Record<string, string>> = {
   not_saved: 'the change of the sign-in before this was not kept',
 };
 
-const words = (text: string): string => text.replaceAll('_', ' ');
+export const words = (text: string): string => text.replaceAll('_', ' ');
 
 export function auditText(line: AuditLine): string {
   switch (line.kind) {

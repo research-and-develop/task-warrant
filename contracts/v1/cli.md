@@ -16,6 +16,7 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant unlock [agent...]` | after some questions, for whom the [service](service.md#unlocking) is open, and until when |
 | `twarrant status` | whether the [service](service.md) is open, and how much is going on |
 | `twarrant lock` | `locked`, once it is |
+| `twarrant notices` | what the operator should know of, from the audit log: [notices](notices.md) |
 | `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
 | `twarrant password`, `second-factor new`, `off`, `add <name>`, `remove <name>` | after some questions, that the [sign-in](service.md#the-sign-in) was changed |
 | `twarrant second-factor` | after some questions, which [factors](service.md#the-second-factor) there are |

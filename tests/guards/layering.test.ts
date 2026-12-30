@@ -28,6 +28,8 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/sign-in': { layers: ['src/core', 'src/kit'], builtins: ['node:crypto'] },
   // The log on the disk. Gets the path of its file, so it knows no folder and no key.
   'src/audit': { layers: ['src/core', 'src/kit'], builtins: ['node:sqlite'] },
+  // What a person should hear of. Told by whoever is handed in, so it knows no channel and no folder.
+  'src/notices': { layers: ['src/core', 'src/kit', 'src/audit'], builtins: [] },
   // Can open its own session, so it must have no way to anything real.
   'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
   // Any MCP server with tools: other projects can take it together with src/kit.
@@ -48,14 +50,14 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   // The only place that can start another program, and it starts the browser.
   'src/opener': { layers: [], builtins: ['node:child_process'] },
   'src/cli': {
-    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/opener'],
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener'],
     builtins: ['node:fs', 'node:util'],
   },
   'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/demo', 'src/cli'], builtins: [] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],
-    builtins: ['node:assert/strict', 'node:child_process', 'node:crypto', 'node:fs', 'node:http', 'node:net', 'node:os', 'node:path', 'node:stream', 'node:test'],
+    builtins: ['node:assert/strict', 'node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:http', 'node:net', 'node:os', 'node:path', 'node:stream', 'node:test'],
   },
   // What unit and integration tests share about the contracts, so it sees no code either.
   'tests/lib': { layers: [], builtins: ['node:assert/strict', 'node:fs'] },

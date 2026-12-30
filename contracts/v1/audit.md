@@ -40,7 +40,7 @@ runs under the same account can read the log, and change it.
 | `<job or plan>` | the job with this id, or the one started from this plan. No other choice goes with it |
 | `--client <name>` | jobs and refusals of this client |
 | `--unconfirmed` | jobs that their target hasn't given back, those that run now included |
-| `--since <time>`, `--before <time>` | from this moment on; before that one. A day such as `2026-12-29`, or a time as it is printed. For a job its start counts, for a refusal when it was counted last: the time that is printed first. So the oldest time printed, given to `--before`, shows what came before |
+| `--since <time>`, `--before <time>` | from this moment on; before that one. A day such as `2026-12-29`, or a time as it is printed. For a job its start counts, for a refusal when it was counted last: the time that is printed first. So the oldest time printed, given to `--before`, shows what came before, but not what happened in the same millisecond |
 | `--last <n>` | up to so many, 1 to 1,000 |
 | `--json` | one JSON object per line |
 | `--data <folder>` | the log in another data folder |

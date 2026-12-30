@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Notices
-status: draft
+status: complete
 created: 2026-12-30
 updated: 2026-12-30
 scope: [notices, audit, cli, security]
@@ -34,9 +34,20 @@ On 2026-12-30, with Node 26.15.1 on Windows, and a log with 8,000 jobs that was 
 One look usually took 4 to 7 ms, at most 13, and the side file of the log didn't grow. **Not tried:** Linux, a log with a
 million jobs, and the bell in different terminals. Task 1 does that first.
 
+**Task 1,** the same day, with a log of a million jobs:
+
+| One look, usual time | Windows | Linux, Node 24 |
+| --- | ---: | ---: |
+| nothing new | 2.4 ms | 1.2 ms |
+| 5,000 new refusals | 9 ms | 7 ms |
+| from the beginning, with a million refusals instead | 2 s | not tried |
+
+The bell reaches a terminal on Linux. `winpty`, which an old Git Bash needs, swallows it. Whether it can be heard in
+Windows Terminal is for the owner to say.
+
 ## Decisions
 
-Proposed, to be confirmed by the owner:
+Confirmed by the owner on 2026-12-30:
 
 1. **Notices are read from the audit log, by a program of their own.** The service does nothing new and
    can't be held up by them. None is lost when nobody looks: it is still in the log.
@@ -112,24 +123,24 @@ How far a window was is not remembered on the disk. `unlock` counts from the las
 
 ## Tasks
 
-- [ ] **1. Risks first:** a look at a log with a million jobs, on Linux too; the bell in Windows Terminal,
+- [x] **1. Risks first:** a look at a log with a million jobs, on Linux too; the bell in Windows Terminal,
   Git Bash and WSL
   - Proof: a table here. If a look takes longer than 50 ms, it needs an index or a smaller question
-- [ ] **2. The question to the log:** everything after a number, and jobs that ended without a confirmation
+- [x] **2. The question to the log:** everything after a number, and jobs that ended without a confirmation
   - Files: `src/audit/reader.ts`, `tests/unit/audit/`
   - Proof: tests with a log of versions 1, 2 and 3, a counted row that grows, and a log that is replaced
-- [ ] **3. What is a notice:** `src/notices/what.ts`
+- [x] **3. What is a notice:** `src/notices/what.ts`
   - Proof: a test per row of the table above, and floods from one agent and from 1,000
-- [ ] **4. Following:** `src/notices/follow.ts` with the port
+- [x] **4. Following:** `src/notices/follow.ts` with the port
   - Proof: tests with a slow and a failing channel, a log that comes later, goes away and comes
     back, a clock that is set back, and Ctrl+C
-- [ ] **5. The commands:** `twarrant notices`, and the line in `twarrant unlock`
+- [x] **5. The commands:** `twarrant notices`, and the line in `twarrant unlock`
   - Files: `src/cli/commands/notices.ts`, `src/cli/commands/unlock.ts`, `contracts/v1/cli.md`, `tests/fixtures/v1/cli.json`
   - Proof: `tests/integration/notices.contract.test.ts` with a real service: a wrong code is told while
     the window is open; a window that takes no text doesn't hold up a lock
-- [ ] **6. Try to break it:** change each check and see a test fail; a review by somebody who didn't write it
-- [ ] **Docs:** contract, design, threat model, `README.md`, `AGENTS.md`
-- [ ] **Roadmap review:** and the audit that ends phase 2
+- [x] **6. Try to break it:** change each check and see a test fail; a review by somebody who didn't write it
+- [x] **Docs:** contract, design, threat model, `README.md`, `AGENTS.md`
+- [x] **Roadmap review:** and the audit that ends phase 2
 
 ## Not in this plan
 
@@ -142,6 +153,14 @@ How far a window was is not remembered on the disk. `unlock` counts from the las
 
 ## Changes while building
 
+- **One waiting time for all,** ten minutes: with one minute for what is important, an agent with a full share of the
+  log could have rung the bell every minute.
+- **A list goes back seven days,** `--since` further. It has one line for each agent or reason, and what is important is
+  never cut for something that isn't. `unlock` names the day to begin with.
+- **A folder in disorder** is told like a log that can't be read.
+- **`--follow` ends when nobody reads it any more,** or it would run on unseen behind `| head`.
+- **`--json` is plain ASCII now,** here and in `twarrant audit`: what a changed log holds could have broken it.
+
 ## Review notes
 
 - **Round 1, authority and hostile input:** the first idea was a call to the service. Dropped: it would
@@ -152,4 +171,10 @@ How far a window was is not remembered on the disk. `unlock` counts from the las
   window that waits for higher numbers would stay silent for good.
 - **Round 3, scope:** left out remembering what was seen, a warning about shares, and notices
   about failed jobs.
-- **Verdict:** ready, once the five decisions are confirmed.
+- **Round 4, over the finished code, by a reviewer who had not written it:** eight findings, all fixed. The main ones:
+  `unlock` counted an important notice that `twarrant notices` then didn't show; many refusals of one
+  agent hid what was important about another; a changed log could stop an unlock; a job was told as
+  unconfirmed after it had been confirmed.
+- **Tried to break:** 69 checks removed one at a time. What no test noticed got one, was dead, or makes no
+  difference.
+- **Verdict:** ready; the owner confirmed the five decisions on 2026-12-30.

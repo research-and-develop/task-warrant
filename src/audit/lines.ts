@@ -49,7 +49,7 @@ export type EventLine = { readonly kind: 'event'; readonly at: string } & (
 export type AuditLine = JobLine | RefusalLine | EventLine;
 
 /** The last moment that a date can hold. */
-const time = integer({ min: 0, max: 8_640_000_000_000_000 });
+export const time = integer({ min: 0, max: 8_640_000_000_000_000 });
 const number = integer({ min: 0 });
 const text = string({ maxLength: 200, pattern: '^', description: 'a text' });
 
@@ -58,15 +58,15 @@ const orNull = <T>(schema: Schema<T>): Schema<T | null> => ({
   parse: (value, path) => (value === null ? literal(null).parse(value, path) : schema.parse(value, path)),
 });
 
-const utc = (at: number): string => new Date(at).toISOString();
+export const utc = (at: number): string => new Date(at).toISOString();
 const utcOrNull = (at: number | null): string | null => (at === null ? null : utc(at));
 /** Our own words have "-" inside and "_" outside, like all public ones. */
-const word = (own: string): string => own.replaceAll('-', '_');
+export const word = (own: string): string => own.replaceAll('-', '_');
 const nameOrNull = (name: string): string | null => (name === '' ? null : name);
 
-export interface Numbered {
+export interface Numbered<L extends AuditLine = AuditLine> {
   readonly seq: number;
-  readonly line: AuditLine;
+  readonly line: L;
 }
 
 const jobRow = object({
@@ -119,7 +119,7 @@ const said = choice<Said>('event', {
   'entries-lost': object({ event: literal('entries-lost'), detail: object({ count: number }) }),
 });
 
-export function eventLine(row: unknown): Numbered {
+export function eventLine(row: unknown): Numbered<EventLine> {
   const { seq, at, event, detail } = checked(eventRow, row);
   const json = parseJson(detail, { maxLength: MAX_DETAIL, maxDepth: 3 });
   const it = checked(said, { event, detail: json.ok ? json.value : null });
@@ -144,7 +144,7 @@ const failedRow = object({ seq: number, reason: oneOf('wrong-password', 'wrong-c
 const FAILED = { 'wrong-password': 'wrong_password', 'wrong-code': 'wrong_code', 'wrong-passkey': 'wrong_passkey' } as const;
 export const FAILED_COLUMNS = 'seq, reason, count, first, last';
 
-export function failedLine(row: unknown): Numbered {
+export function failedLine(row: unknown): Numbered<EventLine> {
   const { seq, reason, count, first, last } = checked(failedRow, row);
   return { seq, line: { kind: 'event', at: utc(last), event: 'sign_in_failed', reason: FAILED[reason], count, first: utc(first) } };
 }

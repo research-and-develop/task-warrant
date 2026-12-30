@@ -66,10 +66,12 @@ fails. All of it is synthetic. Meanwhile, from any terminal:
 ```sh
 node dist/cli/index.js status
 node dist/cli/index.js audit
+node dist/cli/index.js notices --follow
 node dist/cli/index.js lock
 ```
 
-`audit` shows what each agent did and was refused, also after a restart. After a lock,
+`audit` shows what each agent did and was refused, also after a restart. `notices --follow` stays open and tells
+what you should know of, such as a wrong code with the right password. After a lock,
 `unlock` again to go on. For a quick try without a service or a key, use `mcp --environment demo` instead of
 `mcp --client <name>`.
 

@@ -2,10 +2,11 @@ import type { CliProcess } from '../../../src/cli/command.ts';
 import type { CliIo } from '../../../src/cli/io.ts';
 
 /** A CliIo that keeps the lines, as the command wrote them. */
-export function bufferIo(): CliIo & { readonly stdout: string[]; readonly stderr: string[] } {
+export function bufferIo(): CliIo & { readonly stdout: string[]; readonly stderr: string[]; readonly state: { rings: number; isUnread: boolean } } {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  return { stdout, stderr, out: (line) => void stdout.push(line), err: (line) => void stderr.push(line) };
+  const state = { rings: 0, isUnread: false };
+  return { stdout, stderr, state, ring: () => { state.rings += 1; }, isUnread: () => state.isUnread, out: (line) => void stdout.push(line), err: (line) => void stderr.push(line) };
 }
 
 const refuse = (): never => {

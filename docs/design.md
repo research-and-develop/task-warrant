@@ -31,6 +31,7 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/wire` | nothing | none | Lines, a queue for a slow reader, and a pace: what both sides of a connection need. Apart from the kit, which has to do without `TextDecoder` |
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
 | `src/audit` | `src/core`, `src/kit` | `node:sqlite` | The [audit log](#the-audit-log) in its file: a writer, which fulfils the service's port, and a reader. Gets a path, so it knows no folder and no key |
+| `src/notices` | `src/core`, `src/kit`, `src/audit` | none | [Notices](#notices): what of the log a person should hear, and when. Tells it to whoever is handed in, so it knows no channel |
 | `src/sign-in` | `src/core`, `src/kit` | `node:crypto` | The [sign-in](#sign-in): password, codes, passkeys, and the sealed file as bytes. Knows no folder and no connection |
 | `src/page` | `src/core`, `src/kit` | `node:http`, `node:fs` | [The page](#the-page): the listener, its rules for requests, HTML and style. It is handed what to call, so it knows no sign-in and no service |
 | `src/page/browser` | nothing | none | The script of the page. It runs in the browser, with a `tsconfig` of its own, and is the only code that may use `fetch` |
@@ -208,6 +209,24 @@ What a user sees is in the [contract](../contracts/v1/audit.md). Behind it, trie
 - **What it can't do:** a disk that hangs instead of failing holds up the service, the lock
   included. And who runs under the operator's account can change the file. A seal wouldn't
   help, because the same program could make it anew. The protected mode does.
+
+## Notices
+
+What a user sees is in the [contract](../contracts/v1/notices.md). Behind it, decided by the owner on 2026-12-30:
+
+- **A program of its own reads them from the audit log.** If the service told them itself, a channel that
+  hangs could hold up the lock. The price: whoever doesn't run it hears of them at the next
+  `twarrant unlock`.
+- **One look is cheap:** 2 ms in a log with a million jobs, and the file is closed before anything is printed.
+  So a window that hangs keeps nobody from writing.
+- **What an agent can cause is summed up, what only the operator can cause never is.** So nobody can bury a
+  wrong code under refusals.
+- **Nothing is remembered on the disk.** A window begins with the last seven days, `unlock` with the last
+  unlock.
+- **A channel** is one function that is handed a notice, in `src/notices/follow.ts`. While it is slow
+  or fails, nothing is looked at, and the next look sums up. A notice is data and no text, so that
+  [Telegram](#telegram) can leave out names.
+- **No notice has a link.** It names a command, or people learn to click on one.
 
 ## Words
 
@@ -389,7 +408,8 @@ Tried on 2026-12-29 in Chrome 159, Edge and Firefox 162; what it does is in the
   gives a ticket that only this page has. So nobody gets in between, and a wrong key
   disturbs nobody.
 - **Two words are for comparing, and nobody has to type them.** Any program can begin a sign-in of its own
-  and open that page for you. Its words are not in your terminal, but only you can notice. Before,
+  and open that page for you. Its words are not in your terminal, but only you can notice. Whoever signs in there gives that
+  program what the page says, which can be a new password. Before,
   a number typed into the page stopped that. It was too much work for each sign-in, and a
   program of your account has [other ways](threat-model.md) anyway.
 - **The page signs in and nothing else.** An agent may be able to steer the browser, so what opens

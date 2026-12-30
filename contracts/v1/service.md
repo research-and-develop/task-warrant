@@ -117,8 +117,10 @@ shows a link and two words, opens the link in the browser, and waits.
 1. The page shows the same two words. Others mean that somebody else began that sign-in: close it.
    The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
 2. The password goes there, with a code or a passkey. After three wrong answers it is over.
-3. The terminal goes on as after a sign-in of its own. **The page opens and changes nothing:**
-   what happens is shown and confirmed in the terminal.
+3. The terminal that began it goes on as after a sign-in of its own. **The page itself opens and
+   changes nothing:** what happens is shown and confirmed in that terminal. So a page that another
+   program began signs in that program. It can then open sessions, or change the password or
+   the second factor if the page says that the sign-in is for that.
 
 - **One attempt at a time.** A newer one ends it, and so do two minutes, a lock, and the end of the
   command. Adding a passkey may take ten minutes more.
@@ -140,5 +142,7 @@ exactly that when Enter is pressed.
 - **An agent that no unlock was for yet** is marked as new. Without its name or `--all` it
   stays closed. A key that is made later gets nothing.
 - **How long:** `30m`, `8h`, `90d`, at most ten years, or `never`. Eight hours if left out.
+- **Before the offer** it says when the last unlock was and with which factor, and how many
+  [notices](notices.md) came since. An unlock that was somebody else's is seen there.
 - **An open session is replaced,** and its jobs are stopped. How many is said before.
 - In the demo every agent gets the same three targets.

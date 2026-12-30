@@ -157,6 +157,27 @@
       "stderr": { "matches": "^twarrant: [ -~]*\\\\u\\{1b\\}\\[2Jcleared\\\\u\\{a\\}second line \\\\u\\{202e\\}gnp\\.exe[ -~]*\\n$" }
     },
     {
+      "name": "notices --help shows the usage",
+      "args": ["notices", "--help"],
+      "exitCode": 0,
+      "stdout": { "matches": "^usage: twarrant notices [^\\n]*--follow" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "notices takes no name",
+      "args": ["notices", "a"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant notices: [^\\n]+\\n$" }
+    },
+    {
+      "name": "notices: --last is limited",
+      "args": ["notices", "--last", "1001"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant notices: [^\\n]*--last[^\\n]*\\n$" }
+    },
+    {
       "name": "audit --help shows the usage",
       "args": ["audit", "--help"],
       "exitCode": 0,

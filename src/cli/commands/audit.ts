@@ -4,6 +4,7 @@ import { auditText } from '../audit-text.ts';
 import type { CliCommand, CommandCall } from '../command.ts';
 import { EXIT, type ExitCode } from '../exit-code.ts';
 import type { CliIo } from '../io.ts';
+import { jsonLine } from '../json-line.ts';
 import { dataFolder, dataOption, flag, numberOption, textOption, timeOption, UsageProblem } from '../options.ts';
 
 const FILTERS = { client: { type: 'string' }, unconfirmed: { type: 'boolean' }, since: { type: 'string' }, before: { type: 'string' }, last: { type: 'string' } } as const;
@@ -53,6 +54,6 @@ function print(io: CliIo, lines: readonly AuditLine[], asJson: boolean, wasNamed
     return EXIT.failed;
   }
   if (lines.length === 0 && !asJson) io.out('nothing recorded');
-  for (const line of lines) io.out(asJson ? JSON.stringify(line) : auditText(line));
+  for (const line of lines) io.out(asJson ? jsonLine(line) : auditText(line));
   return EXIT.ok;
 }
