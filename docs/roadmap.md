@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Roadmap
-updated: 2026-12-29
+updated: 2026-12-30
 scope: [planning]
 related: [project-brief, design, plan-20261228-contract-and-decisions, plan-20261228-service-and-fake-broker]
 ---
@@ -40,7 +40,7 @@ will change them.
 | 3 | [MCP server](plans/202612/plan-20261228-mcp-server.md), complete | `twarrant mcp --environment demo`: protocol 2026-07-28 and the older handshake, the five tools, only protocol on stdout |
 | 4 | [Real clients and threat model](plans/202612/plan-20261228-real-clients-and-threat-model.md), complete | a repeatable check with Claude Code and Codex, every check on Linux too, the threat model, and an independent audit of phase 1 |
 
-**Phase 2.** The last is next, and stays a line until its turn:
+**Phase 2.** The last is next:
 
 | # | Plan for phase 2 | Delivers |
 | ---: | --- | --- |
@@ -48,7 +48,7 @@ will change them.
 | 2 | [The audit log](plans/202612/plan-20261229-audit-log.md), complete | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
 | 3 | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md), complete | password, code and recovery codes; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
 | 4 | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md), built; the owner's try with Bitwarden is open | the same on `localhost`, with a passkey as another second factor |
-| 5 | Notices | the port for operator channels, with the command line as its first adapter |
+| 5 | [Notices](plans/202612/plan-20261230-notices.md), draft | the port for operator channels, with the command line as its first adapter |
 
 ## Kept in mind
 
