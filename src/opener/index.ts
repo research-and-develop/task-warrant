@@ -1,4 +1,4 @@
-/** Starts the browser of the person at this computer, with the address of our page and nothing else. */
+/** Starts the browser of the person at this computer, with the link to our page and nothing else. */
 import { spawn } from 'node:child_process';
 
 export interface OpenerHost {
@@ -7,7 +7,7 @@ export interface OpenerHost {
 }
 
 /** Whoever answers in the place of the service must not get anything else started. */
-const OURS = /^http:\/\/localhost:\d{1,5}$/;
+const OURS = /^http:\/\/localhost:\d{1,5}\/#[A-Za-z0-9_-]{22}$/;
 
 /** False when nothing was started. Then the person opens it. */
 export function openInBrowser(address: string, { platform, env }: OpenerHost): Promise<boolean> {

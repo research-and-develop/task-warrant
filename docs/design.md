@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Design
-updated: 2026-12-29
+updated: 2026-12-30
 scope: [architecture, decisions, modules]
 related: [project-brief, roadmap, development, plan-20261228-contract-and-decisions]
 ---
@@ -384,19 +384,25 @@ Tried on 2026-12-29 in Chrome 159, Edge and Firefox 162; what it does is in the
   or there is no page: with one free, another program could take it, and browsers went there.
 - **In WSL another port.** A program there can take a port that a program on Windows has, and
   neither gets an error.
-- **The number proves which terminal it is.** Any program can begin a sign-in and open the page
-  for you. The page never shows the number, so typing the one of your terminal into
-  the attempt of somebody else ends that. Right, it gives a ticket that only this page has.
+- **A link that works once says which terminal it is** (owner, 2026-12-30). The key in it stands behind
+  the `#`, which a browser never sends along, and the page takes it out of the address at once. It
+  gives a ticket that only this page has. So nobody gets in between, and a wrong key
+  disturbs nobody.
+- **Two words are for comparing, and nobody has to type them.** Any program can begin a sign-in of its own
+  and open that page for you. Its words are not in your terminal, but only you can notice. Before,
+  a number typed into the page stopped that. It was too much work for each sign-in, and a
+  program of your account has [other ways](threat-model.md) anyway.
 - **The page signs in and nothing else.** An agent may be able to steer the browser, so what opens
   is shown and confirmed in the terminal.
 - **A new passkey proves itself first,** in the same page, and is written after that.
-- **The ids of the passkeys can be read by whoever has the number.** They are random. If the page got them
+- **The ids of the passkeys can be read by whoever has the link.** They are random. If the page got them
   only after the password, it would say whether that was right.
 - **No counter against copies:** synced passkeys always send zero, and each question counts once.
 - **The file has version 2 only while there is a passkey,** and the audit log version 3 only once there was
   something about one. So whoever never had a passkey can go back to an older TaskWarrant.
-- **A password manager may take the number for the user name.** Bitwarden did. The field asks to be
-  left alone, and what a program types there is thrown away.
+- **The name can be seen and changed, or Bitwarden never offers to save the password.** It skips fields
+  that are hidden or read-only, and saves nothing without a name (its source, read on 2026-12-30).
+- **A page may close only a tab that showed nothing before,** also in Firefox (tried on 2026-12-30).
 - **Bitwarden's own passkeys work** on `localhost`, tried on Firefox. With the password in it too, both
   factors are in one place, see above.
 

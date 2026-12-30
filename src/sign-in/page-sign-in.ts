@@ -4,9 +4,11 @@ import type { Made, Used } from './passkey.ts';
 
 export interface Opened extends Asking {
   readonly status: 'open';
-  /** Everything after the number needs it. */
+  /** Everything after this needs it. */
   readonly ticket: string;
   readonly purpose: PagePurpose;
+  /** The terminal shows the same. */
+  readonly words: string;
   /** What a code can come from, if one is needed at all. */
   readonly app: boolean;
   readonly factor: boolean;
@@ -28,13 +30,13 @@ export class PageSignIn {
     return this.#attempt;
   }
 
-  /** `none`: no terminal is asking. */
-  open(number: string): Opened | { readonly status: 'none' | 'wrong_number' | 'taken' } {
+  /** `none`: no terminal is asking, or not with this key. */
+  open(key: string): Opened | { readonly status: 'none' | 'taken' } {
     const attempt = this.#attempt;
-    const opened = attempt?.open(number) ?? 'none';
+    const opened = attempt?.open(key) ?? 'none';
     if (attempt === null || typeof opened === 'string') return { status: typeof opened === 'string' ? opened : 'none' };
     const { app, passkeys } = this.#parts.signIn.state;
-    return { status: 'open', ...opened, purpose: attempt.purpose, app, factor: app || passkeys.length > 0, ...attempt.asking };
+    return { status: 'open', ...opened, purpose: attempt.purpose, words: attempt.words, app, factor: app || passkeys.length > 0, ...attempt.asking };
   }
 
   async answer(ticket: string, password: string, proof: string | Used): Promise<Answered> {

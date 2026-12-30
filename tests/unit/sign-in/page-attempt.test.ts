@@ -5,43 +5,58 @@ import { Authenticator } from './authenticator.ts';
 import { atPage } from './page.support.ts';
 import { finished, MINUTE, PASSWORD, yes } from './support.ts';
 
-const another = (number: string): string => (number === '99' ? '98' : '99');
 const wanted = (name: string, label = 'x') => ({ name, label, record: yes, ended: () => {} });
 const OVER = { status: 'over' };
 const TICKET = 'a'.repeat(43);
+const KEY = 'a'.repeat(22);
 
-describe('the number', () => {
+describe('the key in the link', () => {
   it('gives a ticket, once, and everything else needs that', async () => {
     const { page, begin, phone } = await atPage();
-    assert.deepEqual(page.open('47'), { status: 'none' }, 'nobody asks');
+    assert.deepEqual(page.open(KEY), { status: 'none' }, 'nobody asks');
     const { attempt } = begin();
-    assert.match(attempt.number, /^[1-9]\d$/);
-    for (const ticket of ['', TICKET, attempt.number]) assert.deepEqual(await page.answer(ticket, PASSWORD, phone.code()), OVER);
-    const opened = page.open(attempt.number);
+    assert.match(attempt.key, /^[\w-]{22}$/);
+    for (const ticket of ['', TICKET, attempt.key]) assert.deepEqual(await page.answer(ticket, PASSWORD, phone.code()), OVER);
+    const opened = page.open(attempt.key);
     assert.ok(opened.status === 'open');
     assert.deepEqual([opened.purpose, opened.app, opened.factor, opened.ids, opened.ticket.length], ['unlock', true, true, [], 43]);
     for (const ticket of ['', TICKET, opened.ticket.slice(1)]) {
       assert.deepEqual([await page.answer(ticket, PASSWORD, phone.code()), await page.next(ticket), await page.made(ticket, new Authenticator().make('x')), await page.used(ticket, new Authenticator().use('x'))], Array(4).fill(OVER), 'another ticket');
     }
-    for (const number of [attempt.number, another(attempt.number)]) assert.deepEqual(page.open(number), { status: 'taken' }, 'another page');
+    assert.deepEqual(page.open(attempt.key), { status: 'taken' }, 'another page');
     assert.equal(attempt.isOver, false, 'that does not disturb the one who has the ticket');
   });
 
-  it('that is wrong ends it: nobody can try them all', async () => {
-    const { page, begin } = await atPage();
-    const { attempt } = begin();
-    assert.deepEqual(page.open(another(attempt.number)), { status: 'wrong_number' });
-    assert.deepEqual([page.open(attempt.number), await attempt.signedIn()], [{ status: 'none' }, 'wrong_number']);
+  it('that is another one learns nothing and disturbs nobody, before the right one and after it', async () => {
+    const { page, begin, open, answer, phone } = await atPage();
+    const [older, { attempt }] = [begin(), begin()];
+    const others = ['', KEY, attempt.key.slice(1), older.attempt.key, attempt.words];
+    for (const key of others) assert.deepEqual(page.open(key), { status: 'none' });
+    const { ticket } = open(attempt.key);
+    for (const key of others) assert.deepEqual(page.open(key), { status: 'none' });
+    assert.deepEqual(await answer(ticket, await phone.nextCode()), { status: 'signed_in' });
+  });
+
+  it('comes with two words that the page shows too, and both are new each time', async () => {
+    const { begin, open } = await atPage();
+    const seen = Array.from({ length: 20 }, () => {
+      const { attempt } = begin();
+      assert.equal(open(attempt.key).words, attempt.words);
+      assert.match(attempt.words, /^[a-z]{3,8} [a-z]{3,8}$/);
+      return attempt;
+    });
+    assert.equal(new Set(seen.map(({ key }) => key)).size, 20);
+    assert.ok(new Set(seen.map(({ words }) => words)).size > 10);
   });
 
   it('of an older attempt counts no more: its page and its terminal get nothing', async () => {
     const { page, begin, open, phone, answer } = await atPage();
     const mine = begin();
-    const { ticket } = open(mine.attempt.number);
+    const { ticket } = open(mine.attempt.key);
     const theirs = begin();
     assert.deepEqual(await answer(ticket, phone.code()), OVER);
     assert.deepEqual([await mine.attempt.signedIn(), mine.got.length, theirs.got.length], ['replaced', 0, 0]);
-    assert.equal(page.open(theirs.attempt.number).status, 'open');
+    assert.equal(page.open(theirs.attempt.key).status, 'open');
   });
 });
 
@@ -49,7 +64,7 @@ describe('the answer', () => {
   it('signs in the one who asked, at once, and only once', async () => {
     const { begin, open, answer, phone, signIn, page } = await atPage();
     const { attempt, got } = begin();
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     const code = await phone.nextCode();
     assert.deepEqual(await answer(ticket, code), { status: 'signed_in' });
     assert.deepEqual([got.length, got[0]?.factor, got[0] !== undefined && signIn.isValid(got[0].grant)], [1, 'code', true]);
@@ -60,7 +75,7 @@ describe('the answer', () => {
   it('may be wrong twice. It never says what was wrong, and each time there is a new question', async () => {
     const { begin, open, answer, phone, wrong } = await atPage();
     const { attempt } = begin();
-    const { ticket, challenge } = open(attempt.number);
+    const { ticket, challenge } = open(attempt.key);
     const first = await answer(ticket, '000000');
     const second = await answer(ticket, await phone.nextCode(), 'not the right password');
     assert.ok(first.status === 'wrong' && second.status === 'wrong');
@@ -72,7 +87,7 @@ describe('the answer', () => {
   it('is looked at one at a time', async () => {
     const { begin, open, page, phone, runtime } = await atPage();
     const { attempt } = begin();
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     const first = page.answer(ticket, PASSWORD, await phone.nextCode());
     assert.deepEqual(await page.answer(ticket, PASSWORD, phone.code()), { status: 'busy' });
     assert.deepEqual(await finished(first, runtime), { status: 'signed_in' });
@@ -81,7 +96,7 @@ describe('the answer', () => {
   it('counts once also where the page still has something to do', async () => {
     const { begin, open, answer, phone, signIn } = await atPage();
     const { attempt, got } = begin('passkey');
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     await answer(ticket, await phone.nextCode());
     assert.deepEqual([await answer(ticket, await phone.nextCode()), got.length], [OVER, 1]);
     assert.equal(got[0] !== undefined && signIn.isValid(got[0].grant), true);
@@ -90,7 +105,7 @@ describe('the answer', () => {
   it('that was right and can\'t be written ends it, and the terminal hears why', async () => {
     const { begin, open, answer, phone, disk } = await atPage();
     const { attempt } = begin();
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     disk.works = false;
     assert.deepEqual([await answer(ticket, await phone.nextCode()), await attempt.signedIn()], [OVER, 'not_saved']);
   });
@@ -99,7 +114,7 @@ describe('the answer', () => {
     const { attempt: tried, begin, open, answer, phone } = await atPage();
     for (let count = 0; count < 5; count++) await tried('000000');
     const { attempt } = begin();
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     assert.equal((await answer(ticket, phone.code(1))).status, 'paused');
     assert.deepEqual(await answer(ticket, phone.recovery[1] ?? ''), { status: 'signed_in' });
   });
@@ -110,9 +125,9 @@ describe('an attempt ends', () => {
     const { signIn, begin, open, page, phone, runtime } = await atPage();
     const waiting = begin();
     signIn.interrupt();
-    assert.deepEqual([page.open(waiting.attempt.number), await waiting.attempt.signedIn()], [{ status: 'none' }, 'interrupted']);
+    assert.deepEqual([page.open(waiting.attempt.key), await waiting.attempt.signedIn()], [{ status: 'none' }, 'interrupted']);
     const answering = begin();
-    const { ticket } = open(answering.attempt.number);
+    const { ticket } = open(answering.attempt.key);
     const answered = page.answer(ticket, PASSWORD, await phone.nextCode());
     signIn.interrupt();
     assert.deepEqual([await finished(answered, runtime), await answering.attempt.signedIn(), answering.got], [OVER, 'interrupted', []]);
@@ -121,7 +136,7 @@ describe('an attempt ends', () => {
   it('when whoever asked is gone while it is checked', async () => {
     const { signIn, begin, open, page, phone, runtime, disk } = await atPage();
     const { attempt, got } = begin();
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     disk.during = () => { attempt.end('over'); };
     assert.deepEqual(await finished(page.answer(ticket, PASSWORD, await phone.nextCode()), runtime), OVER);
     assert.deepEqual([got, await attempt.signedIn()], [[], 'over']);
@@ -136,7 +151,7 @@ describe('an attempt ends', () => {
     await runtime.advance(2 * MINUTE - 1);
     assert.equal(attempt.isOver, false);
     await runtime.advance(1);
-    assert.deepEqual([page.open(attempt.number), await attempt.signedIn(), runtime.waiting], [{ status: 'none' }, 'too_late', before]);
+    assert.deepEqual([page.open(attempt.key), await attempt.signedIn(), runtime.waiting], [{ status: 'none' }, 'too_late', before]);
   });
 
   it('in any way, and leaves neither a timer nor anything that waits for a lock', async () => {
@@ -151,7 +166,7 @@ describe('an attempt ends', () => {
     const before = runtime.waiting;
     begin().attempt.end('over');
     const { attempt, got } = begin();
-    await answer(open(attempt.number).ticket, await phone.nextCode());
+    await answer(open(attempt.key).ticket, await phone.nextCode());
     if (got[0] !== undefined) signIn.drop(got[0].grant);
     assert.deepEqual([runtime.waiting, watching.count], [before, 0]);
   });
@@ -159,7 +174,7 @@ describe('an attempt ends', () => {
   it('and a page that waits for its next step hears it at once', async () => {
     const { begin, open, answer, phone, page } = await atPage();
     const { attempt } = begin('passkey');
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     await answer(ticket, await phone.nextCode());
     const waiting = page.next(ticket);
     attempt.end('replaced');
@@ -170,9 +185,9 @@ describe('an attempt ends', () => {
     const { begin, open, answer, phone, page, runtime } = await atPage();
     const first = begin();
     runtime.time += 2 * MINUTE;
-    assert.deepEqual([page.open(first.attempt.number), await first.attempt.signedIn()], [{ status: 'none' }, 'too_late']);
+    assert.deepEqual([page.open(first.attempt.key), await first.attempt.signedIn()], [{ status: 'none' }, 'too_late']);
     const { attempt } = begin();
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     runtime.time += 2 * MINUTE;
     assert.deepEqual(await answer(ticket, phone.code()), OVER);
   });
@@ -180,12 +195,12 @@ describe('an attempt ends', () => {
   it('while its answer is checked, and then no recovery code is used up', async () => {
     const { begin, open, page, answer, phone, runtime, disk } = await atPage();
     const mine = begin();
-    const { ticket } = open(mine.attempt.number);
+    const { ticket } = open(mine.attempt.key);
     const [writes, code] = [disk.writes, phone.recovery[1] ?? ''];
     const answered = page.answer(ticket, PASSWORD, code);
     const { attempt, got } = begin();
     assert.deepEqual([await finished(answered, runtime), mine.got, disk.writes], [OVER, [], writes]);
-    assert.deepEqual([await answer(open(attempt.number).ticket, code), got.length], [{ status: 'signed_in' }, 1]);
+    assert.deepEqual([await answer(open(attempt.key).ticket, code), got.length], [{ status: 'signed_in' }, 1]);
   });
 
   it('and until then its terminal hears from time to time that there is nothing yet', async () => {
@@ -203,7 +218,7 @@ describe('a new passkey', () => {
     const key = await add('laptop');
     assert.deepEqual(signIn.state, { is: 'ready', app: true, passkeys: [key.id] });
     const { attempt, got } = begin();
-    const { ticket, challenge, ids } = open(attempt.number);
+    const { ticket, challenge, ids } = open(attempt.key);
     assert.deepEqual(ids, [key.id]);
     assert.deepEqual(await answer(ticket, key.use(challenge)), { status: 'signed_in' });
     assert.equal(got[0]?.factor, 'passkey');
@@ -213,7 +228,7 @@ describe('a new passkey', () => {
     const { begin, open, answer, phone, page, runtime } = await atPage();
     const { attempt } = begin('passkey');
     assert.equal(attempt.make(wanted('laptop', 'x')), false, 'nobody has signed in');
-    const { ticket, challenge } = open(attempt.number);
+    const { ticket, challenge } = open(attempt.key);
     const key = new Authenticator();
     assert.deepEqual(await page.made(ticket, key.make(challenge)), OVER);
     await answer(ticket, await phone.nextCode());
@@ -221,7 +236,7 @@ describe('a new passkey', () => {
     await runtime.advance(20_000);
     assert.deepEqual([await waiting, await page.made(ticket, key.make(challenge)), await page.used(ticket, key.use(challenge))], [{ status: 'waiting' }, OVER, OVER]);
     const other = begin('second-factor');
-    const second = open(other.attempt.number);
+    const second = open(other.attempt.key);
     await answer(second.ticket, await phone.nextCode());
     assert.equal(other.attempt.make(wanted('laptop', 'x')), false);
   });
@@ -232,7 +247,7 @@ describe('a new passkey', () => {
     const seen = [];
     for (let count = 0; count < 2; count++) {
       const { attempt } = begin('passkey');
-      const { ticket } = open(attempt.number);
+      const { ticket } = open(attempt.key);
       await answer(ticket, await phone.nextCode());
       assert.deepEqual([attempt.make(wanted('key', 'TaskWarrant on pc (key)')), attempt.make(wanted('other', 'x'))], [true, false]);
       const making = await page.next(ticket);
@@ -246,7 +261,7 @@ describe('a new passkey', () => {
   const making = async () => {
     const all = await atPage();
     const { attempt } = all.begin('passkey');
-    const { ticket } = all.open(attempt.number);
+    const { ticket } = all.open(attempt.key);
     await all.answer(ticket, await all.phone.nextCode());
     const records = { count: 0, works: true };
     const ends: string[] = [];
@@ -304,7 +319,7 @@ describe('a new passkey', () => {
     const { add, begin, open, answer, phone, page, runtime } = await atPage();
     await add('laptop');
     const { attempt } = begin('passkey');
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     for (let count = 0; count < 2; count++) await answer(ticket, '000000');
     assert.deepEqual(await answer(ticket, await phone.nextCode()), { status: 'signed_in' });
     await runtime.advance(5 * MINUTE);

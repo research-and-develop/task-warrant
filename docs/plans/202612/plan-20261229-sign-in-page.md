@@ -3,7 +3,7 @@ type: plan
 title: Sign-in on a page
 status: active
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 scope: [sign-in, page, service, cli, security]
 related: [roadmap, design, threat-model, plan-20261229-terminal-sign-in]
 ---
@@ -75,7 +75,8 @@ Confirmed by the owner on 2026-12-29:
    self-made one teaches you to click warnings away. If the port is taken, the service
    starts without a page and says so; `--page-port` chooses another, or `none`. In WSL
    it is 27614, or it could silently share the address with a service on Windows.
-5. **You type two digits from the terminal into the page.** The page never shows them. A
+5. **Changed on 2026-12-30, see [below](#changes-while-building): a link that works once, instead of a
+   number.** Until then: **you type two digits from the terminal into the page.** The page never shows them. A
    program could start a sign-in of its own and open the page for you, or push itself in
    between: then your number is wrong, and nothing happens. It costs you two keys each
    time. Only comparing the numbers is easier, but a program can ask again and again until
@@ -288,9 +289,9 @@ service will accept.
 | `https://localhost` that demands HTTPS for the name | didn't stop our page in any of them |
 | A service in WSL, Edge on Windows | works, also with a passkey |
 | Bitwarden in Firefox, by the owner | makes a passkey and signs in with it. It typed its user name into the number |
+| Bitwarden and the password, by the owner on 2026-12-30 | it did not offer to save it: the name was hidden and read-only. Changed, and to be tried again |
 
-**Not tried:** whether Bitwarden saves the password and fills it in, on our port and on another;
-Windows Hello and a security key. None of it changes a decision.
+**Not tried:** whether Bitwarden fills in the password, on our port and on another; Windows Hello and a security key. None of it changes a decision.
 
 ## Not in this plan
 
@@ -317,6 +318,17 @@ Windows Hello and a security key. None of it changes a decision.
 - **The audit log gets version 3 with the first entry about a passkey,** not at the first start, so that
   whoever has none can go back.
 - **Another page that sends the right number once more** is told that a page has the attempt already.
+- **After the owner's try, on 2026-12-30:** the name for the password manager can be seen and changed; without
+  a passkey the page says how to add one, because the missing button looked like a
+  mistake; and at the end a button closes the page.
+- **No number any more** (owner, 2026-12-30). It was one more thing to type each time. The terminal opens a link
+  with a key that counts once, and page and terminal show the same two words. Better: nobody can end a
+  sign-in with a wrong number, and nobody gets in between. Worse: a page that a program
+  opened for its own sign-in now works, if you sign in there without having asked for it. The owner
+  takes that on: they know when they unlock. What this plan says about the number is how it was.
+- **Tried with the link:** Firefox 162, started as Windows starts it, hands over the key, shows an address without
+  it, and lets the page close itself. **Not tried:** the opener of Windows with this link, because it
+  opens the owner's own browser.
 - **The browser's answers are not kept as fixtures:** a passkey in software makes them, so each
   comparison can be broken alone, and the browser itself runs in `page.contract.test.ts`.
 - **Compared once with `@simplewebauthn/server` 14.2.1** on 20,000 answers, right and changed ones.

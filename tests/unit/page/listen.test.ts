@@ -9,7 +9,7 @@ const LOCAL = ['127.0.0.1', '::1'] as const;
 
 async function start(t: TestContext, call: (body: unknown) => Promise<object> = async () => ({ status: 'fine' })) {
   const asked: unknown[] = [];
-  const page = await openPage({ port: 0, scripts: new Map([['/page.js', 'say();']]), calls: () => new Map([['/number', async (body: unknown) => { asked.push(body); return call(body); }]]) });
+  const page = await openPage({ port: 0, scripts: new Map([['/page.js', 'say();']]), calls: () => new Map([['/open', async (body: unknown) => { asked.push(body); return call(body); }]]) });
   if ('why' in page) assert.fail(page.why);
   t.after(() => page.close());
   const port = Number(new URL(page.address).port);
@@ -21,14 +21,14 @@ async function start(t: TestContext, call: (body: unknown) => Promise<object> = 
   });
   const host = `localhost:${port}`;
   const get = (path: string, headers: Record<string, string> = {}) => send(`GET ${path} HTTP/1.1\r\n${lines({ host, ...headers })}\r\n`);
-  const post = (body: string, headers: Record<string, string | undefined> = {}, path = '/number', method = 'POST') =>
+  const post = (body: string, headers: Record<string, string | undefined> = {}, path = '/open', method = 'POST') =>
     send(`${method} ${path} HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)), ...headers })}\r\n${body}`);
   return { page, port, host, send, get, post, asked };
 }
 
 const lines = (headers: Record<string, string | undefined>): string => Object.entries(headers).map(([name, value]) => (value === undefined ? '' : `${name}: ${value}\r\n`)).join('');
 const statusOf = (answer: string): number => Number(/^HTTP\/1\.1 (\d{3})/.exec(answer)?.[1] ?? 0);
-const NUMBER = '{"number":"47"}';
+const KEY = '{"key":"47"}';
 
 describe('the page', () => {
   it('is there at both addresses, with its script and its style', async (t) => {
@@ -43,7 +43,7 @@ describe('the page', () => {
 
   it('forbids every answer to be kept, framed, or read by another page', async (t) => {
     const { get, post } = await start(t);
-    for (const answer of [await get('/'), await get('/none'), await post(NUMBER)]) {
+    for (const answer of [await get('/'), await get('/none'), await post(KEY)]) {
       const said = answer.toLowerCase();
       for (const header of ['cache-control: no-store', "default-src 'none'", "frame-ancestors 'none'", "form-action 'none'", 'x-content-type-options: nosniff', 'referrer-policy: no-referrer', 'connection: close']) assert.ok(said.includes(header), header);
       for (const header of ['access-control', 'set-cookie', 'strict-transport']) assert.equal(said.includes(header), false, header);
@@ -66,8 +66,8 @@ describe('the page', () => {
     const { get, send, post, host, port } = await start(t);
     for (const other of ['example.test', `example.test:${port}`, 'localhost', `localhost:${port + 1}`, `localhost.example.test:${port}`, `LOCALHOST:${port}`, '']) assert.equal(statusOf(await get('/', { host: other })), 404, other);
     for (const path of ['/index.html', '/../package.json', '/page.js?x', '//', '/%2e%2e/', 'http://example.test/']) assert.equal(statusOf(await get(path)), 404, path);
-    for (const method of ['HEAD', 'PUT', 'DELETE', 'OPTIONS', 'PATCH']) assert.equal(statusOf(await post(NUMBER, {}, '/number', method)), 404, method);
-    assert.equal(statusOf(await send(`GET /number HTTP/1.1\r\nhost: ${host}\r\n\r\n`)), 404, 'a call is not a page');
+    for (const method of ['HEAD', 'PUT', 'DELETE', 'OPTIONS', 'PATCH']) assert.equal(statusOf(await post(KEY, {}, '/open', method)), 404, method);
+    assert.equal(statusOf(await send(`GET /open HTTP/1.1\r\nhost: ${host}\r\n\r\n`)), 404, 'a call is not a page');
     assert.equal(statusOf(await send('GET / HTTP/1.1\r\n\r\n')), 400, 'no host at all');
   });
 });
@@ -75,8 +75,8 @@ describe('the page', () => {
 describe('a call', () => {
   it('goes through from our own page', async (t) => {
     const { post, asked } = await start(t);
-    const answer = await post(NUMBER);
-    assert.deepEqual([statusOf(answer), answer.endsWith('{"status":"fine"}'), asked], [200, true, [{ number: '47' }]]);
+    const answer = await post(KEY);
+    assert.deepEqual([statusOf(answer), answer.endsWith('{"status":"fine"}'), asked], [200, true, [{ key: '47' }]]);
   });
 
   it('from any other page is refused before it is read', async (t) => {
@@ -85,19 +85,19 @@ describe('a call', () => {
       { origin: 'http://example.test' }, { origin: undefined }, { origin: 'null' }, { origin: `http://localhost:${port + 1}` }, { origin: `https://localhost:${port}` }, { origin: `http://127.0.0.1:${port}` },
       { 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'none' }, { 'sec-fetch-site': undefined },
       { 'content-type': 'text/plain' }, { 'content-type': undefined }, { 'content-type': 'application/x-www-form-urlencoded' }, { host: `127.0.0.1:${port}` }, { host: 'example.test' },
-    ]) assert.equal(statusOf(await post(NUMBER, headers)), 404, JSON.stringify(headers));
+    ]) assert.equal(statusOf(await post(KEY, headers)), 404, JSON.stringify(headers));
     assert.deepEqual(asked, []);
   });
 
   it('that is too long, broken or ambiguous never arrives', async (t) => {
     const { post, asked, send, host } = await start(t);
-    for (const body of ['', '{', '{"number":"47","number":"48"}', `{"number":"${'4'.repeat(8_192)}"}`, '[[[[[[1]]]]]]', '\u{feff}{}']) assert.equal(statusOf(await post(body)), 404, body.slice(0, 40));
-    const invalid = Buffer.concat([Buffer.from(`POST /number HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': '4' })}\r\n`), Buffer.from([0x22, 0xff, 0xfe, 0x22])]);
+    for (const body of ['', '{', '{"key":"47","key":"48"}', `{"key":"${'4'.repeat(8_192)}"}`, '[[[[[[1]]]]]]', '\u{feff}{}']) assert.equal(statusOf(await post(body)), 404, body.slice(0, 40));
+    const invalid = Buffer.concat([Buffer.from(`POST /open HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': '4' })}\r\n`), Buffer.from([0x22, 0xff, 0xfe, 0x22])]);
     assert.notEqual(statusOf(await send(invalid)), 200);
     assert.deepEqual(asked, []);
   });
 
-  const headOf = (host: string, length: number) => `POST /number HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': String(length) })}\r\n`;
+  const headOf = (host: string, length: number) => `POST /open HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': String(length) })}\r\n`;
 
   it('that promises too much is over as soon as it has sent too much', async (t) => {
     const { send, host, asked } = await start(t);
@@ -109,20 +109,20 @@ describe('a call', () => {
 
   it('arrives whole when a character comes in two parts', async (t) => {
     const { port, host, asked } = await start(t);
-    const body = Buffer.from('{"number":"ü"}');
+    const body = Buffer.from('{"key":"ü"}');
     const socket = net.connect(port, LOCAL[0]);
     socket.setNoDelay(true).write(headOf(host, body.length));
     socket.write(body.subarray(0, 12), () => void setTimeout(() => void socket.write(body.subarray(12)), 50));
     await new Promise((resolve) => void socket.on('data', () => {}).on('close', resolve));
-    assert.deepEqual(asked, [{ number: 'ü' }]);
+    assert.deepEqual(asked, [{ key: 'ü' }]);
   });
 
   it('that fails says nothing about it', async (t) => {
     const { post } = await start(t, async () => { throw new Error('a secret'); });
-    const answer = await post(NUMBER);
+    const answer = await post(KEY);
     assert.deepEqual([statusOf(answer), answer.includes('secret')], [500, false]);
     const { post: other } = await start(t, async () => { throw new NotUnderstood(); });
-    assert.equal(statusOf(await other(NUMBER)), 404);
+    assert.equal(statusOf(await other(KEY)), 404);
   });
 });
 
@@ -161,7 +161,7 @@ describe('whoever only holds a connection', () => {
 
   it('is cut off after a few seconds: silent, in the middle of its headers, or of its body', async (t) => {
     const { port, host } = await start(t);
-    const head = `POST /number HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': '100' })}\r\n{`;
+    const head = `POST /open HTTP/1.1\r\n${lines({ host, origin: `http://${host}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': '100' })}\r\n{`;
     for (const took of await Promise.all(['', 'GET / HT', head].map((text) => hold(t, port, LOCAL[0], text)))) assert.ok(took > 4_000 && took < 9_000, String(took));
   });
 

@@ -51,8 +51,8 @@ The next time `unlock` alone proposes the same agents, and `--all` takes all of 
 old Git Bash says that there is no terminal, put `winpty` in front.
 
 **In the browser instead:** press Enter at `Password`, and a page opens on your own computer,
-where your password manager can help. Type the number that the terminal shows there, sign in,
-and go back to the terminal. For a fingerprint, a face or a PIN instead of the code, add a
+where your password manager can help. It shows the same two words as the terminal. Sign in,
+and go back to the terminal. **Never sign in on a page that you didn't just open yourself.** For a fingerprint, a face or a PIN instead of the code, add a
 passkey once:
 
 ```sh

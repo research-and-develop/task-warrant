@@ -47,7 +47,7 @@ will change them.
 | 1 | [The service on its own](plans/202612/plan-20261228-separate-service.md), complete | `twarrantd` runs apart from the agents; several clients connect, each known by something it can't just claim; a client that goes leaves the others alone; `twarrant status` and `lock` |
 | 2 | [The audit log](plans/202612/plan-20261229-audit-log.md), complete | what happened survives a restart and a flood; a job that can't be recorded doesn't start; `twarrant audit`, also for a job that ended as `unknown` or never confirmed its end |
 | 3 | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md), complete | password, code and recovery codes; `twarrant unlock` opens a session for chosen warrants; a key made without a sign-in gives nothing |
-| 4 | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md), built; the owner's try with Bitwarden is open | the same on `localhost`, with a passkey as another second factor |
+| 4 | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md), built; the owner's try with the changed page is open | the same on `localhost`, with a passkey as another second factor |
 | 5 | [Notices](plans/202612/plan-20261230-notices.md), draft | the port for operator channels, with the command line as its first adapter |
 
 ## Kept in mind

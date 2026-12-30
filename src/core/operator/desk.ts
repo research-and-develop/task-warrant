@@ -95,10 +95,10 @@ export interface Answers {
   readonly confirm_recovery: { readonly status: 'done' | 'wrong' } | Over | NotKept;
   readonly factor_off: { readonly status: 'done' } | Over | NotKept;
   readonly password: { readonly status: 'done' | 'bad_password' } | Over | NotKept;
-  /** `number` has two digits and belongs on the page. `no_page`: this service has none. */
-  readonly page: { readonly status: 'page'; readonly address: string; readonly number: string } | { readonly status: 'no_page' | 'not_set_up' | 'damaged' };
+  /** The address works once, for one page, and that shows the same words. `no_page`: this service has none. */
+  readonly page: { readonly status: 'page'; readonly address: string; readonly words: string } | { readonly status: 'no_page' | 'not_set_up' | 'damaged' };
   /** `replaced`: somebody began another one. `too_late`: nobody came in time. */
-  readonly page_result: SignedIn | Waiting | NotSignedIn | Over | { readonly status: 'wrong_number' | 'replaced' | 'too_late' };
+  readonly page_result: SignedIn | Waiting | NotSignedIn | Over | { readonly status: 'replaced' | 'too_late' };
   readonly passkey: Waiting | Over | { readonly status: 'bad_name' | 'name_taken' | 'too_many' | 'no_factor' };
   readonly passkey_result: Waiting | { readonly status: 'done' | 'not_usable' } | Over | NotKept;
   readonly factors: Factors | Over;

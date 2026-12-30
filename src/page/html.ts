@@ -20,17 +20,17 @@ ${body}
 
 /**
  * All of it is there from the start, or a password manager that looks only once finds
- * nothing to fill in. The user name is for it alone. Bitwarden put it into the number, so
- * that field says, in the words of four of them, that it is none of their business.
+ * nothing to fill in. The name is for it alone, and nobody checks it: Bitwarden offers to
+ * save a password only with one that can be seen and changed.
  */
 export const HTML = page(`<p id="about" class="about">Sign in for a terminal on this computer</p>
-<form id="number-form" autocomplete="off">
-<label for="number">Number</label>
-<input id="number" class="short" inputmode="numeric" pattern="[0-9]{2}" maxlength="2" autocomplete="off" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" data-form-type="other" required autofocus>
-<span class="hint">your terminal shows it</span>
-</form>
+<div id="compare" class="compare" hidden>
+<p id="words" class="words"></p>
+<p class="hint">Not the words in your terminal? Close this page.</p>
+</div>
 <form id="sign-in">
-<input class="away" id="username" name="username" autocomplete="username" value="TaskWarrant" tabindex="-1" aria-hidden="true" readonly>
+<label for="username">Name</label>
+<input id="username" name="username" autocomplete="username" value="TaskWarrant" maxlength="100" spellcheck="false" title="Only for your password manager">
 <label for="password">Password</label>
 <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
 <div id="code-row" class="row">
@@ -41,12 +41,14 @@ export const HTML = page(`<p id="about" class="about">Sign in for a terminal on 
 <button id="with-code">Sign in</button>
 <button id="with-passkey" type="button" hidden>Use a passkey</button>
 </div>
+<p id="no-passkey" class="row hint" hidden>You have no passkey yet. To add one, type in a terminal: twarrant second-factor add &lt;name&gt;</p>
 </form>
 <div id="making" hidden>
 <p id="making-text"></p>
 <div class="buttons"><button id="make" type="button">Make the passkey</button></div>
 </div>
 <p id="says" role="status" aria-live="polite"></p>
+<div id="finished" class="buttons" hidden><button id="close" type="button">Close this page</button></div>
 <noscript><p>This page needs JavaScript. You can also type the password into the terminal: stop there with Ctrl+C and begin again.</p></noscript>`, '<script type="module" src="/page.js"></script>\n');
 
 /** A passkey only works under the one name. */
@@ -70,14 +72,14 @@ main { width: min(27rem, 100vw); padding: 2rem; background: var(--card); border:
 h1 { margin: 0; font-size: 1.4rem; text-align: center; }
 .about { margin: .25rem 0 1.5rem; color: var(--quiet); text-align: center; }
 form, .row { display: grid; grid-template-columns: 5.5rem 1fr; gap: .75rem; align-items: center; }
-#number-form { grid-template-columns: 5.5rem 4rem 1fr; }
-#sign-in { margin-top: .75rem; }
+.compare { margin: 0 0 1.5rem; padding: .75rem; text-align: center; border: 1px solid var(--line); border-radius: .4rem; }
+.compare p { margin: 0; }
+.words { font-size: 1.3rem; font-weight: 600; }
 .row, .buttons { grid-column: 1 / -1; }
 input { width: 100%; padding: .5rem .65rem; font: inherit; color: inherit; background: var(--back); border: 1px solid var(--line); border-radius: .4rem; }
-input:disabled { opacity: .7; }
-.short, .code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .12em; }
+.code { font-family: ui-monospace, Consolas, monospace; letter-spacing: .12em; }
+.row.hint { display: block; margin: .25rem 0 0; }
 .hint { color: var(--quiet); font-size: .9rem; }
-.away { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 button { flex: 1; padding: .55rem 1rem; font: inherit; font-weight: 600; color: var(--on-main); background: var(--main); border: 1px solid var(--main); border-radius: .4rem; cursor: pointer; }
 button.second { color: var(--main); background: transparent; }
@@ -85,5 +87,6 @@ button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 #says { margin: 1.25rem 0 0; min-height: 1.5rem; text-align: center; }
 #says.bad { color: var(--bad); }
+#finished { margin-top: 1.25rem; }
 #says:empty { margin-top: 0; min-height: 0; }
 `;

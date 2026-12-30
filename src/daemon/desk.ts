@@ -72,7 +72,7 @@ export class Desk implements OperatorDesk {
         this.#enter(attempt);
       },
     });
-    return { status: 'page', address: page.address, number: this.#attempt.number };
+    return { status: 'page', address: `${page.address}/#${this.#attempt.key}`, words: this.#attempt.words };
   }
 
   async page_result(): Promise<Answers['page_result']> {

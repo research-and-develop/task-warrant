@@ -20,11 +20,14 @@ async function setUp() {
   const desk = (page: typeof site | null = site) => new Desk({ signIn: all.signIn, demo, page, keys: () => ['claude'] });
   const begins = async (at: Desk, purpose: PagePurpose = 'unlock') => {
     const begun = await at.page({ purpose });
-    return begun.status === 'page' ? begun : assert.fail(begun.status);
+    if (begun.status !== 'page') assert.fail(begun.status);
+    const [address, key = ''] = begun.address.split('/#');
+    assert.equal(address, site.address);
+    return { key, words: begun.words };
   };
   /** Through the page, with a code. */
   const signsIn = async (at: Desk, purpose: PagePurpose = 'unlock') => {
-    const { ticket } = all.open((await begins(at, purpose)).number);
+    const { ticket } = all.open((await begins(at, purpose)).key);
     assert.deepEqual(await all.answer(ticket, await all.phone.nextCode()), { status: 'signed_in' });
     return ticket;
   };
@@ -59,7 +62,7 @@ it('is worth nothing on another connection, nor once its own has closed', async 
   await signsIn(at);
   assert.deepEqual([await other.offer({ who: 'all', minutes: 5 }), await other.page_result()], [OVER, OVER]);
   const going = desk();
-  const { ticket } = open((await begins(going)).number);
+  const { ticket } = open((await begins(going)).key);
   const answered = page.answer(ticket, PASSWORD, await phone.nextCode());
   going.closed();
   assert.deepEqual([await finished(answered, runtime), going.isSignedIn], [OVER, false]);

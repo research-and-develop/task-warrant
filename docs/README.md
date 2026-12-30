@@ -9,7 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| active | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md) | sign-in, page, service, cli, security | 2026-12-29 |
+| active | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md) | sign-in, page, service, cli, security | 2026-12-30 |
 | draft | [Notices](plans/202612/plan-20261230-notices.md) | notices, audit, cli, security | 2026-12-30 |
 | complete | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
 | complete | [Sign-in in the terminal](plans/202612/plan-20261229-terminal-sign-in.md) | sign-in, service, cli, security | 2026-12-29 |
@@ -29,7 +29,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Title | Topics | Updated |
 | --- | --- | --- |
-| [Design](design.md) | architecture, decisions, modules | 2026-12-29 |
+| [Design](design.md) | architecture, decisions, modules | 2026-12-30 |
 | [Development](development.md) | tooling, testing | 2026-12-29 |
 | [Project brief](project-brief.md) | product, security | 2026-12-24 |
 | [Roadmap](roadmap.md) | planning | 2026-12-30 |

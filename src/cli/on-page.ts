@@ -1,35 +1,28 @@
-/** A sign-in in the browser, as the terminal sees it: it shows the address and the number, and waits. */
+/** A sign-in in the browser, as the terminal sees it: it shows the link and the words to compare, and waits. */
 import type { PagePurpose, SignedIn } from '../core/operator/desk.ts';
 import type { FarDesk } from '../link/index.ts';
 import { LEFT, type Session, Stopped, stopped } from './person.ts';
 
-const NUMBERS = 3;
 /** The service waits a while before each answer, and ends it all by itself much earlier. */
 const QUESTIONS = 1_000;
 
 export async function signInOnPage({ terminal, desk: connect, browser, interruption }: Session, purpose: PagePurpose): Promise<{ readonly desk: FarDesk; readonly signed: SignedIn }> {
   const desk = await connect();
   interruption.means(`stopped. ${LEFT}`);
-  for (let given = 1; given <= NUMBERS; given++) {
-    const begun = await desk.ask('page', { purpose });
-    if (begun.status !== 'page') throw stopped(begun.status);
-    terminal.say('');
-    // Only once: the page stays open, and takes the next number too.
-    const isOpen = given > 1 || (await browser(begun.address));
-    terminal.say(`Page     ${begun.address}`);
-    terminal.say(`Number   ${begun.number}`);
-    terminal.say('');
-    terminal.say(isOpen ? 'Type the number there.' : 'Open it in the browser of this computer, and type the number there.');
-    terminal.say('Ctrl+C stops it.');
-    const result = await waitFor(() => desk.ask('page_result', {}));
-    if (result.status === 'signed_in') {
-      interruption.means(null);
-      return { desk, signed: result };
-    }
-    if (result.status !== 'wrong_number') throw WHY[result.status] === undefined ? stopped(result.status) : new Stopped(`${WHY[result.status]}. ${LEFT}`);
-    terminal.say('Another number was typed there, so this one is over. If that was not you, a program is trying.');
-  }
-  throw new Stopped(`three times another number. ${LEFT}`);
+  const begun = await desk.ask('page', { purpose });
+  if (begun.status === 'no_answer') throw new Stopped(`the service gave no answer, or it is of an older version: then start twarrantd again. ${LEFT}`);
+  if (begun.status !== 'page') throw stopped(begun.status);
+  const isOpen = await browser(begun.address);
+  terminal.say('');
+  terminal.say(`Page     ${begun.address}`);
+  terminal.say(`Words    ${begun.words}`);
+  terminal.say('');
+  terminal.say(`${isOpen ? 'It opens in your browser.' : 'Open it in the browser of this computer.'} Sign in there if it shows the same words.`);
+  terminal.say('Ctrl+C stops it.');
+  const result = await waitFor(() => desk.ask('page_result', {}));
+  if (result.status !== 'signed_in') throw WHY[result.status] === undefined ? stopped(result.status) : new Stopped(`${WHY[result.status]}. ${LEFT}`);
+  interruption.means(null);
+  return { desk, signed: result };
 }
 
 const WHY: Readonly<Record<string, string>> = {

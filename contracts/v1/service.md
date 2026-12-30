@@ -112,18 +112,21 @@ taken away.
 ### The page
 
 Where the service has a page, Enter alone at `Password:` leaves the sign-in to it. The terminal
-shows its address and a number of two digits, opens it in the browser, and waits.
+shows a link and two words, opens the link in the browser, and waits.
 
-1. The number is typed into the page. Any other ends the attempt, and the terminal shows a new
-   one, at most three times. Once a page has the attempt, no other page gets it.
-2. The password goes there too, with a code or a passkey. After three wrong answers it is over.
+1. The page shows the same two words. Others mean that somebody else began that sign-in: close it.
+   The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
+2. The password goes there, with a code or a passkey. After three wrong answers it is over.
 3. The terminal goes on as after a sign-in of its own. **The page opens and changes nothing:**
    what happens is shown and confirmed in the terminal.
 
 - **One attempt at a time.** A newer one ends it, and so do two minutes, a lock, and the end of the
   command. Adding a passkey may take ten minutes more.
 - **The browser is opened** with the system's own opener. Not over SSH, not on Linux without a
-  desktop, and not with `BROWSER=none`: then the terminal only shows the address.
+  desktop, and not with `BROWSER=none`: then the terminal only shows the link.
+- **The name** beside the password is for a password manager only. The service never gets it.
+- **At the end a button closes the page.** Browsers allow that for a tab that the terminal opened, and
+  otherwise the page says that they don't.
 - **Only this computer** can reach it. It never keeps anything in the browser.
 
 ## Unlocking

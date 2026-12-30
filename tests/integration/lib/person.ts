@@ -20,6 +20,14 @@ function codeOf(secret: string, step: number): string {
   return String(number % 1_000_000).padStart(6, '0');
 }
 
+/** What the terminal shows for the browser. */
+export interface OnPage {
+  readonly link: string;
+  readonly address: string;
+  readonly key: string;
+  readonly words: string;
+}
+
 export class Person {
   readonly #folder: string;
   readonly #started: (typing: Typing) => void;
@@ -57,17 +65,17 @@ export class Person {
   }
 
   /** Presses Enter instead of typing the password. Gives what belongs on the page. */
-  async asksForPage(typing: Typing): Promise<{ readonly address: string; readonly number: string }> {
+  async asksForPage(typing: Typing): Promise<OnPage> {
     await typing.shows('in your browser:');
     typing.type('\r');
     return this.pageOf(typing);
   }
 
-  async pageOf(typing: Typing): Promise<{ readonly address: string; readonly number: string }> {
+  async pageOf(typing: Typing): Promise<OnPage> {
     const shown = await typing.shows('Ctrl+C stops it');
     // Sometimes winpty puts empty rows in between.
-    const [, address = '', number = ''] = /^Page +(http:\S+)\s+^Number +(\d\d)$/m.exec(shown) ?? assert.fail(shown);
-    return { address, number };
+    const [, link = '', address = '', key = '', words = ''] = /^Page +((http:\S+)\/#(\S{22}))\s+^Words +([a-z]+ [a-z]+)$/m.exec(shown) ?? assert.fail(shown);
+    return { link, address, key, words };
   }
 
   /** From the QR code to the end, for `setup` and for a new phone. */

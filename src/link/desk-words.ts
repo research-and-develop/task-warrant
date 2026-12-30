@@ -67,10 +67,10 @@ export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
   confirm_recovery: choice<Answers['confirm_recovery']>('status', only('done', 'wrong', 'over', 'not_recorded', 'not_saved')),
   factor_off: choice<Answers['factor_off']>('status', only('done', 'over', 'not_recorded', 'not_saved')),
   password: choice<Answers['password']>('status', only('done', 'bad_password', 'over', 'not_recorded', 'not_saved')),
-  page: choice<Answers['page']>('status', { page: object({ status: literal('page'), address: word, number: word }), ...only('no_page', 'not_set_up', 'damaged') }),
+  page: choice<Answers['page']>('status', { page: object({ status: literal('page'), address: word, words: word }), ...only('no_page', 'not_set_up', 'damaged') }),
   page_result: choice<Answers['page_result']>('status', {
     signed_in: signedIn,
-    ...only('waiting', 'wrong', 'interrupted', 'not_saved', 'not_set_up', 'damaged', 'over', 'wrong_number', 'replaced', 'too_late'),
+    ...only('waiting', 'wrong', 'interrupted', 'not_saved', 'not_set_up', 'damaged', 'over', 'replaced', 'too_late'),
   }),
   passkey: choice<Answers['passkey']>('status', only('waiting', 'over', 'bad_name', 'name_taken', 'too_many', 'no_factor')),
   passkey_result: choice<Answers['passkey_result']>('status', only('waiting', 'done', 'not_usable', 'over', 'not_recorded', 'not_saved')),

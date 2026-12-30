@@ -17,15 +17,15 @@ export async function atPage() {
     const attempt = page.begin({ purpose, signedIn: (signed) => void got.push(signed) });
     return { attempt, got };
   };
-  const open = (number: string) => {
-    const opened = page.open(number);
+  const open = (key: string) => {
+    const opened = page.open(key);
     return opened.status === 'open' ? opened : assert.fail(opened.status);
   };
   const answer = (ticket: string, proof: Parameters<PageSignIn['answer']>[2], password = PASSWORD) => finished(page.answer(ticket, password, proof), runtime);
   /** From the terminal's question to a passkey that is kept. */
   const add = async (name: string, key = new Authenticator()) => {
     const { attempt } = begin('passkey');
-    const { ticket } = open(attempt.number);
+    const { ticket } = open(attempt.key);
     assert.deepEqual(await answer(ticket, await all.phone.nextCode()), { status: 'signed_in' });
     assert.ok(attempt.make({ name, label: `TaskWarrant (${name})`, record: () => true, ended: () => {} }));
     const making = await page.next(ticket);

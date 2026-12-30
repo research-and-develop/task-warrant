@@ -8,7 +8,7 @@ import type { DeskParts } from './desk.ts';
 const ticket = string({ maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$', description: 'a ticket' });
 const text = (maxLength: number) => string({ maxLength, pattern: '^[^]*$', description: 'a text' });
 
-const numberSchema = object({ number: string({ maxLength: 2, pattern: '^[0-9]{2}$', description: 'two digits' }) });
+const withKey = object({ key: string({ maxLength: 22, pattern: '^[A-Za-z0-9_-]{22}$', description: 'the key in the link' }) });
 const withCode = object({ ticket, password: text(1_024), code: text(100) });
 const withPasskey = object({ ticket, password: text(1_024), passkey: usedSchema });
 const ticketOnly = object({ ticket });
@@ -22,7 +22,7 @@ const call = <T>(schema: Schema<T>, run: (input: T) => Promise<object>): Call =>
 };
 
 export const pageCalls = (signIn: PageSignIn): Calls => new Map<string, Call>([
-  ['/number', call(numberSchema, async ({ number }) => signIn.open(number))],
+  ['/open', call(withKey, async ({ key }) => signIn.open(key))],
   ['/answer', async (body) => {
     const said = record().parse(body);
     const isPasskey = said.ok && Object.hasOwn(said.value, 'passkey');

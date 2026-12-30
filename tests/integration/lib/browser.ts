@@ -23,10 +23,19 @@ const LOOK_MS = 30;
 
 export class Tab {
   readonly #ask: (method: string, params?: object) => Promise<Reply['result']>;
+  readonly #isOpen: () => Promise<boolean>;
   #authenticator = '';
 
-  constructor(ask: Tab['ask']) {
+  constructor(ask: Tab['ask'], isOpen: () => Promise<boolean>) {
     this.#ask = ask;
+    this.#isOpen = isOpen;
+  }
+
+  /** It has closed itself. */
+  async isGone(): Promise<void> {
+    for (const giveUp = performance.now() + STEP_MS; await this.#isOpen(); await new Promise((resolve) => setTimeout(resolve, LOOK_MS))) {
+      if (performance.now() > giveUp) assert.fail('the tab is still open');
+    }
   }
 
   ask(method: string, params?: object): Promise<Reply['result']> {
@@ -53,6 +62,12 @@ export class Tab {
     await this.until(`location.href.startsWith(${JSON.stringify(address)}) && document.readyState === 'complete'`, address);
   }
 
+  /** As if this page were the first one in the tab, which a tab that a program opens begins with. */
+  async forgetsBefore(): Promise<void> {
+    await this.#ask('Page.resetNavigationHistory');
+    await this.until('history.length === 1');
+  }
+
   /** What the page says at its end. */
   says = (text: string): Promise<unknown> => this.until(`document.getElementById('says')?.textContent.includes(${JSON.stringify(text)})`, text);
 
@@ -65,7 +80,8 @@ export class Tab {
     const code = key === 'Enter' ? 13 : 9;
     const about = { key, code: key, windowsVirtualKeyCode: code };
     await this.#ask('Input.dispatchKeyEvent', { type: 'keyDown', ...about, ...(key === 'Enter' ? { text: '\r' } : {}) });
-    await this.#ask('Input.dispatchKeyEvent', { type: 'keyUp', ...about });
+    // The key may just have closed the tab.
+    await this.#ask('Input.dispatchKeyEvent', { type: 'keyUp', ...about }).catch(() => {});
   }
 
   /** `verifies`: whether it asks for a finger. */
@@ -113,5 +129,6 @@ export async function openTab(t: Pick<TestContext, 'after'>): Promise<Tab> {
     });
   const target = await ask()('Target.createTarget', { url: 'about:blank' });
   const attached = await ask()('Target.attachToTarget', { targetId: target?.['targetId'], flatten: true });
-  return new Tab(ask(String(attached?.['sessionId'])));
+  const isOpen = async () => ((await ask()('Target.getTargets'))?.['targetInfos'] as readonly { readonly targetId: string }[]).some(({ targetId }) => targetId === target?.['targetId']);
+  return new Tab(ask(String(attached?.['sessionId'])), isOpen);
 }

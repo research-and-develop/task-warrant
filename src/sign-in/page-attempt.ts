@@ -1,14 +1,15 @@
-/** One sign-in on the page, for one connection and one purpose, from the number up to a new passkey. */
-import { randomBytes, randomInt } from 'node:crypto';
+/** One sign-in on the page, for one connection and one purpose, from the link up to a new passkey. */
+import { randomBytes } from 'node:crypto';
 
 import type { PagePurpose } from '../core/operator/desk.ts';
 import { ALGORITHMS, isUsedBy, keyMade, type Made, type PublicKey, type Used } from './passkey.ts';
 import type { Attempt, Changed, Grant, SignInParts } from './parts.ts';
 import type { SignIn } from './sign-in.ts';
 import { within } from './timed.ts';
+import { twoWords } from './words.ts';
 
 export type SignedInAttempt = Extract<Attempt, { readonly status: 'signed_in' }>;
-export type WhyOver = Exclude<Attempt['status'], 'signed_in' | 'paused'> | 'wrong_number' | 'replaced' | 'too_late' | 'over';
+export type WhyOver = Exclude<Attempt['status'], 'signed_in' | 'paused'> | 'replaced' | 'too_late' | 'over';
 
 /** What the page has to know to ask for a passkey, and for one that is new. */
 export interface Asking {
@@ -60,8 +61,10 @@ export const WAIT_MS = 20_000;
 const newChallenge = (): string => randomBytes(32).toString('base64url');
 
 export class PageAttempt {
-  /** Two digits, for the page. It is shown only where the attempt began. */
-  readonly number = String(randomInt(10, 100));
+  /** Belongs in the link, and is handed only to the one who began. So a page that has it was opened for this attempt. */
+  readonly key = randomBytes(16).toString('base64url');
+  /** For the person, who compares them: a page that a program opened for itself shows others. */
+  readonly words = twoWords();
   readonly #parts: PageAttemptParts;
   readonly #asker: Asker;
   readonly #ticket = randomBytes(32).toString('base64url');
@@ -117,14 +120,10 @@ export class PageAttempt {
     if (!this.#isSaving) this.#changed.resolve('over');
   }
 
-  /** The ticket, for the first right number. Any other ends the attempt: nobody can try them all. `taken`: another page has it. */
-  open(number: string): { readonly ticket: string } | 'none' | 'wrong_number' | 'taken' {
-    if (this.isOver) return 'none';
+  /** The ticket, once. Another key learns and disturbs nothing. `taken`: another page came first with this one. */
+  open(key: string): { readonly ticket: string } | 'none' | 'taken' {
+    if (this.isOver || key !== this.key) return 'none';
     if (this.#hasTicket) return 'taken';
-    if (number !== this.number) {
-      this.end('wrong_number');
-      return 'wrong_number';
-    }
     this.#hasTicket = true;
     return { ticket: this.#ticket };
   }
