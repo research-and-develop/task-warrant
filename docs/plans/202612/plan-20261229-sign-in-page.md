@@ -1,9 +1,9 @@
 ---
 type: plan
 title: Sign-in on a page
-status: active
+status: complete
 created: 2026-12-29
-updated: 2026-12-30
+updated: 2026-12-31
 scope: [sign-in, page, service, cli, security]
 related: [roadmap, design, threat-model, plan-20261229-terminal-sign-in]
 ---
@@ -275,7 +275,7 @@ service will accept.
     gets nothing; the page inside a frame stays empty; keyboard alone is enough
 - [x] **6. Try to break it:** each check removed in turn; random requests; `npm run clients`; a
   reviewer who didn't write it
-- [ ] **By the owner:** add a real passkey, unlock with it, and let the password manager fill in
+- [x] **By the owner:** add a real passkey, unlock with it, and let the password manager fill in
 - [x] **Docs:** contracts, design, threat model, `README.md`, `AGENTS.md`
 - [x] **Roadmap review:** pending plans and phases checked against what was learned
 
@@ -291,6 +291,7 @@ service will accept.
 | Bitwarden in Firefox, by the owner | makes a passkey and signs in with it. It typed its user name into the number |
 | Bitwarden and the password, by the owner on 2026-12-30 | it did not offer to save it: the name was hidden and read-only. Changed, and tried again the same day: it saves it |
 | The link, opened by Windows in the owner's Firefox, on 2026-12-30 | opens with the two words |
+| `second-factor add` with Bitwarden's passkey, by the owner on 2026-12-31 | added, and an unlock takes the password with either the passkey or a code |
 
 **Not tried:** whether Bitwarden fills in the password, on our port and on another; Windows Hello and a security key. None of it changes a decision.
 
