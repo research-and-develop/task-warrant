@@ -11,6 +11,7 @@ import { type Connect, createAgentEnd, Quota, serveAgent, turnAway } from '../..
 import { RUN_LIMITS } from '../../../src/runner/index.ts';
 import { type Ask, jobsCases, runJobsCase } from '../../lib/jobs-cases.ts';
 import type { JsonObject } from '../../lib/matching.ts';
+import { trusted } from '../core/scripts/trusted.ts';
 import { about, clockOf, planned, request, setUp as setUpService, settle, started } from '../service/fakes.ts';
 import { inMemory } from './support.ts';
 
@@ -190,6 +191,15 @@ describe('waiting for a job', () => {
     await runtime.advance(100);
     for (const [at, answer] of (await answers).entries()) assert.deepEqual(answer, { status: 'succeeded', exit_code: 0, output, errors, may_still_run: false, ...about(jobs[at % 2] ?? { job_id: '' }) });
     assert.equal(wires.length, 1);
+  });
+
+  it('brings the longest explanation of what is wrong', async () => {
+    const { agent, shelf } = setUp();
+    const words = Array.from({ length: 50 }, (_, at) => `${'w'.repeat(98)}${at + 10}`);
+    shelf.scripts = [trusted('disk-report', { args: Array.from({ length: 20 }, (_, at) => ({ name: `a${at}`, kind: 'one-of', words })) })];
+    const wrong = Object.fromEntries(Array.from({ length: 20 }, (_, at) => [`a${at}`, 'x']));
+    const answer = await agent.plan({ script: 'disk-report', target: 'web-01', arguments: wrong });
+    assert.deepEqual(answer.status === 'invalid' && answer.problems.length, 20);
   });
 
   it('ends when the connection is lost', async () => {

@@ -36,6 +36,12 @@ describe('a secret is found', () => {
     });
   }
 
+  it('in Base64 alone, whole, however short it is', () => {
+    for (const value of ['ab1!x', 'abc', 'x'.repeat(22), 'pä$$+/?>~', VALUE]) {
+      for (const text of [base64(value), base64(`${value}\n`), base64(value).replaceAll('+', '-').replaceAll('/', '_')]) assert.equal(hide(`x ${text} y`, [{ name: 'DB', value }]), 'x [DB] y', value);
+    }
+  });
+
   it('in Base64 behind anything, also with broken lines and in the letters for web addresses', () => {
     for (let before = 0; before < 9; before++) {
       const shown = base64(`${'u'.repeat(before)}made-up-Zk3!x9?>~and more`);
@@ -96,8 +102,10 @@ it('takes less than a second for a whole output and twenty secrets, however they
   const long = Array.from({ length: 20 }, (_, at) => ({ name: `S${at}`, value: 'a'.repeat(3_000 + at) }));
   const random = Array.from({ length: 20 }, (_, at) => ({ name: `S${at}`, value: randomBytes(24).toString('base64') }));
   for (const [text, secrets] of [['a'.repeat(1024 * 1024), long], ['%61\\u0061ä'.repeat(100_000), long], ['some output\n'.repeat(90_000), random]] as const) {
-    const began = performance.now();
+    // Of the processor: how long it takes on the clock depends on what else runs.
+    const began = process.cpuUsage();
     hide(text, secrets);
-    assert.ok(performance.now() - began < 1_000, `${performance.now() - began} ms`);
+    const { user, system } = process.cpuUsage(began);
+    assert.ok(user + system < 1_000_000, `${(user + system) / 1_000} ms`);
   }
 });

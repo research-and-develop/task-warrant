@@ -53,7 +53,8 @@ exit 0
 `;
 const GUARD_MS = 4_000;
 
-export async function startOnLinux({ program, file, folder, env }: Start, host: Host): Promise<Running | null> {
+/** Null: there is no guard, or somebody stopped it meanwhile. */
+export async function startOnLinux({ program, file, folder, env }: Start, host: Host, signal: AbortSignal): Promise<Running | null> {
   const mark = randomBytes(16).toString('hex');
   // First the guard: if the service ended in between, nobody would stop the script.
   const guard = spawn('/bin/sh', ['-c', GUARD, 'guard', mark], { cwd: '/', detached: true, stdio: ['pipe', 'pipe', 'ignore'], env: { PATH: '/usr/bin:/bin' } });
@@ -67,7 +68,7 @@ export async function startOnLinux({ program, file, folder, env }: Start, host: 
   });
   guard.stdin.on('error', () => {});
   const said = Promise.race([once(guard.stdout, 'data').then(() => true, () => false), gone.then(() => false)]);
-  if ((await within(said, GUARD_MS)) !== true) {
+  if ((await within(said, GUARD_MS)) !== true || signal.aborted) {
     guard.kill('SIGKILL');
     return null;
   }

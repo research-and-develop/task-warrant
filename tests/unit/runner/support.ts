@@ -51,9 +51,9 @@ const contentOf = (file: string): string => (existsSync(file) ? readFileSync(fil
 export const beats = (file: string): Promise<void> => until(() => contentOf(file) !== '');
 
 /** Whether it still writes. Longer than several beats, also on a busy computer. */
-export async function isBeating(file: string): Promise<boolean> {
+export async function isBeating(file: string, looks = 12): Promise<boolean> {
   const before = contentOf(file);
-  for (let look = 0; look < 12; look++) {
+  for (let look = 0; look < looks; look++) {
     await wait(50);
     if (contentOf(file) !== before) return true;
   }

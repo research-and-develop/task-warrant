@@ -53,6 +53,14 @@ it('leaves out what is damaged, and has it again as soon as it can be read', asy
   assert.deepEqual(names(), ['a', 'b']);
 });
 
+it('never offers a script under a name that it doesn\'t give itself', async () => {
+  const { shelf, at, names } = setUp();
+  const [one, other] = [scriptOf('a'), scriptOf('b')];
+  const all = [{ name: 'a', checksum: checksumOf(one), since: 0 }, { name: 'c', checksum: checksumOf(other), since: 0 }];
+  at.listed = (await prepare(shelf, all, [one, other]))?.checksum ?? '';
+  assert.deepEqual(names(), ['a']);
+});
+
 it('reads a copy anew for each run', async () => {
   const { shelf, catalogue, lists } = setUp();
   const script = scriptOf('a');

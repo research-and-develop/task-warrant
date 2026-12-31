@@ -30,8 +30,9 @@ export function trustedNow(data: string | undefined): readonly { readonly entry:
   return trustedIn(store, listed)?.map((entry) => ({ entry, script: copyOf(store, entry.checksum) })) ?? null;
 }
 
-export function reviewed(found: readonly Found[], data: string | undefined): { readonly good: readonly Reviewed[]; readonly wrong: readonly Wrong[] } {
-  const trusted = trustedNow(data) ?? [];
+export function reviewed(found: readonly Found[], data: string | undefined): { readonly good: readonly Reviewed[]; readonly wrong: readonly Wrong[]; readonly isListDamaged: boolean } {
+  const known = trustedNow(data);
+  const trusted = known ?? [];
   const names = Map.groupBy(found.flatMap(({ read }) => (read.ok ? [read.script.header.name] : [])), (name) => name);
   const [good, wrong]: [Reviewed[], Wrong[]] = [[], []];
   for (const { place, modified, read } of found) {
@@ -45,5 +46,5 @@ export function reviewed(found: readonly Found[], data: string | undefined): { r
       good.push({ place, modified, script, checksum, state, was: it?.entry ?? null, before: it?.script ?? null });
     }
   }
-  return { good, wrong };
+  return { good, wrong, isListDamaged: known === null };
 }

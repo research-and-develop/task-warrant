@@ -1,5 +1,5 @@
 /** Scripts as they lie in a repository. Reads, and never runs or changes anything. */
-import { closeSync, fstatSync, lstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { readHeader } from '../core/scripts/header.ts';
@@ -41,7 +41,10 @@ export function findScripts(given: string): Search {
   const [found, silent]: [Found[], string[]] = [[], []];
   for (const file of filesBelow(place)) {
     const head = textAt(file, HEAD_BYTES);
-    if (head === null) continue;
+    if (head === null) {
+      if (PROGRAM.test(file) && MEANT.test(lettersOf(file))) found.push(scriptAt(file));
+      continue;
+    }
     const text = withOurLineEnds(head);
     const isProgram = text.startsWith('#!');
     if ((isProgram && readHeader(text) !== null) || ((isProgram || PROGRAM.test(file)) && MEANT.test(text))) found.push(scriptAt(file));
@@ -104,6 +107,15 @@ function isPlainBelow(folder: string, name: string): boolean {
 function kindOf(place: string): 'file' | 'folder' | null {
   const stats = statSync(place, { throwIfNoEntry: false });
   return stats?.isFile() === true ? 'file' : stats?.isDirectory() === true ? 'folder' : null;
+}
+
+/** What can be read of a file that isn't UTF-8. PowerShell writes UTF-16, which is the same letters with zeros between them. */
+function lettersOf(file: string): string {
+  try {
+    return readFileSync(file).subarray(0, HEAD_BYTES).toString('latin1').replaceAll('\0', '');
+  } catch {
+    return '';
+  }
 }
 
 /** The beginning, up to so many bytes. Null: it can't be read, or isn't UTF-8. */

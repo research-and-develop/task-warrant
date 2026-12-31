@@ -33,6 +33,12 @@ describe('scripts in a repository', () => {
     assert.deepEqual(silent.map((file) => path.basename(file)), ['silent.sh']);
   });
 
+  it('in another encoding are wrong too, when they are meant for us', () => {
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(scriptText({ name: 'a' }), 'utf16le')]);
+    const place = repository({ 'a.sh': utf16, 'b.sh': Buffer.from(scriptText({ name: 'b', body: 'echo ö' }), 'latin1'), 'other.sh': Buffer.from('echo ö', 'latin1'), 'text.txt': utf16 });
+    assert.deepEqual(findScripts(place).found.map((one) => [path.basename(one.place), one.read.ok]), [['a.sh', false], ['b.sh', false]]);
+  });
+
   it('that are meant for us but don\'t say it in the right way are wrong, instead of not being seen', () => {
     const block = '/**\r\n * twarrant: hello-world\r\n */\r\nconsole.log(1);';
     const place = repository({

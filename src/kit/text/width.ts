@@ -1,5 +1,5 @@
 /** East Asian letters and emoji take two columns of a terminal. */
-const WIDE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Emoji_Presentation}\u{3000}-\u{303f}\u{ff01}-\u{ff60}\u{ffe0}-\u{ffe6}]/u;
+const WIDE = /[\p{Emoji_Presentation}\u{1100}-\u{11ff}\u{2329}\u{232a}\u{2e80}-\u{a4cf}\u{a960}-\u{a97f}\u{ac00}-\u{d7ff}\u{f900}-\u{faff}\u{fe10}-\u{fe6f}\u{ff01}-\u{ff60}\u{ffe0}-\u{ffe6}]/u;
 
 /** How many columns it takes at most. Rather too many: then a row is short, and never broken by the terminal itself. */
 export function widthOf(text: string): number {

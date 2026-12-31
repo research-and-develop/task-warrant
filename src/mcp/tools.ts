@@ -61,7 +61,7 @@ export function createTools(service: AgentSide): readonly Tool[] {
       name: 'twarrant_jobs_status',
       title: 'Wait for a job',
       description:
-        `Returns a job. While it runs, this waits up to ${WAIT_MS / 1000} seconds for it to end; if it is still "running" or "cancelling" after that, call again. "succeeded" means exit code 0. "failed" has a code: "exit_code" (the script failed), "timed_out", "too_much_output", or why it could not start: tell the user about that one. "output" and "errors" are what it printed, of a long text the beginning and the end. "may_still_run": something that it started may still be at work, so tell the user.`,
+        `Returns a job. While it runs, this waits up to ${WAIT_MS / 1000} seconds for it to end; if it is still "running" or "cancelling" after that, call again. "succeeded" means exit code 0. "failed" has a code: "exit_code" (the script failed), "timed_out", "too_much_output", or why it could not start: tell the user about that one. "output" and "errors" are what it printed, of a long text the beginning and the end. "may_still_run": something that it started may still be at work, so tell the user before you run it again.`,
       input: jobInput,
       annotations: READS,
       call: (args, signal) => service.status(args, signal),

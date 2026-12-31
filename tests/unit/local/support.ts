@@ -61,7 +61,8 @@ export async function call(folder: DataFolder | null, identity = identityOf('a')
 
 /** Until it is true, for at most five seconds. */
 export async function until(isSo: () => boolean): Promise<void> {
-  const giveUp = performance.now() + 5_000;
+  // Long, because all tests together can keep a computer busy.
+  const giveUp = performance.now() + 20_000;
   while (!isSo() && performance.now() < giveUp) await new Promise((resolve) => setTimeout(resolve, 5));
   if (!isSo()) throw new Error('it never happened');
 }

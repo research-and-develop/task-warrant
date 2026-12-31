@@ -50,7 +50,7 @@ it('says how it ended, and only a good end is a good exit code', async (t) => {
     [{ ...RAN, isRemoved: false }, /WARNING: its folder could not be removed/],
     [{ ended: 'not_started', why: 'no_secret' }, /not started: there is no value/],
     [{ ended: 'not_started', why: 'no_program' }, /not installed/],
-    [{ ended: 'not_started', why: 'no_folder' }, /can't be written/],
+    [{ ended: 'not_started', why: 'no_folder' }, /can't be made/],
     [{ ended: 'not_started', why: 'no_stop' }, /so none is started/],
   ];
   for (const [ran, expected] of cases) {

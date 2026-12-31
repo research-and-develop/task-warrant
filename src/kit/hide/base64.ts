@@ -13,6 +13,17 @@ export function utf8(text: string): readonly number[] {
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
+/** How it looks when it stands there alone, with what fills it up at the end. */
+export function inBase64(text: string): string {
+  const own = utf8(text);
+  let letters = '';
+  for (let bit = 0; bit < own.length * 8; bit += 6) {
+    const two = ((own[bit >> 3] ?? 0) << 8) | (own[(bit >> 3) + 1] ?? 0);
+    letters += LETTERS[(two >> (10 - (bit & 7))) & 63] ?? '';
+  }
+  return letters.padEnd(Math.ceil(own.length / 3) * 4, '=');
+}
+
 /**
  * How it looks inside something longer that is in Base64, such as "user:password".
  * That depends on how many bytes stand before it, so there are three. Only the letters that nothing

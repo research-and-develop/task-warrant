@@ -65,7 +65,8 @@ export function guide(command: (args: string) => string): readonly string[] {
     ...EXAMPLE.split('\n').map((line) => (line === '' ? '' : `   ${line}`)),
     '',
     `   Line 1 names the language: ${LANGUAGES.join(', ')}. Then come these comments, in JavaScript`,
-    '   with "//". The first empty line ends them. twarrant, about and changes are always needed:',
+    '   with "//". The first empty line ends them, and all other comments come after it. twarrant, about and',
+    '   changes are always needed:',
     '',
     ...KEYS.flatMap((key) => [`   ${key.padEnd(width)}${ABOUT_KEYS[key]}`, ...(key === 'arg' ? ARGUMENTS.map((line) => `   ${' '.repeat(width)}  ${line}`) : [])]),
     '',
@@ -79,7 +80,7 @@ export function guide(command: (args: string) => string): readonly string[] {
     '   PATH              that of the user. Nothing else of theirs is there',
     '',
     '   No login of the user works in there, not even that of ssh. Whatever a connection needs, such as a user, a',
-    '   password or a key, is a "secret" of the script. Say in a comment what each has to hold.',
+    '   password or a key, is a "secret" of the script. Say in a comment below the first lines what each has to hold.',
     '',
     ...RULES,
     ...lastSteps(command),
@@ -87,7 +88,7 @@ export function guide(command: (args: string) => string): readonly string[] {
 }
 
 const lastSteps = (command: (args: string) => string): readonly string[] => [
-  '4. TRY IT with made-up values, if it can do no harm where you are:',
+  '4. TRY IT with made-up values, if it can do no harm where you are. In Bash, on Windows that of Git:',
   '',
   '   TWARRANT_TARGET=web-01 ARG_LIMIT=80 bash disk-report.sh',
   '',

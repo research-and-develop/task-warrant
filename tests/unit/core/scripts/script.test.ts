@@ -45,8 +45,11 @@ it('is text that a person can see', () => {
 
 it('has no other encoding, which Python would take from a comment', () => {
   const of = (language: string, text: string) => problems(scriptText({ language, more: ['# file: lib/a.sh'] }), [{ ...LIB, text }]).map(({ path }) => path);
-  for (const text of ['# -*- coding: utf-7 -*-\n', '#!x\n# vim: set fileencoding=latin-1 :\n', '\n  #coding=utf_7']) assert.deepEqual([of('python3', text), of('bash', text)], [['lib/a.sh'], []], text);
-  for (const text of ['# -*- coding: utf-8 -*-\n', '# coding=UTF8', '\n\n# coding: utf-7', 'coding = 5']) assert.deepEqual(of('python3', text), [], text);
+  for (const text of ['# -*- coding: utf-7 -*-\n', '#!x\n# vim: set fileencoding=latin-1 :\n', '\n  #coding=utf_7']) for (const language of ['python3', 'bash']) assert.deepEqual(of(language, text), ['lib/a.sh'], text);
+  for (const text of ['# -*- coding: utf-8 -*-\n', '# coding=UTF8', '\n\n# coding: latin-1', 'coding = 5']) assert.deepEqual(of('python3', text), [], text);
+  // A shell can hand it to Python from the middle of its own text.
+  for (const name of ['raw_unicode_escape', 'unicode-escape', 'UTF_7', 'u7', 'utf7']) assert.equal(problems(scriptText({ body: `python3 - <<'X'\n# coding: ${name}\n# harmless \\u000aharm()\nX` })).length, 1, name);
+  for (const text of ['# Encoding: base64', '# coding: utf-8', '# decoding: utf-75']) assert.deepEqual(problems(scriptText({ body: text })), [], text);
 });
 
 it('has a size that somebody can read, counted in bytes and over all files', () => {

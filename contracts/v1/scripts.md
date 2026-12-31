@@ -50,13 +50,14 @@ before any other comment.
 | `one-of <word> <word> …` | one of these 2 to 50 words, of letters, digits, `.`, `_` and `-`, beginning with a letter or a digit |
 | `name` | 1 to 100 letters, digits, `_` and `-`, beginning with a letter |
 
-There is no free text. No value that is allowed is a sign for a shell, an option, a path or an address on the internet. **A `name`
+There is no free text. No value that is allowed is a sign for a shell, an option or a path, and only a word of `one-of` can be an address on the
+internet: it stands in the script, so you have read it. **A `name`
 can still be the name of anything:** a command, a variable, or a computer in the same network. So a script never runs one, never
 reckons with one, and sends nothing to a place that one names. Where that is needed, it uses `one-of`.
 
 - **Anything else is wrong:** an unknown key, one twice, an empty comment, a value that doesn't fit.
-- **Text only,** UTF-8, no control characters but tab and line end, no line ends but `\n` and those of Windows, and in
-  Python no line that asks for another encoding; the script and its files together
+- **Text only,** UTF-8, no control characters but tab and line end, no line ends but `\n` and those of Windows, and
+  no line that asks Python for another encoding, whatever the language of the script; the script and its files together
   at most 100 KiB.
 - **The same script** is the same text and the same files. The line ends of Windows count as those of Linux. The name of
   the file and the time of its last change don't count.
@@ -69,7 +70,7 @@ changes nothing. An agent uses it to see whether its script is right.
 - **Without a place** it lists the trusted scripts, one per line.
 - **With one** it reads that script, or all in that folder and below, and says how each stands. It leaves out links,
   folders that begin with `.`, and `node_modules`. A program that has `twarrant:` in its first ten lines in any other
-  form, such as in `/* */`, is `wrong`. Other programs in there are counted, not judged. If none is right, it shows how one begins.
+  form, such as in `/* */`, is `wrong`. So is one that isn't UTF-8. Other programs in there are counted, not judged. If none is right, it shows how one begins.
 - **Exit code 1** when one of them is wrong, there is no such place, or the list of trusted scripts is damaged.
 
 `--json` prints one object per line. Every line has `state`; new fields and states may come:
@@ -126,7 +127,8 @@ The exit code is 0 when that of the script is 0, 2 when an argument is wrong or 
 
 - **Nothing else of the operator's environment,** so `ssh`, `git` or `docker` don't find their logins by themselves. For that `ssh`, `scp`
   and `sftp` get settings of their own on Linux, and `git` gets no store of passwords. It isn't a wall: a script that names the operator's folder can read
-  it, one that calls `/usr/bin/ssh` by its path gets their keys, and a program of Windows can use what Windows itself keeps for the account.
+  it, one that calls `/usr/bin/ssh` by its path gets their keys, and a program of Windows can use what Windows itself keeps for the account. The `ssh` of
+  Windows does that too: it takes the operator's keys whatever `HOME` says. It is found when a script names its path, or in Python and Node when Git for Windows isn't installed.
 - **No input.** A script that asks a question gets the end of the input as its answer.
 - **UTF-8** for Bash, Python and Node. A Node script may be of either kind of module.
 - **An argument that is the name of a secret** or of another argument of the script is refused.
@@ -138,7 +140,8 @@ something may still run, or the folder couldn't be removed, that is said.
 **What it printed** is passed on, with every secret replaced by its name, such as `[DB_PASSWORD]`: as it is, in Base64, as in a web address, as
 in JSON and as `bash -x` shows it. Of one with several lines, such as a key, each longer line counts too, and so do 8 characters or more of its beginning at the
 very end, where a script may have been cut off. A secret that was changed in any other way, or a shorter part, is
-not recognised. Then it is shortened to the beginning and the end: 24 KiB of the output and 8 KiB of the errors.
+not recognised. In Base64 that also holds for a short secret inside something longer: fewer than 8 letters that belong to it alone stay, and so may one letter at each of its
+ends. Then it is shortened to the beginning and the end: 24 KiB of the output and 8 KiB of the errors.
 
 What follows for whoever writes one:
 

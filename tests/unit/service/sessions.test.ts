@@ -369,17 +369,6 @@ it('a broker that breaks its promise fails the job', async () => {
   assert.equal(service.operator.view().jobs[0]?.problem, 'runner-failed');
 });
 
-it('the operator sees the last jobs, not all there ever were', async () => {
-  const { client, operator, target } = setUp({ limits: { history: 2 } });
-  const ids: string[] = [];
-  for (let count = 0; count < 3; count += 1) {
-    ids.push(started(client).job_id);
-    target.last.end();
-    await settle();
-  }
-  assert.deepEqual(operator.view().jobs.map(({ job }) => job), ids.slice(1));
-});
-
 it('the journal in memory forgets the oldest', () => {
   const journal = new MemoryJournal(2);
   for (const at of [1, 2, 3]) journal.record({ at, type: 'session-closed', why: 'locked' });

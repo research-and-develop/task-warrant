@@ -132,6 +132,18 @@ it('a long script is shown in parts, and each has to be passed', async (t) => {
   assert.deepEqual([exitCode, left], [0, 0]);
 });
 
+it('a summary that is very long stops on the way too, so the code stays within reach', async (t) => {
+  const { operator } = await atWork(t);
+  const { place, write } = repository();
+  const words = Array.from({ length: 50 }, (_, at) => `${'w'.repeat(90)}${at}`).join(' ');
+  write('wide', { more: Array.from({ length: 15 }, (_, at) => `# arg: a${at} one-of ${words}`) });
+  const goesOn = [/^Enter goes on after \d+ of \d+ rows, s skips/, ''] as const;
+  const { exitCode, seen } = await operator.runs(['trust', place, path.join(place, 'wide.sh')], [goesOn, goesOn, goesOn, ENTER, ...operator.signIn()]);
+  assert.equal(exitCode, 0, 'also when it lies in two of the places');
+  const last = seen.split(/Enter goes on after/).at(-1) ?? '';
+  assert.ok(last.split('\n').length < 450, `${last.split('\n').length} rows`);
+});
+
 it('a damaged list is told, and replaced only after a question', async (t) => {
   const { folder, operator } = await atWork(t);
   const { place, write } = repository();
@@ -142,6 +154,8 @@ it('a damaged list is told, and replaced only after a question', async (t) => {
   const listed = await twarrant(folder, 'scripts');
   assert.deepEqual([listed.exitCode, listed.out], [1, []]);
   assert.match(listed.err.join(''), /is damaged, so none is trusted/);
+  const there = await twarrant(folder, 'scripts', place);
+  assert.deepEqual([there.exitCode, there.out.length, there.err], [1, 2, listed.err]);
   const { exitCode, out } = await operator.runs(['trust', path.join(place, 'a.sh')], [[/DAMAGED[^]*begins a new one/, ''], ENTER, ...operator.signIn()]);
   assert.deepEqual([exitCode, out], [0, `Trusted: a. ${CLOSED}`]);
 });

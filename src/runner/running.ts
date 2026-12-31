@@ -27,14 +27,21 @@ export interface Ran {
   readonly isAllGone: boolean;
 }
 
+/** Stopped before it did anything. */
+const NEVER_BEGAN: Ran = { ended: 'stopped', exitCode: null, output: new Uint8Array(), errors: new Uint8Array(), isAllGone: true };
+
 /** After everything has ended, its output ends too, unless somebody still holds it. */
 const CLOSING_MS = 2_000;
 
-/** Runs it until nothing of it runs any more. Null: it can't be stopped here in every case, so it wasn't started. */
+/** Runs it until nothing of it runs any more, and doesn't start it when it was stopped before. Null: it can't be stopped here in every case, so it wasn't started. */
 export async function run(start: Start, host: Host, signal: AbortSignal, maxBytes: number): Promise<Ran | null> {
-  const running = await (host.platform === 'win32' ? startOnWindows(start, host) : startOnLinux(start, host));
-  if (running === null) return null;
+  // It may have come while the folder was made.
+  if (signal.aborted) return NEVER_BEGAN;
+  const running = await (host.platform === 'win32' ? startOnWindows(start, host) : startOnLinux(start, host, signal));
+  if (running === null) return signal.aborted ? NEVER_BEGAN : null;
   const { child } = running;
+  // Without these a program that can't start could end the service: Node throws what nobody listens to.
+  for (const stream of [child.stdout, child.stderr]) stream.on('error', () => {});
   const [output, errors]: [Uint8Array[], Uint8Array[]] = [[], []];
   let [bytes, ended]: [number, Ran['ended']] = [0, 'by_itself'];
   const end = (why: Ran['ended']): void => {
@@ -65,7 +72,7 @@ export async function run(start: Start, host: Host, signal: AbortSignal, maxByte
     end('stopped');
   };
   signal.addEventListener('abort', stop, { once: true });
-  // It may have come while the guard was started.
+  // It may have come while it was started.
   if (signal.aborted) stop();
   const exitCode = await exited;
   signal.removeEventListener('abort', stop);
@@ -73,6 +80,7 @@ export async function run(start: Start, host: Host, signal: AbortSignal, maxByte
   const isClosed = (await within(closed, CLOSING_MS)) === true;
   child.stdout.destroy();
   child.stderr.destroy();
-  if (!running.hasBegun() && ended === 'by_itself') return null;
+  // A script could remove the sign that it has begun, but not what it printed.
+  if (!running.hasBegun() && ended === 'by_itself' && output.length === 0) return null;
   return { ended, exitCode: ended === 'by_itself' ? exitCode : null, output: Buffer.concat(output), errors: Buffer.concat(errors), isAllGone: isGone && isClosed };
 }

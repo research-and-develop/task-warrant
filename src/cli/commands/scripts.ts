@@ -24,10 +24,12 @@ export const scripts: CliCommand = {
   },
 };
 
+const DAMAGED = 'twarrant scripts: the list of trusted scripts is damaged, so none is trusted. Trust them again: twarrant trust <folder>';
+
 function showTrusted({ io, options }: CommandCall, data: string | undefined): ExitCode {
   const all = trustedNow(data);
   if (all === null) {
-    io.err('twarrant scripts: the list of trusted scripts is damaged, so none is trusted. Trust them again: twarrant trust <folder>');
+    io.err(DAMAGED);
     return EXIT.failed;
   }
   const isJson = flag(options, 'json');
@@ -50,7 +52,7 @@ function showThose({ io, options, script }: CommandCall, given: string, data: st
     io.err(`twarrant scripts: ${search}`);
     return EXIT.failed;
   }
-  const { good, wrong } = reviewed(search.found, data);
+  const { good, wrong, isListDamaged } = reviewed(search.found, data);
   const width = Math.max(0, ...good.map(({ script }) => script.header.name.length));
   const row = (state: string, name: string, place: string): string => `${state.padEnd(10)}  ${name.padEnd(width)}  ${place}`;
   for (const { state, script: { header }, checksum, place } of good) {
@@ -66,7 +68,8 @@ function showThose({ io, options, script }: CommandCall, given: string, data: st
     if (good.length === 0) for (const line of ['', ...beginningOf(wrong[0]?.place)]) io.out(line);
     if (good.length === 0 || wrong.length > 0) for (const line of ['', `How to write one: ${ownCommand({ script, options: {} }, 'help scripts')}`]) io.out(line);
   }
-  return wrong.length > 0 ? EXIT.failed : EXIT.ok;
+  if (isListDamaged) io.err(DAMAGED);
+  return wrong.length > 0 || isListDamaged ? EXIT.failed : EXIT.ok;
 }
 
 /** Or why that can't be searched. */

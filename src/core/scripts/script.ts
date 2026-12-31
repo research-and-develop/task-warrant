@@ -55,7 +55,7 @@ export function readScript(given: { readonly text: string; readonly files: reado
   const problems: Problem[] = [];
   for (const { path, text: one } of [{ path: null, text }, ...files]) {
     if (!isPlain(one)) problems.push({ path, line: null, expected: EXPECTED.text });
-    else if (header.language === 'python3' && ENCODING.test(one)) problems.push({ path, line: null, expected: EXPECTED.utf8 });
+    else if (ENCODING.test(one) || HIDING.test(one)) problems.push({ path, line: null, expected: EXPECTED.utf8 });
   }
   const named = [...header.files].sort();
   if (named.length !== files.length || named.some((path, at) => path !== files[at]?.path)) problems.push({ path: null, line: null, expected: 'exactly the files that it names' });
@@ -69,8 +69,13 @@ const failed = (problems: readonly Problem[]): { readonly ok: false; readonly pr
 
 /** JavaScript ends a line at the last two as well. So what looks like one comment would be code. */
 const CONTROL = /[^\P{Cc}\t\n]|[\p{Zl}\p{Zp}]/u;
-/** Python reads this in the first two lines, and then the text means something else than what is shown. */
+/**
+ * Python reads this in the first two lines, and then the text means something else than what is shown. A
+ * script in any language can start Python with one of its files.
+ */
 const ENCODING = /^(?:[^\n]*\n)?[ \t]*#[^\n]*?coding[:=][ \t]*(?!utf-?8(?![\w.-]))[\w.-]/i;
+/** The encodings that make code out of a comment, on any line: a shell can hand Python a part of its own text. */
+const HIDING = /#[^\n]*?coding[:=][ \t]*[\w.-]*(?:escape|u(?:tf)?[-_]?7(?!\d))/i;
 const isPlain = (text: string): boolean => text.isWellFormed() && !CONTROL.test(text);
 
 /** As UTF-8. */

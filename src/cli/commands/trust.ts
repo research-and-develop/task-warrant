@@ -1,5 +1,6 @@
 import type { FarDesk } from '../../link/index.ts';
 import { findScripts, NoScripts } from '../../script-files/index.ts';
+import { terminalSafe } from '../../kit/text/index.ts';
 import type { CliCommand } from '../command.ts';
 import { counted } from '../count-text.ts';
 import { dataFolder, dataOption, UsageProblem } from '../options.ts';
@@ -8,6 +9,7 @@ import { type Reviewed, reviewed, trustedNow } from '../reviewed.ts';
 import { problemText, scriptRows } from '../script-text.ts';
 import { mustBeReady, signIn } from '../signing-in.ts';
 import type { Terminal } from '../terminal.ts';
+import { wrapped } from '../wrapped.ts';
 
 /** The service takes no more with one sign-in, and nobody reads more in one go. */
 const MOST = 50;
@@ -43,7 +45,9 @@ export const trust: CliCommand = {
 
 /** What somebody has read and accepted, at least one. */
 async function readAll(terminal: Terminal, places: readonly string[], data: string | undefined): Promise<readonly Reviewed[]> {
-  const { good, wrong } = reviewed(places.flatMap((place) => foundIn(place)), data);
+  // A script may lie in two of the places that were named.
+  const found = new Map(places.flatMap((place) => foundIn(place)).map((one) => [one.place, one]));
+  const { good, wrong } = reviewed([...found.values()], data);
   for (const { place, problems } of wrong) {
     terminal.say(`WRONG  ${place}`);
     for (const problem of problems) terminal.say(`       ${problemText(problem)}`);
@@ -77,7 +81,9 @@ async function isAccepted(terminal: Terminal, it: Reviewed, which: string): Prom
   terminal.say('');
   terminal.say(`--- ${header.name} (${which}) ---`);
   terminal.say('');
-  const rows = scriptRows(it, Math.min(terminal.columns || 80, MAX_WIDTH));
+  const width = Math.min(terminal.columns || 80, MAX_WIDTH);
+  // As the terminal shows them: one long line of the summary can fill a page by itself.
+  const rows = scriptRows(it, width).flatMap((row) => wrapped(terminalSafe(row), width));
   for (const [at, row] of rows.entries()) {
     if (at > 0 && at % PAGE === 0 && !(await isYes(terminal, `Enter goes on after ${at} of ${rows.length} rows, s skips this script, Ctrl+C stops: `))) return false;
     terminal.say(row);

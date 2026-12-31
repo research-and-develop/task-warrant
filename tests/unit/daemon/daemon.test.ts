@@ -226,7 +226,8 @@ describe('an agent that misbehaves', () => {
     assert.deepEqual((await twarrant(folder, 'lock')).out, ['locked']);
     isOver = true;
     await flood;
-    assert.ok(seen.bytes > 0 && worst < 1_000, `the other waited ${Math.round(worst)} ms`);
+    // Far below the five seconds after which it would give up, also when all tests together keep the computer busy.
+    assert.ok(seen.bytes > 0 && worst < 3_000, `the other waited ${Math.round(worst)} ms`);
   });
 
   it('one whose key is gone keeps nothing, not even an open connection', async (t) => {

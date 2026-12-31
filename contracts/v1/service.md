@@ -143,7 +143,7 @@ exactly that when Enter is pressed.
 - **An agent that no unlock was for yet** is marked as new. Without its name or `--all` it
   stays closed. A key that is made later gets nothing.
 - **Which scripts:** every [trusted one](scripts.md#trusting), on every target. A script that is trusted later is open as well, and a new version
-  counts at once, without another unlock. The offer says how many there are, and names those that can change something.
+  counts at once, without another unlock. The offer says how many there are, and names those that can change something, up to twenty.
 - **Less than that,** for this unlock only. The next one without them opens everything again:
   - `--read-only`: only scripts that say that they change nothing. One whose new version begins to change something is closed from then on.
   - `--only disk-report,hello-world`: only these. Exit code 1 when one of them isn't trusted.

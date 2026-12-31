@@ -23,9 +23,16 @@ export interface RunFolder {
 
 const ENDING: Readonly<Record<Language, string>> = { bash: 'sh', sh: 'sh', python3: 'py', node: 'js' };
 
-/** `base` holds one folder for each run. Null: it can't be written. */
+/** Windows starts nothing in a folder with a longer path than 259, and the script has files of its own below. */
+const LONGEST_ON_WINDOWS = 200;
+
+/** Linux cuts PATH at each ":", so our programs would not be found there, and those of the operator would. */
+const isUsable = (folder: string, { platform }: Host): boolean => (platform === 'win32' ? folder.length <= LONGEST_ON_WINDOWS : !folder.includes(':'));
+
+/** `base` holds one folder for each run. Null: it can't be written, or nothing can run there. */
 export function createRunFolder(base: string, { header, text, files }: Script, host: Host): RunFolder | null {
   const own = path.join(base, `${host.pid}-${randomBytes(8).toString('hex')}`);
+  if (!isUsable(own, host)) return null;
   const [script, home, temp, control] = [path.join(own, 'script'), path.join(own, 'home'), path.join(own, 'temp'), path.join(own, 'control')];
   // Whatever its files are called, it keeps a name of its own.
   const taken = files.map((file) => file.path.toLowerCase().split('/')[0] ?? '');

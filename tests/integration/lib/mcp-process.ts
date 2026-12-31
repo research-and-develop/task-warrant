@@ -7,7 +7,8 @@ import type { JsonObject } from '../../lib/matching.ts';
 import type { Peer } from '../../lib/mcp-cases.ts';
 import { type Command, commandUnderTest, emptyEnvironment } from './executable.ts';
 
-const TOO_LONG_MS = 20_000;
+/** From its start. Before it is asked for the last time a person may have to sign in several times, on a busy computer. */
+const TOO_LONG_MS = 55_000;
 
 export interface Ended {
   readonly code: number | null;
@@ -75,7 +76,7 @@ export function startMcp({ command = commandUnderTest(), args: options = ['--env
     send: (line) => void stdin.write(`${line}\n`),
     async next() {
       while (messages().length <= taken) {
-        assert.equal(child.exitCode, null, `it ended: ${errors}`);
+        assert.ok(child.exitCode === null && child.signalCode === null, `it ended: ${errors}`);
         await new Promise<void>((resolve) => { wake = resolve; });
       }
       return messages()[taken++] ?? assert.fail('no message');

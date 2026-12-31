@@ -39,7 +39,7 @@ Every answer is an object with a `status`.
 - **`status`** may wait for the job to end before it answers.
 - **A lock** ends all jobs. Their ids are `not_found` in every later session.
 - **At once:** 16 jobs of one client, and 32 in all. One of a script that only reads may run as often as there is
-  room, also on one target. One that changes something runs once at a time on each target.
+  room, also on one target. One that changes something runs once at a time on each target. **A job with `may_still_run` holds no place any more,** so the next one can meet what it left behind.
 - Ids are 1 to 64 characters `A`–`Z`, `a`–`z`, `0`–`9`, `_`, `-`. They grant
   nothing. Times are UTC, ISO 8601 with exactly three decimals and `Z`.
 

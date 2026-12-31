@@ -42,7 +42,8 @@ left out, it is `.taskwarrant` in the user's home.
 ## Output
 
 - Results go to stdout, problems to stderr. On exit codes 1 and 2 stdout is empty,
-  except that `mcp` may have answered before it failed with 1.
+  except that `mcp` may have answered before it failed with 1, `scripts` shows also those that are wrong, and `try` passes on what the script
+  printed.
 - Questions go to the terminal. A password or a code for a sign-in is never shown, only a `*`
   for each character, and that only until Enter.
 - An error is one line that starts with `twarrant`. An unexpected failure says

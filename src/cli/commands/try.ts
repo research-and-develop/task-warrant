@@ -73,8 +73,8 @@ const WHY: Readonly<Record<NotStarted, string>> = {
   copy_damaged: 'the copy that you trusted is gone or was changed. Trust it again: twarrant trust <file>',
   no_secret: 'there is no value for one of its secrets',
   no_program: 'the program that its first line names is not installed, or not in PATH. For bash and sh on Windows that is Git for Windows',
-  no_folder: 'the folder for it can\'t be written. Is the disk full?',
-  no_stop: 'this computer doesn\'t let TaskWarrant stop everything that a script starts, so none is started. On Windows it needs a PowerShell that may load code, on Linux /proc. macOS doesn\'t work yet',
+  no_folder: 'the folder for it can\'t be made. Is the disk full? The path of the data folder must not be very long, nor have a ":" on Linux',
+  no_stop: 'this computer doesn\'t let TaskWarrant stop everything that a script starts, so none is started. On Windows it needs a PowerShell that may load code, and a data folder without letters that are foreign to the language of Windows. On Linux it needs /proc. macOS doesn\'t work yet',
 };
 
 /** What the script printed goes where its own would go, and what we say about it beside it. */

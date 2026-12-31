@@ -12,7 +12,7 @@ The files in the folder are not part of the contract; what `--json` prints is.
   client gets [`not_recorded`](jobs.md#a-service-that-cant-be-reached).
 - **Every refusal, counted:** per client, hour, call, reason, script and target. After 100
   different ones with a script and a target, new ones of that client in that hour are
-  counted without these two. After a power cut, the last moments can be missing.
+  counted without these two. Calls beyond the [pace](mcp.md#tools) are turned away without a look and not counted. After a power cut, the last moments can be missing.
 - **When the service** started and stopped, and when a session opened and closed, for whom and
   with which factor. A lock never waits until it is recorded.
 - **Every change of the sign-in and of the [trusted scripts](scripts.md), before it is done,** and wrong attempts, counted per hour.

@@ -77,9 +77,10 @@ export class ServiceClient implements ClientSide {
     if (plan.job !== null) return plan.job.view();
 
     // The client looked at another version, so it has to look again.
-    if (this.#tools.scripts().some(({ header, checksum }) => header.name === plan.request.script && checksum !== plan.checksum)) return this.#refuseAbout('outdated', plan.request, { status: 'outdated' });
+    const scripts = this.#tools.scripts();
+    if (scripts.some(({ header, checksum }) => header.name === plan.request.script && checksum !== plan.checksum)) return this.#refuseAbout('outdated', plan.request, { status: 'outdated' });
     // Decided again: the plan only remembers what was asked.
-    const decision = this.#decide(plan.request);
+    const decision = this.#decide(plan.request, scripts);
     if (!decision.allowed) return this.#refuseDecision('run', decision);
     if (this.#isBusy(decision.permit)) return this.#refuseAbout('busy', plan.request, { status: 'busy' });
     const job = new Job(this.#tools.runtime.newId(), decision.permit, decision.permit.decidedAt, this.#tools);
@@ -129,7 +130,7 @@ export class ServiceClient implements ClientSide {
     return this.#tools.sessions.current()?.of(this.#client) ?? null;
   }
 
-  #decide(input: unknown): Decision {
+  #decide(input: unknown, scripts = this.#tools.scripts()): Decision {
     const current = this.#tools.sessions.current();
     const context: Context = {
       now: this.#tools.runtime.now(),
@@ -137,7 +138,7 @@ export class ServiceClient implements ClientSide {
       client: this.#client,
       environment: this.#tools.environment,
       warrants: current?.warrants ?? [],
-      scripts: this.#tools.scripts(),
+      scripts,
     };
     return decide(input, context);
   }

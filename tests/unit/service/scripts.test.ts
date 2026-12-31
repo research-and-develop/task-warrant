@@ -22,6 +22,16 @@ describe('another version', () => {
     assert.equal(target.last.script.checksum, 'c'.repeat(64));
   });
 
+  it('that could not be read for a moment does not slip in', () => {
+    const { client, target, shelf } = setUp();
+    const plan = planned(client);
+    const next = [trusted('disk-report', {}, 'c')];
+    let reads = 0;
+    Object.defineProperty(shelf, 'scripts', { get: () => (reads++ === 0 ? [] : next) });
+    assert.deepEqual([client.run(plan), target.calls.length], [{ status: 'denied' }, 0]);
+    assert.deepEqual(client.run(plan), { status: 'outdated' });
+  });
+
   it('does not touch a job that runs, and a script that lost its trust does not start', async () => {
     const { client, target, shelf } = setUp();
     const [plan, job] = [planned(client), started(client)];

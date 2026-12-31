@@ -16,7 +16,7 @@ function twoBeats() {
   const files = ['near', 'far'].map((name) => path.join(at.outer, name));
   const [near = '', far = ''] = files;
   const wait = `while [ ! -s "${near.replaceAll('\\', '/')}" ] || [ ! -s "${far.replaceAll('\\', '/')}" ]; do sleep 0.02; done`;
-  return { ...at, start: [beating(near), beating(far, LEAVING), wait].join('\n'), begun: () => Promise.all(files.map(beats)), areBeating: () => Promise.all(files.map(isBeating)), endSoon: () => Promise.all(files.map(endsSoon)) };
+  return { ...at, start: [beating(near), beating(far, LEAVING), wait].join('\n'), begun: () => Promise.all(files.map(beats)), areBeating: (looks?: number) => Promise.all(files.map((file) => isBeating(file, looks))), endSoon: () => Promise.all(files.map(endsSoon)) };
 }
 
 const GONE = [false, false];
@@ -56,7 +56,8 @@ describe('nothing goes on', { concurrency: true }, () => {
     const { base, run, start, begun, areBeating, endSoon, left } = twoBeats();
     const service = spawn(process.execPath, [path.join(import.meta.dirname, 'killed-service.ts'), base, `${start}\n${FOREVER}`], { stdio: 'ignore' });
     await begun();
-    assert.deepEqual([await areBeating(), left().length], [[true, true], 1], 'it runs, so that the rest means something');
+    // It ends as soon as both were seen, so it may look for long.
+    assert.deepEqual([await areBeating(300), left().length], [[true, true], 1], 'it runs, so that the rest means something');
     service.kill('SIGKILL');
     assert.deepEqual(await endSoon(), [true, true]);
     // Its folder stays until the next run.
@@ -121,7 +122,7 @@ it('has as many minutes as it says, and the beginning of a secret at the cut is 
 
 describe('a script that can\'t be stopped in every case', () => {
   const cases: Readonly<Record<string, Options>> = {
-    'without the helper of the system': { host: { platform: ON_WINDOWS ? 'linux' : 'win32', env: { ...process.env, PATH: process.env['PATH'], SystemRoot: '/none' } } },
+    'without the helper of the system': { host: { platform: 'win32', env: { ...process.env, PATH: process.env['PATH'], SystemRoot: '/none' } } },
     ...(ON_WINDOWS ? { 'when nobody can watch the service': { host: { pid: 2 ** 31 - 5 } } } : {}),
   };
   for (const [name, options] of Object.entries(cases)) {

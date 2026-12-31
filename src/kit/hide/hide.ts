@@ -1,5 +1,5 @@
 /** Takes known secrets out of a text. It finds them as programs usually write them, not every way that somebody could think of. */
-import { insideBase64 } from './base64.ts';
+import { inBase64, insideBase64 } from './base64.ts';
 import { bytesOf, fromJson, fromWeb, plain, type View } from './views.ts';
 
 export interface Secret {
@@ -36,7 +36,7 @@ export function hide(text: string, secrets: readonly Secret[]): string {
 }
 
 /** The two in the middle are found below too, but not where a "%" or a "\\" of something else stands right before them. */
-const asWritten = (value: string): readonly string[] => [...partsOf(value), JSON.stringify(value).slice(1, -1), encodeURIComponent(value), inShell(value), ...inBase64(value)];
+const asWritten = (value: string): readonly string[] => [...partsOf(value), JSON.stringify(value).slice(1, -1), encodeURIComponent(value), inShell(value), ...formsInBase64(value)];
 
 /** The whole, and each longer line of one with several. */
 const partsOf = (value: string): readonly string[] => [value, ...value.split(/\r?\n/).filter((line) => line.length >= SHORTEST_PART)];
@@ -44,11 +44,12 @@ const partsOf = (value: string): readonly string[] => [value, ...value.split(/\r
 /** As "bash -x" shows it. */
 const inShell = (value: string): string => value.replaceAll('\'', '\'\\\'\'');
 
-const inBase64 = (value: string): readonly string[] =>
-  insideBase64(value).filter((form) => form.length >= SHORTEST_PART).flatMap((form) => [form, form.replaceAll('+', '-').replaceAll('/', '_')]);
+/** Alone however short it is, also when the end of a line belongs to it. Inside something longer only what is long enough. */
+const formsInBase64 = (value: string): readonly string[] =>
+  [inBase64(value), inBase64(`${value}\n`), ...insideBase64(value).filter((form) => form.length >= SHORTEST_PART)].flatMap((form) => [form, form.replaceAll('+', '-').replaceAll('/', '_')]);
 
 /** A form has "+" for a space. */
-const inWeb = (value: string): readonly string[] => [...partsOf(value).flatMap((part) => [bytesOf(part), bytesOf(part).replaceAll(' ', '+')]), ...inBase64(value)];
+const inWeb = (value: string): readonly string[] => [...partsOf(value).flatMap((part) => [bytesOf(part), bytesOf(part).replaceAll(' ', '+')]), ...formsInBase64(value)];
 
 /**
  * Also where two overlap: otherwise the rest of the second would stay. One that repeats itself, such as

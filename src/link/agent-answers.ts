@@ -9,9 +9,10 @@ const text = string({ maxLength: 1_024, pattern: '^[^]*$', description: 'a text'
 const texts = list(text, { maxItems: 10_000 });
 const only = <const S extends string>(status: S) => object({ status: literal(status) });
 
-const kind = string({ maxLength: 10_000, pattern: '^[^]*$', description: 'a text' });
-const offered: Schema<OfferedScript> = object({ script: text, version: text, about: text, changes: orNull(text), minutes: integer({ min: 0 }), secrets: texts, arguments: dictionary(kind), targets: texts });
-const problems = list(object({ path: text, expected: text }), { maxItems: 1_000 });
+/** As long as fifty words that an argument can be, or the names of all its arguments. */
+const long = string({ maxLength: 10_000, pattern: '^[^]*$', description: 'a text' });
+const offered: Schema<OfferedScript> = object({ script: text, version: text, about: text, changes: orNull(text), minutes: integer({ min: 0 }), secrets: texts, arguments: dictionary(long), targets: texts });
+const problems = list(object({ path: text, expected: long }), { maxItems: 1_000 });
 
 const refused = {
   invalid: object({ status: literal('invalid'), problems }),

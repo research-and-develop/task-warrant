@@ -64,6 +64,7 @@ it('nothing in a script can look like a row of ours, or push something out of si
   assert.ok(rows.some((row) => row.includes('(20,000 empty lines)') || row.includes('(20000 empty lines)')), rows.join('\n'));
   assert.ok(rows.includes('      >  漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢') || rows.some((row) => /^ {6}> {2}漢/.test(row)));
   assert.ok(rows.every((row) => widthOf(row) <= 80));
+  assert.equal(widthOf('ㄅ한漢ａ😀'), 10, 'all that take two columns');
   assert.ok(!rows.some((row) => row.includes('\\u{d83d}')), 'no character is cut in two');
 });
 
