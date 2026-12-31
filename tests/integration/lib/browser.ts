@@ -14,11 +14,14 @@ const PLACES = [
 
 interface Reply {
   readonly id?: number;
+  readonly method?: string;
+  readonly params?: { readonly sessionId?: string };
   readonly result?: { readonly [name: string]: unknown };
   readonly error?: { readonly message: string };
 }
 
 const STEP_MS = 10_000;
+const ANSWER_MS = 20_000;
 const LOOK_MS = 30;
 
 export class Tab {
@@ -107,7 +110,7 @@ export async function openTab(t: Pick<TestContext, 'after'>): Promise<Tab> {
   const profile = mkdtempSync(path.join(tmpdir(), 'tw-browser-'));
   const child = spawn(executable, ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-background-networking', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const ended = new Promise((resolve) => void child.once('close', resolve).once('error', resolve));
-  const waiting = new Map<number, (reply: Reply) => void>();
+  const waiting = new Map<number, { readonly session: string | undefined; readonly settle: (reply: Reply) => void }>();
   const [toBrowser, fromBrowser] = [child.stdio[3] as Writable, child.stdio[4] as Readable];
   toBrowser.on('error', () => {});
   t.after(async () => {
@@ -121,15 +124,24 @@ export async function openTab(t: Pick<TestContext, 'after'>): Promise<Tab> {
     unread = messages.pop() ?? '';
     for (const message of messages) {
       const reply = JSON.parse(message) as Reply;
-      if (reply.id !== undefined) waiting.get(reply.id)?.(reply);
+      if (reply.id !== undefined) waiting.get(reply.id)?.settle(reply);
+      // About one time in a hundred the browser never answers what was asked of a tab that closes (tried on 2026-12-31).
+      if (reply.method === 'Target.detachedFromTarget') for (const { session, settle } of [...waiting.values()]) if (session !== undefined && session === reply.params?.sessionId) settle({ error: { message: 'the tab is closed' } });
     }
   });
   let last = 0;
   const ask = (session?: string) => (method: string, params: object = {}): Promise<Reply['result']> =>
     new Promise((resolve, reject) => {
-      last += 1;
-      waiting.set(last, ({ result, error }) => (error === undefined ? resolve(result) : reject(new Error(`${method}: ${error.message}`))));
-      toBrowser.write(`${JSON.stringify({ id: last, method, params, ...(session === undefined ? {} : { sessionId: session }) })}\0`);
+      const id = (last += 1);
+      const settle = ({ result, error }: Reply): void => {
+        clearTimeout(late);
+        waiting.delete(id);
+        if (error === undefined) resolve(result);
+        else reject(new Error(`${method}: ${error.message}`));
+      };
+      const late = setTimeout(() => settle({ error: { message: 'the browser gave no answer' } }), ANSWER_MS);
+      waiting.set(id, { session, settle });
+      toBrowser.write(`${JSON.stringify({ id, method, params, ...(session === undefined ? {} : { sessionId: session }) })}\0`);
     });
   const target = await ask()('Target.createTarget', { url: 'about:blank' });
   const attached = await ask()('Target.attachToTarget', { targetId: target?.['targetId'], flatten: true });
