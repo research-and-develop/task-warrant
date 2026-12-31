@@ -30,11 +30,11 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Title | Topics | Updated |
 | --- | --- | --- |
-| [Design](design.md) | architecture, decisions, modules | 2026-12-30 |
+| [Design](design.md) | architecture, decisions, modules | 2026-12-31 |
 | [Development](development.md) | tooling, testing | 2026-12-29 |
 | [Project brief](project-brief.md) | product, security | 2026-12-24 |
-| [Roadmap](roadmap.md) | planning | 2026-12-30 |
-| [Threat model](threat-model.md) | security | 2026-12-30 |
+| [Roadmap](roadmap.md) | planning | 2026-12-31 |
+| [Threat model](threat-model.md) | security | 2026-12-31 |
 | [Documentation conventions](wiki-conventions.md) | docs, skills | 2026-12-28 |
 
 ## Contracts

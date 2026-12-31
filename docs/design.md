@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Design
-updated: 2026-12-30
+updated: 2026-12-31
 scope: [architecture, decisions, modules]
 related: [project-brief, roadmap, development, plan-20261228-contract-and-decisions]
 ---
@@ -274,7 +274,10 @@ chosen while building and can be changed cheaply.
 | After a lock a client can't read its earlier jobs; the operator can (2026-12-28) | A lock takes everything back |
 | A job that can't be recorded doesn't start; a lock never waits for the record (2026-12-28) | The audit log of phase 2 is built in from the start |
 | The vault has a simple and a protected mode (2026-12-28) | Setup stays easy, and nobody mistakes the easy mode for the safe one |
-| Three levels per target: look, operate, full (2026-12-28) | Agents can work alone, and the operator decides where they may do anything |
+| Levels per target: look and operate (2026-12-28; "full" dropped on 2026-12-31) | Agents can work alone, and the operator decides where they may change something |
+| [Trusted scripts](#scripts-and-server-notes) get their secrets injected, and nothing else runs (2026-12-31) | Simpler than a box with a way to ask from inside, and agents write what they need without a new version of TaskWarrant |
+| The checksum alone decides whether a script is still trusted (2026-12-31) | The time of the last change is new at each Git clone, although nothing changed |
+| Every change of a script needs trust again (2026-12-31) | The protection is that somebody has read it |
 | The service is started by hand until the protected mode exists (2026-12-28) | An agent must not start it: it would run in the agent's process tree, with its environment |
 | Each agent has a key; the same name is the same client (2026-12-28) | Agents can't be mixed up by mistake. Under one account, a key can't stop a program that looks for it |
 | Jobs go on when their agent leaves (2026-12-28) | Otherwise each restart of an agent would throw work away |
@@ -310,7 +313,9 @@ chosen while building and can be changed cheaply.
 | Passkeys are checked by an established library | about 100 lines of our own over `node:crypto`, compared with that library: it brings a tree of packages into the process that holds the secrets |
 | Unlock takes a password and a passkey, always in the browser | a password and a second factor, a code or a passkey, in the terminal or the browser; the operator may turn the second factor off. See [Sign-in](#sign-in) |
 | `jobs_run` takes a plan and an idempotency key | it takes the plan only |
-| Arbitrary shell strings are always rejected | they are possible on targets with the level [`full`](#scripts-and-server-notes), never by default |
+| Scripts ask a broker for each operation and never hold a secret; injection is an exception | [trusted scripts](#scripts-and-server-notes) get their secrets injected, and that is the normal way |
+| Any script may run, in an isolated worker | only trusted ones run, and they are not shut in |
+| A changed modification time ends the approval | only a changed checksum does |
 | Eight-hour hard maximum for a session | the default; the operator may choose another end, or none |
 | Compiled tests under `dist/tests/` | Node runs the TypeScript tests directly; only `src/` is compiled |
 
@@ -333,7 +338,7 @@ Before the first live target:
 
 5. Settled on 2026-12-28: one operator and one [local vault](#local-vault) first.
 6. Settled on 2026-12-28: [two modes](#local-vault), simple and protected.
-7. Settled on 2026-12-28: [three levels](#scripts-and-server-notes) per target.
+7. Settled on 2026-12-28, changed on 2026-12-31: [two levels](#scripts-and-server-notes) per target.
 
 Open without a deadline: the licence (`private: true` until chosen).
 
@@ -452,7 +457,7 @@ users this is all they ever need, so nothing in it may depend on sharing.
 | --- | --- | --- |
 | Setup | nothing extra | one command, confirmed once as administrator |
 | Vault | encrypted, opened with the operator's password | the same, and in files the operator's account can't read |
-| Holds against | secrets in chats, logs, Git and files an agent reads | also an agent that was tricked into attacking the vault |
+| Holds against | secrets in chats, logs, Git and files an agent reads | also an agent that was tricked into attacking the vault, or a script while it runs |
 | Doesn't hold against | a program of the same account that sets out to get them | an administrator |
 
   `twarrant status` always names the mode. In both, an unlock takes the password and the
@@ -532,7 +537,24 @@ be right. If one operator with one device is enough, step 3 can wait for ever.
 
 ## Scripts and server notes
 
-The owner will keep the agents' scripts in a **repository of their own**, as the
+**Trusted scripts are what agents run, and nothing else runs** (owner, 2026-12-31). TaskWarrant injects the
+secrets they need. It replaces two ideas: scripts of any kind in a closed box that ask for each
+operation, and a growing set of operations of our own.
+
+1. **An agent writes a script.** Its first lines say what it is for, which secrets and arguments it takes, and
+   whether it changes anything. Nobody writes a second file.
+2. **The operator trusts it once,** in the terminal, after reading it, or what changed since the last time.
+3. **An agent asks for it on a target.** The warrant and the checksum are checked, the secrets of that target are
+   injected, and the agent gets the output.
+
+- **The checksum decides, over every file of the script.** One changed byte needs trust again, whoever changed it.
+  The time of the last change is only shown: Git sets a new one at each clone.
+- **What runs is our own copy,** the one that was trusted, never the file in the repository.
+- **One script, many servers.** It names a secret such as `DB_PASSWORD`, and gets the one of the target it runs on.
+- **Arguments can't be free text.** The script declares what each may be, and that is checked before it
+  starts. So nobody can pass it code, another address or an option.
+
+The scripts live in a **repository of their own**, as the
 [brief](project-brief.md#2-scope-and-decisions) also asks: server statistics,
 diagnosis, nginx logs, Docker, MySQL, PostgreSQL and more. Beside them, one
 overview per server, such as "Docker Swarm, runs these services".
@@ -542,25 +564,32 @@ overview per server, such as "Docker Swarm, runs these services".
   service.
 - **Notes are information, never permission.** Whoever can edit them can mislead an
   agent, but not widen a warrant.
+- **The first script studies a server** and only reads. An agent writes the overview from it, and then
+  the scripts that this server needs. It must leave out passwords, which Docker settings and
+  configuration files often hold.
 
-The operator gives an agent a **level per target** (owner, 2026-12-28). All three
-work while the operator is away:
+The operator gives an agent a **level per target** (owner, 2026-12-28). Both work while the operator is away:
 
-| Level | The agent can | Meant for |
+| Level | The agent can run | Meant for |
 | --- | --- | --- |
-| look | use operations that only read: disk, load, services, containers, the last lines of a named log, a prepared database report | every server |
-| operate | also use operations that change something defined, such as restarting a named service, and run **scripts the operator approved** | production |
-| full | run any command, with or without a confirmation for each, as the operator chose | new and test servers, building infrastructure |
+| look | trusted scripts that say that they only read | every server |
+| operate | also trusted scripts that change something | where agents manage a server alone |
 
-- **Approved scripts keep it flexible.** When something is missing, the agent writes
-  a script and the operator approves it once. It then runs alone, with the approved
-  arguments, until a byte of it changes. Nobody has to foresee everything.
-- **What `full` still gives:** the agent never sees the login, access ends on time,
-  each command is recorded, a lock stops it.
-- **What it can't give:** a limit on what is done. A command's text can't be checked
-  for that. The agent can read secrets that lie on the server, or leave itself a way
-  back in, such as a new SSH key, and a lock doesn't undo either. The account used
-  on the server should therefore be as small as the job allows.
+A third one, **full**, for any command on new and test servers, is no longer planned. It can come if it is missed.
+
+**What it can't do.** There is no guarantee that a secret never leaks:
+
+- **A script gets the secret itself,** so it can print it or send it away. The operator's reading is what
+  stands against that. Known secrets are hidden in the output, which catches accidents, but not a value
+  that was changed first.
+- **That a script only reads is its own claim,** and the operator's reading confirms it. An account with few rights
+  on the server is what enforces it.
+- **A trusted script is not shut in.** It can do what its account can. The box was there for scripts that nobody
+  had read.
+- **Programs it calls,** such as `ssh` or `python`, are not in the checksum.
+- **In the [simple mode](#local-vault)** another program of the same account can read the environment of a script
+  while it runs, or change a program that it calls. The protected mode is meant to end that too: there scripts run
+  under the account of the service.
 
 ## Telegram
 

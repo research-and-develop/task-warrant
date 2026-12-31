@@ -36,7 +36,7 @@ session? No need to read it again.
 | add or change a guard | [`development`](docs/development.md#guards) |
 | add, bump or remove a package, or change the Node version | [`development`](docs/development.md#dependencies) |
 | add a tool, an adapter, a channel or another way in | [`threat-model`](docs/threat-model.md) |
-| touch sessions, policy, approvals, secrets, isolation or encryption | the matching section of the [`brief`](docs/project-brief.md#3-trust-boundaries-and-data-flow) and [`design`](docs/design.md) |
+| touch sessions, policy, trusted scripts, secrets or encryption | the matching section of the [`brief`](docs/project-brief.md#3-trust-boundaries-and-data-flow) and [`design`](docs/design.md) |
 | start or finish a plan | [`roadmap`](docs/roadmap.md#after-each-plan) |
 | write a plan, an audit or a reference doc | skills `wiki-plan`, `wiki-audit`, `wiki-doc`; [`wiki-conventions`](docs/wiki-conventions.md) |
 | add or change a project skill | [`wiki-conventions`](docs/wiki-conventions.md#skills): edit `.agents/skills/` only |

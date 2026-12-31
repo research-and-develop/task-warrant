@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Threat model
-updated: 2026-12-30
+updated: 2026-12-31
 scope: [security]
 related: [audit-20261228-phase-1, design, project-brief, roadmap, plan-20261228-real-clients-and-threat-model]
 ---
@@ -59,8 +59,8 @@ TaskWarrant.
 | Disturb other agents or keep a lock out, with the key of an agent | **Stopped:** [a flood](../tests/unit/daemon/daemon.test.ts) meets a limit per name, [silent connections](../tests/unit/local/pipe.test.ts) push out only each other, a lock [has no limit](../tests/unit/link/service-end.test.ts), and there is a limit on [connections](../tests/unit/daemon/visitors.test.ts) | A flood costs processor time, and a lock can take seconds to get through. A program with a shell can do [more](#by-a-neighbour-under-the-same-account) |
 | Make an agent believe that a job didn't start | **Stopped:** a lost answer is [`unknown`](../tests/unit/link/agent.test.ts) | After a restart the agent can't find out, but the operator can: `twarrant audit <plan>` [knows it](../tests/integration/audit.contract.test.ts) |
 | Find out what exists by trying | **Stopped:** a refusal [doesn't say why](../tests/unit/core/policy/decide.test.ts) | An agent sees everything it was granted; how long an answer takes was not measured |
-| Get a second run out of one plan | **Stopped:** it [starts once](../tests/unit/service/jobs.test.ts) and a permit [works once](../tests/unit/broker/broker.test.ts) | An agent can always plan again. Limits on how often come with operations that change something, phase 5 |
-| Do harm with what is allowed | **Never** fully: whoever may restart a service can do it at the worst moment | Narrow warrants, short ends, and approval for scripts in phase 5 |
+| Get a second run out of one plan | **Stopped:** it [starts once](../tests/unit/service/jobs.test.ts) and a permit [works once](../tests/unit/broker/broker.test.ts) | An agent can always plan again. Limits on how often come with scripts that change something, phase 3 |
+| Do harm with what is allowed | **Never** fully: whoever may restart a service can do it at the worst moment | Narrow warrants, short ends, and in phase 3 only scripts that the operator has read |
 | Confuse the parser: duplicate keys, broken Unicode, deep nesting, huge numbers | **Stopped:** [refused](../tests/unit/kit/json/parse.test.ts), and [answered without repeating it](../tests/fixtures/v1/mcp.json) | |
 | Fill the memory with one endless line or thousands of requests | **Stopped:** [a fixed buffer](../tests/unit/wire/lines.test.ts), [a pace and a limit on calls](../tests/unit/cli/mcp.test.ts), and at most 100 plans and jobs [per client](../tests/unit/service/jobs.test.ts) | Requests that aren't tool calls have no pace. They only cost processor time |
 | Stop reading, so that writing blocks and no time limit or lock works | **Stopped:** [it ends by itself](../tests/integration/mcp.process.test.ts) | |
@@ -72,7 +72,7 @@ TaskWarrant.
 
 | Attack | Today | What is left |
 | --- | --- | --- |
-| Read a key in the data folder, and be that agent or lock | **Not stopped.** Other accounts [can't read it](../tests/unit/local/folder.test.ts): Linux checks that; on Windows it depends on the folder, and the usual one is closed | **Never** in the simple mode. A key keeps agents apart by mistake, not by force. The protected mode of phase 4 ends it for the service's own files |
+| Read a key in the data folder, and be that agent or lock | **Not stopped.** Other accounts [can't read it](../tests/unit/local/folder.test.ts): Linux checks that; on Windows it depends on the folder, and the usual one is closed | **Never** in the simple mode. A key keeps agents apart by mistake, not by force. The protected mode of phase 5 ends it for the service's own files |
 | Make itself a key with `twarrant clients add` | It can, and **gets nothing:** a key [opens nothing](../tests/integration/sign-in.contract.test.ts) until an unlock names it, and it is shown as new | A hurried operator with `--all` |
 | Guess the password or the codes over the pipe | **Slowed:** one attempt [at a time](../tests/unit/sign-in/sign-in.test.ts), a second for each wrong one, and a growing pause for codes. Every attempt is [counted](../tests/unit/daemon/sign-in.test.ts), and the operator is told at the next sign-in | It can keep the operator from unlocking by asking all the time, never from locking |
 | Copy the file of the sign-in | [Nothing secret](../tests/unit/sign-in/sealed-file.test.ts) can be read in it without the password | It can guess as fast as Argon2id lets it. With the password it has the secret of the codes too |
@@ -83,14 +83,14 @@ TaskWarrant.
 | Hand in a passkey of its own while you add one | **Stopped** by the same ticket, and one is added only [after a sign-in on that page](../tests/unit/daemon/desk-page.test.ts) | |
 | Steer the browser, read its memory, or be an extension in it | **Not stopped.** It sees the password. A passkey takes your finger each time | **Never:** the browser is yours, and so is everything in it |
 | Take the port of the page | **Stopped** while the service runs: [both addresses](../tests/unit/page/listen.test.ts) are held, or there is none and the service says so | Before the service starts, or once it has been stopped, a false page can wait there |
-| Learn from the log that a code was wrong, and so that the password was right | **Not stopped.** The operator needs that line more | The protected mode of phase 4 closes the log |
-| Read, change or delete the audit log | **Not stopped.** A changed file is [noticed only if it makes no sense](../tests/unit/audit/file.test.ts) | **Never** in the simple mode. It tells an agent with a shell which targets exist and why it was refused. The protected mode of phase 4 takes the file out of its reach |
+| Learn from the log that a code was wrong, and so that the password was right | **Not stopped.** The operator needs that line more | The protected mode of phase 5 closes the log |
+| Read, change or delete the audit log | **Not stopped.** A changed file is [noticed only if it makes no sense](../tests/unit/audit/file.test.ts) | **Never** in the simple mode. It tells an agent with a shell which targets exist and why it was refused. The protected mode of phase 5 takes the file out of its reach |
 | Bury a notice, or keep it from you | Refusals of many agents [become one line](../tests/unit/notices/watch.test.ts), and so does [a list](../tests/unit/notices/what.test.ts) | **Not stopped:** it can close the window, or change the log. `twarrant unlock` counts again what is in there |
 | Hold the audit log so that nothing can be written | No job starts, a lock [works at once](../tests/unit/daemon/log.test.ts), and the gap is recorded | **Never** in the simple mode |
 | Take the place of the service and wait for agents | **Stopped** for whoever doesn't have the key: [nothing is sent](../tests/unit/local/pipe.test.ts) before the service has proven itself, a certificate counts for nothing, also when another account does it | The name can be taken, and then the service says that it can't start |
 | Keep `twarrant lock` out by opening the pipe thousands of times, from many processes | **Not stopped** on Windows: with 4,800 at once a lock gave up after half a minute, and said so. With 800 it took up to 13 seconds (tried on 2026-12-30) | **Never** in the simple mode, because the same program could end the service. Ctrl+C in the window of `twarrantd` locks without the pipe |
 | Stop or suspend the service | **Not stopped.** Agents then [get no answer](../tests/unit/link/agent.test.ts), and nothing new starts | **Never** in the simple mode |
-| Change our files, or read our memory | **Not stopped** | **Never** in the [simple mode](design.md#local-vault): programs of one account aren't separated. The protected mode of phase 4 keeps the service and the vault out of reach |
+| Change our files, or read our memory | **Not stopped** | **Never** in the [simple mode](design.md#local-vault): programs of one account aren't separated. The protected mode of phase 5 keeps the service and the vault out of reach |
 | Go around TaskWarrant with credentials lying elsewhere, such as an SSH key in the home folder | **Not stopped** | **Never:** we can only guard what is given to us. Take such keys away from the agent's machine |
 | Read tokens that a client leaves in our environment (Claude Code 2.1.358 does) | We [never pass them on](../tests/integration/mcp.process.test.ts), but they are in our process | Whoever can read our environment can read the client's too |
 
@@ -128,7 +128,7 @@ TaskWarrant.
 | --- | --- | --- |
 | Text that changes what the terminal shows | **Stopped:** [control characters are shown, not sent](../tests/fixtures/v1/cli.json) | |
 | An unlock that nobody notices | The next one [says when the last was, and with which factor](../tests/integration/notices.contract.test.ts), and an [open window](../tests/unit/notices/watch.test.ts) tells it at once | Whoever doesn't look sees nothing |
-| A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything. Approvals come in phase 5 |
+| A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything. That will count for scripts too, from phase 3 on |
 | Look over the shoulder, or into what the terminal keeps | The password [is never shown](../tests/integration/sign-in.contract.test.ts), only stars [until Enter](../tests/unit/cli/terminal.test.ts). Secret and recovery codes are on a second screen, which most terminals don't keep | Whoever films the screen during the setup, or counts the stars |
 | Use a code again | **Stopped:** [once](../tests/unit/sign-in/sign-in.test.ts), also after a restart, and with a clock that was set back | An old copy of the file, put back before a start, revives a recovery code. It takes the password too |
 | Steal a session | **Stopped:** a sign-in [is no token](../tests/unit/sign-in/sign-in.test.ts), and [ends](../tests/unit/sign-in/sign-in.test.ts) with its connection, a lock or two minutes | |
@@ -139,8 +139,8 @@ TaskWarrant.
 The agent's side, with the tools and the protocol, is a process of its own. Service and
 broker still share one. The border between those two stops our own mistakes; it is **no protection against hostile code** in that process.
 A [permit](design.md#how-a-request-is-decided), for example, can't be forged from
-outside, but could be by code beside it. No untrusted code runs there: scripts come with
-phase 3, in isolation of their own.
+outside, but could be by code beside it. No script runs there: they come with
+phase 3, in processes of their own, and only once the operator has [trusted](design.md#scripts-and-server-notes) them.
 
 ## Keeping this up to date
 

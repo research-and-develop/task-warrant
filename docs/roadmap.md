@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Roadmap
-updated: 2026-12-30
+updated: 2026-12-31
 scope: [planning]
 related: [project-brief, design, plan-20261228-contract-and-decisions, plan-20261228-service-and-fake-broker]
 ---
@@ -19,13 +19,17 @@ agreed to the split of phase 1 and to the review rule on 2026-12-28.
 | 0 | Review and scaffold | conventions decided, every check green | complete |
 | 1 | Demonstration with synthetic data | a real MCP client gets one disk report; locked, unauthorized and cancelled jobs are tested | complete |
 | 2 | Operator controls: [sign-in](design.md#sign-in) in the terminal and on a local page, lock, audit log | wrong origin, replay, missing factor, expired session and cross-client access all fail | |
-| 3 | Isolated execution of scripts | two languages can request the same operation; other hosts, files and networks are out of reach | |
-| 4 | First live, read-only target | transport, identity, isolation and cleanup verified; [two decisions](design.md#open-decisions) made | |
-| 5 | Approved secret injection | every change to an approved script is detected | |
+| 3 | [Trusted scripts](design.md#scripts-and-server-notes), with made-up secrets | only trusted bytes run, every change is detected, a lock stops all that a script started, a made-up secret doesn't show up in output or log | |
+| 4 | The first real server | the [local vault](design.md#local-vault); SSH with a key that the script can use; the identity of the server is verified; a script studies it; [two decisions](design.md#open-decisions) made | |
+| 5 | The [protected mode](design.md#local-vault) | service, vault and running scripts are out of reach for programs of the operator's account | |
 | 6 | Distribution | install, upgrade, rollback, restore and revocation tested | |
 
-**The MVP is phases 1 to 4** (owner, 2026-12-28): agents run operations and scripts of
-their own, in isolation, against a real server, with credentials from a local vault.
+**The MVP is phases 1 to 4** (owner, 2026-12-28): agents run scripts that the operator trusts,
+against a real server, with credentials from a local vault.
+
+**Changed on 2026-12-31** (owner): phase 3 was isolation for scripts that nobody had read, and phase 5 the injection
+of secrets. Trusted scripts with injected secrets are the core now, so the injection moved to phases 3
+and 4, and phase 5 became the protected mode. Older reviews below use the old phases.
 
 ## Plans
 
@@ -68,9 +72,7 @@ Proposed places: the port for operator channels came with phase 2. Telegram is o
 adapter, once the vault of phase 4 can keep its token. The
 [local vault](design.md#local-vault) and the end of a secret come with the first
 real target in phase 4, its backup next, and sharing after that. Phase 4 starts
-with a trial of the protected mode on Windows. Of the
-[levels](design.md#scripts-and-server-notes), `look` comes with phase 4, `operate`
-with the approved scripts of phase 5, and `full` after that, in a plan of its own.
+with a trial of the protected mode on Windows, which phase 5 then builds.
 
 ## After each plan
 
