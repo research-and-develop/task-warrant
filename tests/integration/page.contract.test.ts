@@ -123,7 +123,7 @@ describe('page contract v1', { concurrency: 3 }, () => {
     assert.match(twarrant('status').stdout, /session +open/);
     const listed = person.runs('second-factor');
     await signsIn(tab, person, await person.asksForPage(listed), 'passkey');
-    assert.match(await done(listed), /App +yes\nPasskeys +laptop +added [^\n]+\nRecovery codes +8 left/);
+    assert.match(await done(listed), /App +yes\s+Passkeys +laptop +added [^\n]+\s+Recovery codes +8 left/);
     const removed = person.runs('second-factor', 'remove', 'app');
     await signsIn(tab, person, await person.asksForPage(removed), 'passkey');
     await removed.shows('This change locks');

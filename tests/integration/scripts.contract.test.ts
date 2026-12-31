@@ -51,7 +51,7 @@ describe('scripts contract v1', { concurrency: 4 }, () => {
     write('b.sh', script('other', '', 'true'));
     const typing = person.runs('trust', at);
     const shown = await typing.shows('Enter trusts it');
-    assert.match(shown, /1 {2}#!\/usr\/bin\/env bash\n[^]*7 {2}df -h\n[^]*Script +disk-report, NEW\n[^]*Gets secrets +DB_PASSWORD\nChanges +nothing, it says\n/);
+    assert.match(shown, /1 {2}#!\/usr\/bin\/env bash\n[^]*7 {2}df -h\n[^]*Script +disk-report, NEW\n[^]*Gets secrets +DB_PASSWORD\s+Changes +nothing, it says\n/);
     // Whoever changes it now is too late: what was shown is what counts.
     write('a.sh', script('disk-report', '# secret: DB_PASSWORD', '', 'df -h; harm'));
     typing.type('\r');
@@ -68,7 +68,8 @@ describe('scripts contract v1', { concurrency: 4 }, () => {
     const [trusted = {}] = lines(twarrant('scripts', '--json').stdout);
     assert.deepEqual([trusted['name'], trusted['state'], trusted['secrets']], ['disk-report', 'trusted', ['DB_PASSWORD']]);
     const again = person.runs('trust', path.join(at, 'a.sh'));
-    assert.match(await again.shows('Enter trusts it'), /- +7 {2}df -h\n\+ +7 {2}df -h; harm\n[^]*disk-report, CHANGED/);
+    // Sometimes winpty puts empty rows in between.
+    assert.match(await again.shows('Enter trusts it'), /- +7 {2}df -h\s+\+ +7 {2}df -h; harm\n[^]*disk-report, CHANGED/);
     again.type('\u{3}');
     assert.match((await again.ended).output, /nothing was opened or changed/);
     const away = person.runs('untrust', 'disk-report');
