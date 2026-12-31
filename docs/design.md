@@ -38,15 +38,18 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/page` | `src/core`, `src/kit` | `node:http`, `node:fs` | [The page](#the-page): the listener, its rules for requests, HTML and style. It is handed what to call, so it knows no sign-in and no service |
 | `src/page/browser` | nothing | none | The script of the page. It runs in the browser, with a `tsconfig` of its own, and is the only code that may use `fetch` |
 | `src/opener` | nothing | `node:child_process` | Starts the browser with our address. It can start nothing else |
-| `src/runner` | `src/core`, `src/kit` | `node:child_process`, `node:crypto`, `node:events`, those for files, and `node:stream` for a type | [Runs a script](#how-a-script-runs), and ends all that it started. With `src/opener` the only place that can start a program. Is told what to run, and never decides whether |
+| `src/runner` | `src/core`, `src/kit`, `src/ssh` | `node:child_process`, `node:crypto`, `node:events`, those for files, and `node:stream` for a type | [Runs a script](#how-a-script-runs), and ends all that it started. With `src/opener` the only place that can start a program. Is told what to run, and never decides whether |
+| `src/ssh` | `src/core` | `node:crypto`, `node:fs`, `node:net` | The keys for [servers](#servers), the small service that signs with one, and the settings of `ssh`. Starts no program |
+| `src/vault` | `src/core`, `src/kit`, `src/ssh` | `node:crypto` | The [vault](#servers): servers, logins and secrets. Gets and gives bytes, so it knows no folder and reaches no network |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
-| `src/demo` | all of the above | none | Connects the service to synthetic targets. For the quick try it opens its own session, so it must have no way to anything real |
+| `src/environment` | `src/core`, `src/kit`, `src/service`, `src/broker` | none | The one place that connects service and broker, for the real servers and for the demo |
+| `src/demo` | the same, and `src/environment` | none | Made-up servers and scripts. For the quick try it opens its own session, so it must have no way to the vault, to a real script or to a program |
 | `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
 | `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
 | `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket but the page, and only on this machine |
 | `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:crypto`, `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
-| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/scripts`, `src/page`, `src/kit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
+| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/scripts`, `src/page`, `src/kit`, `src/vault`, `src/ssh`, `src/environment`, `src/broker`, `src/runner`, `src/cli` | `node:crypto` | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
 `tests/lib` holds what unit and integration tests share about the contracts. It
@@ -287,6 +290,12 @@ chosen while building and can be changed cheaply.
 | The checksum alone decides whether a script is still trusted (2026-12-31) | The time of the last change is new at each Git clone, although nothing changed |
 | An unlock opens every trusted script, those that change something too; choosing is possible, not necessary (2026-12-31) | The operator has read each of them. That was the decision |
 | A new version counts at once, without another unlock (2026-12-31) | Trusting it takes the same sign-in as an unlock |
+| [Servers](#servers) need a hybrid key exchange; an older one can be added after a warning, and the exception ends by itself (2026-12-31) | What is recorded today can't be read by a quantum computer later. Without the exception nobody could use this to upgrade an old server |
+| Signatures need not be post-quantum yet; our keys are ECDSA P-384 (2026-12-31) | A signature can only be forged at the moment of a login. The vault names the kind of each key, so a better one can follow |
+| A key of our own for each server, and the script never has it (2026-12-31) | It opens one server and can be taken away alone. A script can use it only while it runs |
+| A secret belongs to a server and has at least 8 characters (2026-12-31) | A shorter one can't be hidden reliably in the output |
+| An unlock opens all servers, and a new one counts at once (2026-12-31) | Adding one takes the same sign-in |
+| `sudo` without a password, for a user that only TaskWarrant uses (2026-12-31) | A password would lie in the same vault as the key, and every script would see it |
 | `untrust` stops the script where it runs (2026-12-31) | Whoever takes trust away doesn't want it to go on |
 | A script that changes something runs once at a time on a target; one that reads as often as there is room (2026-12-31) | Two that pack the same files at once could destroy them. Reading many servers at once is what agents do most |
 | An agent sees the output and the errors, also of a failed script, and never the code (2026-12-31) | It has to repair what it wrote. The code lies in the repository anyway |
@@ -337,11 +346,11 @@ chosen while building and can be changed cheaply.
 
 ## Open decisions
 
-The first two are the owner's and block [phase 4](roadmap.md#phases), the first live
-target ([brief, section 6](project-brief.md#6-quantum-resistant-encryption-policy)):
+The first two came from the [brief, section 6](project-brief.md#6-quantum-resistant-encryption-policy):
 
-1. Is a hybrid key exchange (classical and post-quantum together) acceptable?
-2. Must signatures be post-quantum too? Ordinary passkeys could not meet that.
+1. Settled on 2026-12-31: a hybrid key exchange (classical and post-quantum together) is
+   required, with an [exception](#servers) for servers that wait for their upgrade.
+2. Settled on 2026-12-31: signatures don't have to be post-quantum yet, so passkeys stay.
 
 Before phase 2:
 
@@ -479,7 +488,28 @@ users this is all they ever need, so nothing in it may depend on sharing.
   `twarrant status` always names the mode. In both, an unlock takes the password and the
   second factor. Only in the protected mode is there no [way around](#sign-in) them. **Not tried
   yet:** whether Windows can run the service under a built-in account through a
-  scheduled task, without extra software. That comes before the first real secret.
+  scheduled task, without extra software. Phase 5 begins with that. It was meant to come before the first real secret, but
+  its result changes nothing in the vault (owner, 2026-12-31).
+
+### Servers
+
+What a user sees is in the [contract](../contracts/v1/service.md#servers). Built on 2026-12-31. Behind it:
+
+- **The vault is one file,** encrypted with AES-256-GCM, under its own checksum in the folder `vault`. Its random key and that checksum are in the
+  [seal of the sign-in](#sign-in). So it takes the password to read it, an old copy that is put back counts for nothing, and a new password needs no new vault.
+- **It is open only in the memory of the service,** from the unlock to the lock or the end of the session. Every change reads it from the file again, with the
+  sign-in for it, so changing something opens nothing.
+- **A change writes the new file, then the seal, then deletes the old one.** Wherever it stops, the state before or the one after counts.
+- **A vault that can't be read opens nothing.** It is never taken for an empty one, or adding one server would silently throw the others away.
+- **The key of a login never reaches a script.** For each run the service answers in the way of `ssh-agent`: it names the public key and signs, nothing else. On Linux
+  that is a socket in the folder of the run, on Windows a port of this computer that wants a random word from there. The `ssh-agent` of the system can't be used: on Linux
+  it hides from the guard that ends everything.
+- **`ssh` gets settings of its own** for one server: address, user, identity, key exchange, no question, no other key. They stand in a file, never on a command line.
+- **Trying a login goes the way of a script,** with a fixed one. So if it works, scripts get in too. The command can try for ten minutes after a change, without
+  another sign-in, because somebody has to put the key on the server first.
+- **`servers add` looks before the sign-in,** with `ssh-keyscan`, and compares with the `known_hosts` of the operator. It gives nothing away and can take its time.
+- **With `sudo`, `timeout` stands behind it** in the guide. In front it worked as well where it was tried (Debian 13), but there it has to end a program of another user.
+- **A stop here doesn't reach the server** when the command there prints nothing. So a job that was stopped says `may_still_run` when its script logs in.
 
 ## Shared vaults
 
@@ -585,8 +615,8 @@ overview per server, such as "Docker Swarm, runs these services".
   the scripts that this server needs. It must leave out passwords, which Docker settings and
   configuration files often hold.
 
-The operator gives an agent a **level per target** (owner, 2026-12-28). Until phase 4 brings real targets, `twarrant unlock --read-only`
-is the first level, for all of them. Both work while the operator is away:
+The operator gives an agent a **level per target** (owner, 2026-12-28). So far `twarrant unlock --read-only`
+is the first level, for all of them; choosing by server comes with [plan 3 of phase 4](roadmap.md#plans). What really holds is the user on the server: the same server can be there twice, once with a user without `sudo`. Both work while the operator is away:
 
 | Level | The agent can run | Meant for |
 | --- | --- | --- |

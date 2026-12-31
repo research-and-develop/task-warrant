@@ -9,8 +9,8 @@ related: [audit-20261228-phase-1, design, project-brief, roadmap, plan-20261228-
 # Threat model
 
 What can go wrong when an agent works through TaskWarrant, what stops it today, and
-what doesn't yet. It describes the code as it is: **agents run real scripts on the operator's computer, with
-made-up secrets. It holds no credential and reaches no server by itself.**
+what doesn't yet. It describes the code as it is: **agents run trusted scripts on real servers. The service keeps the logins and
+secrets for them, encrypted while it is locked.**
 
 Three rules keep this page honest:
 
@@ -26,7 +26,8 @@ Three rules keep this page honest:
 3. **The operator's decision:** nobody else opens a session, widens a warrant or
    undoes a lock.
 4. **The record:** afterwards the operator can see what was done and what was refused.
-5. **The sign-in:** the password, the secret of the codes, the recovery codes, and which passkeys count.
+5. **The vault:** addresses, logins and secrets of the servers.
+6. **The sign-in:** the password, the secret of the codes, the recovery codes, and which passkeys count.
 
 ## Who attacks
 
@@ -79,7 +80,9 @@ TaskWarrant.
 | Make itself a key with `twarrant clients add` | It can, and **gets nothing:** a key [opens nothing](../tests/integration/sign-in.contract.test.ts) until an unlock names it, and it is shown as new | A hurried operator with `--all` |
 | Guess the password or the codes over the pipe | **Slowed:** one attempt [at a time](../tests/unit/sign-in/sign-in.test.ts), a second for each wrong one, and a growing pause for codes. Every attempt is [counted](../tests/unit/daemon/sign-in.test.ts), and the operator is told at the next sign-in | It can keep the operator from unlocking by asking all the time, never from locking |
 | Copy the file of the sign-in | [Nothing secret](../tests/unit/sign-in/sealed-file.test.ts) can be read in it without the password | It can guess as fast as Argon2id lets it. With the password it has the secret of the codes too |
-| Replace the file of the sign-in by one of its own, unlock, and put the old one back | **Not stopped.** The log shows a setup, unless it changes that too | **Never** in the simple mode. Once there is a vault, its key is in that file, so a new one doesn't open it |
+| Replace the file of the sign-in by one of its own, and unlock | It opens **no server:** the key of the vault is [in the seal](../tests/unit/sign-in/sealed-file.test.ts) of the old file. The log shows a setup, unless it changes that too | **Never** in the simple mode |
+| Copy the vault, put an old one back, or damage it | **Stopped:** [useless](../tests/unit/vault/vault.test.ts) without the password, an old one doesn't fit the seal, and with a damaged one [nothing opens](../tests/unit/daemon/server-desk.test.ts) | It can delete it. The originals belong in your password manager, until there is a backup |
+| List the servers while it is unlocked | It sees names, addresses, users and the names of secrets, [never a value or a key](../tests/unit/daemon/servers.test.ts) | On purpose: agents see the names anyway, and the rest stands in most `~/.ssh` folders |
 | Stop the service, wait in its place with the operator's key, and take the password and a code from the real `twarrant unlock` | **Not stopped,** and neither is a false prompt | **Never** in the simple mode |
 | Begin a sign-in of its own and open the page for you | To change the password or the second factor: **stopped,** the page wants [two words](../tests/unit/sign-in/page-attempt.test.ts) that only its own terminal got, and [doesn't show them](../tests/integration/page.contract.test.ts). For an unlock: **not stopped,** only shown, by other words than yours | If you sign in there for an unlock, it can unlock, and a notice tells of it. It can also show you its words in a false terminal. **Never sign in on a page that you didn't just open yourself** |
 | Answer for you while you are at the page | **Stopped:** everything needs [the ticket](../tests/unit/sign-in/page-attempt.test.ts), which only [the link of your terminal](../tests/integration/page.contract.test.ts) gives, once | It can read the link where programs are listed, and be faster: then your page says that the link was used. Or it begins sign-ins of its own, which end yours. Then type into the terminal |
@@ -99,7 +102,7 @@ TaskWarrant.
 
 ### By a script, or whoever can change one
 
-All of them ran on the operator's computer, with made-up secrets, when this was written.
+Each runs on the operator's computer. One with `login: ssh` also gets into the server that it was started for.
 
 | Attack | Today | What is left |
 | --- | --- | --- |
@@ -115,6 +118,10 @@ All of them ran on the operator's computer, with made-up secrets, when this was 
 | Go on in the background after a stop, or after the service was killed | **Stopped:** [everything that it started ends](../tests/unit/runner/run.test.ts), on Windows and Linux. Where that isn't possible, nothing starts | What another program starts for it: `docker run -d`, a scheduled task, a service of the system. On Linux also a process that makes its own session and empties its environment, one that starts itself again without a pause, and one of another account, as with `sudo`. One that hides its environment, such as `ssh-agent`, goes on, but [that is told](../tests/unit/runner/run.test.ts) |
 | Read a secret in what a script printed | **Stopped:** [hidden](../tests/unit/kit/hide/hide.test.ts) as it is, in Base64, JSON, web addresses and `bash -x`, before anything is shortened | A secret that was changed in another way, such as printed backwards |
 | Get at the logins of the operator through a script | It gets [none of their variables and an empty home](../tests/unit/runner/gets.test.ts) | A script that names their folder or `/usr/bin/ssh` can use them, and so can a program of Windows, its own `ssh` included, with what Windows keeps for the account. Your reading is the protection |
+| Take the key of the login | **Stopped:** it is [in no file, variable or output](../tests/unit/runner/login.test.ts), and the way to have something signed ends with the script | While it runs, it can log in to this server as often as it likes. A program of the account that finds that way in the folder can too, as long as the script runs |
+| Go to another server than the one it was started for | It has only [the key, the address](../tests/unit/runner/login.test.ts) and the secrets of that one | What that server itself can reach |
+| Do more on the server than it says | **Not stopped:** it may do what its user may. With the user of `--new-user` that is everything | Use one without `sudo` where agents only look. The same server can be there twice |
+| Go on, on the server, after a stop here | **Not stopped** for a command that prints nothing. The agent is told that [something may still run](../tests/unit/core/scripts/running.test.ts) | The guide puts `timeout` before such commands |
 | Fill the memory with output | **Stopped:** [at 1 MiB](../tests/unit/runner/run.test.ts) | Memory, processor and disk that it uses itself have no limit |
 
 ### By a web page
@@ -133,6 +140,9 @@ All of them ran on the operator's computer, with made-up secrets, when this was 
 | --- | --- | --- |
 | Break the connection with special characters | **Stopped:** the largest answer [gets through](../tests/unit/link/agent.test.ts), 32 at once too | |
 | Hide a credential in what a script prints | The secrets of that script are [hidden](../tests/unit/kit/hide/hide.test.ts), and the text of an error of ours [is dropped](../tests/unit/broker/broker.test.ts) | **Not stopped:** any other password, such as one in a settings file that the script shows. `twarrant trust` reminds you that agents see all that it prints |
+| Stand between here and the server, or in its place | **Stopped:** the [identity that you confirmed](../tests/unit/runner/login.test.ts) must fit, or nothing is sent. A new one takes [your sign-in and a look](../tests/unit/daemon/servers.test.ts) | **Not stopped** if you confirm a false one unseen when you add the server. It is compared with what your own `ssh` knows |
+| Record what goes over the network, to read it one day | **Stopped:** the key exchange is [hybrid, or there is none](../tests/unit/runner/login.test.ts) | **Not stopped** for a server marked `OLD ENCRYPTION`. Change its secrets after the upgrade |
+| Use a flaw in `ssh` itself | | **Not stopped.** Keep it up to date: OpenSSH 10.7 of December 2026 closes many, and Git for Windows brings its own |
 | Put orders for the agent into the output | **Not stopped.** The tools call it data, not instructions | An agent may still obey it. That is why the warrant has to hold, and not the agent |
 | Never answer | **Stopped:** [a time limit](../tests/unit/service/jobs.test.ts), and a lock [doesn't wait](../tests/unit/service/sessions.test.ts). A script that doesn't end [keeps its place](../tests/unit/service/sessions.test.ts) among the running jobs of its client, also in later sessions | `twarrant status` shows how many never confirmed since the service began; `twarrant audit --unconfirmed` [which ones](../tests/integration/audit.contract.test.ts) |
 
@@ -153,9 +163,11 @@ All of them ran on the operator's computer, with made-up secrets, when this was 
 | An unlock that nobody notices | The next one [says when the last was, and with which factor](../tests/integration/notices.contract.test.ts), and an [open window](../tests/unit/notices/watch.test.ts) tells it at once | Whoever doesn't look sees nothing |
 | A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything, scripts included |
 | Look over the shoulder, or into what the terminal keeps | The password [is never shown](../tests/integration/sign-in.contract.test.ts), only stars [until Enter](../tests/unit/cli/terminal.test.ts). Secret and recovery codes are on a second screen, which most terminals don't keep | Whoever films the screen during the setup, or counts the stars |
+| Get a secret out through a log, a notice, an error or the terminal | **Stopped:** [names only](../tests/unit/daemon/servers.test.ts), and no command shows a value again | |
+| An address, a user or a name that `ssh` or a shell takes for something else | **Stopped:** [only signs that mean nothing there](../tests/unit/core/servers/server.test.ts), checked by the service too | |
 | Use a code again | **Stopped:** [once](../tests/unit/sign-in/sign-in.test.ts), also after a restart, and with a clock that was set back | An old copy of the file, put back before a start, revives a recovery code. It takes the password too |
 | Steal a session | **Stopped:** a sign-in [is no token](../tests/unit/sign-in/sign-in.test.ts), and [ends](../tests/unit/sign-in/sign-in.test.ts) with its connection, a lock or two minutes | |
-| Lock the operator out for good | An interrupted change [costs nothing](../tests/unit/sign-in/changes.test.ts) | A lost password, or a lost phone together with all recovery codes. Then only a new setup helps |
+| Lock the operator out for good | An interrupted change [costs nothing](../tests/unit/sign-in/changes.test.ts) | A lost password, or a lost phone together with all recovery codes. Then only a new setup helps, and **the secrets are lost** |
 
 ## Inside one process
 

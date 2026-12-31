@@ -1,7 +1,7 @@
 ---
 type: plan
 title: The first real server
-status: active
+status: complete
 created: 2026-12-31
 updated: 2026-12-31
 scope: [servers, vault, secrets, ssh, security]
@@ -143,36 +143,36 @@ What an attacker controls: every call of an agent, what a server sends, the netw
 
 ## Tasks
 
-- [ ] **1. The login without the key,** first, because everything else rests on it
+- [x] **1. The login without the key,** first, because everything else rests on it
   - Files: new `src/ssh/` (key, key service, settings), `src/runner/`, `src/core/scripts/header.ts`, `contracts/v1/scripts.md`
   - Do: the key `login` in the first lines; the attribute on Windows through the helper that is there already; `scp` and `sftp` too
   - Proof: against a throwaway server the five trials above, from Bash, Python and Node; 32 at once; the key is in no file, no environment and no output.
     Where a computer has no such server, `ssh-keygen -Y sign` proves the key service. A test that was left out says so, and on GitHub's Linux it may not be
-- [ ] **2. The vault**
+- [x] **2. The vault**
   - Files: new `src/vault/`, `src/sign-in/sealed-file.ts`, `src/local/`
   - Proof: interrupted at each step; an old, a damaged, a foreign and a later one; a sign-in file without servers can still be read by the TaskWarrant of today
-- [ ] **3. The service opens and closes it**
+- [x] **3. The service opens and closes it**
   - Files: `src/daemon/`, `src/service/`, `src/demo/`, `src/core/policy/`
   - Do: targets from the vault instead of the two names; `twarrantd` without an option; the demo of `twarrant mcp` stays as it is, and can't reach the vault (guard)
   - Proof: nothing readable after a lock, the end of a session and a restart; a server that is added, changed or removed while a job runs
-- [ ] **4. `twarrant servers`**
+- [x] **4. `twarrant servers`**
   - Files: `src/cli/commands/servers.ts`, `src/daemon/`, `src/link/`, `contracts/v1/service.md`
   - Do: also the block for a user of its own. It changes nothing when it is pasted twice, and checks the file for sudo before it counts
   - Proof: in a real terminal: known, unknown and changed identity, no answer, server too old, and the same one after its upgrade, line not there yet, Ctrl+C at each question
-- [ ] **5. `twarrant secrets`,** and what is still missing
+- [x] **5. `twarrant secrets`,** and what is still missing
   - Files: `src/cli/commands/secrets.ts`, `trust.ts`, `unlock.ts`, `src/mcp/tools.ts`
   - Do: `trust`, `unlock` and the answer for the agent name the missing secret, with the command for you
   - Proof: too short, too long, pasted with several lines, several servers at once
-- [ ] **6. The guide:** how a script logs in, `timeout`, how to hand a password to the server without a command line, sudo with and without one, what exit code 255 means
+- [x] **6. The guide:** how a script logs in, `timeout`, how to hand a password to the server without a command line, sudo with and without one, what exit code 255 means
   - Files: `src/cli/guide.ts`
   - Proof: its examples run against the throwaway server. `sudo` in a container that is thrown away, also what `timeout` does to a command of root
-- [ ] **7. Log and notices:** servers and secrets that came, changed or went, by name
+- [x] **7. Log and notices:** servers and secrets that came, changed or went, by name
   - Files: `src/audit/`, `src/core/journal/`, `src/notices/`, `contracts/v1/audit.md`, `contracts/v1/notices.md`
   - Proof: logs of all earlier versions are still read
-- [ ] **8. Real clients** with the throwaway server and your quota: Claude Code and Codex each write a script that logs in, told no more than "use TaskWarrant"
-- [ ] **9. Your first server.** You add it yourself, on your PC. I see neither the address nor a secret, and connect to nothing. We start with a script that only reads
-- [ ] **Docs:** design with decisions 1 and 2, threat model with the table above, README, `AGENTS.md`
-- [ ] **Roadmap review**
+- [x] **8. Real clients** with the throwaway server and your quota: Claude Code and Codex each write a script that logs in, told no more than "use TaskWarrant"
+- [x] **9. Your first server.** Handed over: you add it yourself, on your PC. I see neither the address nor a secret, and connect to nothing. We start with a script that only reads
+- [x] **Docs:** design with decisions 1 and 2, threat model with the table above, README, `AGENTS.md`
+- [x] **Roadmap review**
 
 ## Not in this plan
 
@@ -187,6 +187,20 @@ What an attacker controls: every call of an agent, what a server sends, the netw
 
 ## Changes while building
 
+All on 2026-12-31:
+
+- **The demo no longer connects service and broker.** That is `src/environment` now, for the real servers and the demo alike, so the demo has no way to the vault (guard: `layering`).
+- **A script is listed also when no server has all it needs,** with empty `targets`, and the tools say what the user has to do. Otherwise an agent would not know why its script is missing.
+- **`servers add` looks before the sign-in,** so nobody has to hurry while they compare the identity. `change` needs the sign-in first, because only the vault knows the old one.
+- **The login can be tried for ten minutes after the change,** without another sign-in: the line has to get onto the server first.
+- **If your own `ssh` has another identity on record, Enter isn't enough:** `yes` has to be typed.
+- **`timeout` works in front of `sudo` too,** at least on Debian 13. The guide puts it behind anyway.
+- **The two-hundred-servers limit is only a number so far:** nobody has tried `servers` with that many.
+
+What was tried by hand on 2026-12-31: the block for a new user, twice, in a container with Debian 13, with logins, `sudo` with and without a password, and `timeout` on both sides of it. Claude Code 2.1.358 and
+Codex 0.180.0 each wrote a script that logs in, with `timeout` at the right place and no secret on a command line, told only "use TaskWarrant". **Not tried:** a server
+on the internet, one older than OpenSSH 8.9 other than our own imitation, and distributions besides Debian.
+
 ## Review notes
 
 - **Round 1, all angles:** the key as a file or variable would have been in reach of every script, hence the key service. The `ssh-agent` of the system can't be used: on Linux it hides from
@@ -196,5 +210,4 @@ What an attacker controls: every call of an agent, what a server sends, the netw
 - **Round 3:** nothing new.
 - **Round 4, after the questions of the owner:** without an exception nobody could have used this to upgrade an old server. Sudo was missing altogether. A `timeout` in front of `sudo` may not be able to end
   a command of root, so it probably has to stand behind it.
-- **Not tried yet:** all of sudo, a login from Python on Windows, `scp` and `sftp`, more than 8 logins at once, and whether GitHub's Windows has an SSH server for the tests. Task 1 begins with these.
 - **Verdict:** ready; the owner confirmed all fourteen decisions on 2026-12-31

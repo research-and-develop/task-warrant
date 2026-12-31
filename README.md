@@ -4,11 +4,11 @@
 
 TaskWarrant lets an AI agent write reusable scripts and run them within limits a person sets. You read a script once and trust
 it. A **warrant** is a time-limited grant to run trusted scripts on named targets, and a service checks it on
-every call and gives the script its secrets. The agent never sees them.
+every call and gives the script the login and the secrets of that server. The agent never sees them.
 
-**Status: early.** AI agents can connect over MCP and run the scripts that you trust. You decide with a password and a code who may work and how
-long, lock everything, and look up later what each agent did. **So far the scripts run on your own computer, and their secrets are
-made up:** there is no vault and no server yet. Do not use it to protect anything.
+**Status: early.** AI agents can connect over MCP and run the scripts that you trust, on your servers too. You decide with a password and a code who may work and how
+long, lock everything, and look up later what each agent did. Logins and secrets are encrypted. **Not finished yet:** there is no backup of them, so keep
+the originals in your password manager, and [a program under your own account](docs/threat-model.md#by-a-neighbour-under-the-same-account) that sets out to get them can, while it is unlocked.
 
 ## Try it
 
@@ -27,7 +27,7 @@ Give each agent a key, then start the service in a terminal of its own and leave
 ```sh
 node dist/cli/index.js clients add claude
 node dist/cli/index.js clients add codex
-node dist/daemon/index.js --environment demo
+node dist/daemon/index.js
 ```
 
 `clients add` prints the command that connects that agent. Copy it into another terminal,
@@ -80,8 +80,25 @@ node dist/cli/index.js try disk-report
 `scripts` checks them, `trust` shows them to you and asks, and `try` shows what an agent will get. Every change of a script needs `trust` again, and then
 counts at once.
 
-Now ask an agent to run `disk-report` on `web-01`. That and `db-01` are only names so far: **the script really runs, on your
-computer,** so one that deletes files deletes them there. An unlock opens every trusted script. For less than that there is `unlock --read-only`, and
+### Servers
+
+Scripts run **on your computer**. To let them work on a server, add it. For scripts that need none, a name is enough:
+
+```sh
+node dist/cli/index.js servers add web-01 deploy@203.0.113.5
+node dist/cli/index.js servers add this-pc
+```
+
+The first shows which server answers there, makes a key only for it, gives you one line to paste on the server, and tries the login. With `--new-user` it gives you a
+block that makes a user of its own there, with `sudo`. A script that says `# login: ssh` then gets in with `ssh "$TWARRANT_TARGET"`, and never sees the key.
+
+If a script asks for a secret, such as `DB_PASSWORD`, set it for the servers it runs on. You type the value, hidden:
+
+```sh
+node dist/cli/index.js secrets set DB_PASSWORD web-01
+```
+
+Now unlock, and ask an agent to run `disk-report` on `this-pc`. An unlock opens every trusted script. For less than that there is `unlock --read-only`, and
 `unlock --only disk-report`.
 
 Meanwhile, from any terminal:

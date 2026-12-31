@@ -9,8 +9,8 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| active | [The first real server](plans/202612/plan-20261231-first-real-server.md) | servers, vault, secrets, ssh, security | 2026-12-31 |
 | complete | [Agents run scripts](plans/202612/plan-20261231-agents-run-scripts.md) | scripts, agents, warrants, mcp, security | 2026-12-31 |
+| complete | [The first real server](plans/202612/plan-20261231-first-real-server.md) | servers, vault, secrets, ssh, security | 2026-12-31 |
 | complete | [Run a script](plans/202612/plan-20261231-run-a-script.md) | scripts, running, secrets, security | 2026-12-31 |
 | complete | [Trust a script](plans/202612/plan-20261231-trust-a-script.md) | scripts, trust, cli, sign-in, security | 2026-12-31 |
 | complete | [Notices](plans/202612/plan-20261230-notices.md) | notices, audit, cli, security | 2026-12-30 |

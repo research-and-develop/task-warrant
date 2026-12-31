@@ -5,9 +5,9 @@ time-limited grants (**warrants**) on named targets. A
 trusted service checks every call and keeps the credentials. TypeScript 7, Node
 26, no third-party runtime packages.
 
-**Now:** `twarrantd` decides, runs trusted scripts for agents with made-up secrets, and keeps sessions. It
+**Now:** `twarrantd` decides, runs trusted scripts for agents on servers from an encrypted vault, and keeps sessions. It
 starts locked. Agents reach it with `twarrant mcp --client <name>`, which serves an MCP
-client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`, `scripts`, `trust`, `untrust`, `try`,
+client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`, `servers`, `secrets`, `scripts`, `trust`, `untrust`, `try`,
 `clients`, `password` and `second-factor`, and signs in there or on a page at `localhost`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
@@ -47,7 +47,7 @@ session? No need to read it again.
 ```
 contracts/v1/   public behaviour, independent of the implementation
 src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text, diff, hide, time, qr
-src/core/       pure logic: jobs/, journal/, operator/, scripts/, policy/ (decide.ts is the only place that says yes)
+src/core/       pure logic: jobs/, journal/, operator/, scripts/, servers/, policy/ (decide.ts is the only place that says yes)
 src/wire/       lines, outbox and pace: for both sides of a connection
 src/service/    sessions, plans, jobs, the list of scripts; the operator's side and one side per client
 src/scripts/    which scripts are trusted, with their copies; script-files/ finds them in a repository
@@ -57,8 +57,11 @@ src/sign-in/    password, codes, passkeys and the sealed file; no folder and no 
 src/page/       the page at localhost: listener, rules for requests, HTML; browser/ runs in the browser
 src/opener/     starts the browser, and nothing else
 src/runner/     runs a script and ends all that it started; the only other place that can start a program
+src/ssh/        keys for servers, what signs with them, and the settings of `ssh`
+src/vault/      servers, logins and secrets, encrypted; no folder and no network
 src/broker/     the gate in front of the scripts, and the port for what runs them
-src/demo/       two targets that are only names, made-up scripts, and the one place that connects broker and service
+src/environment/ the one place that connects broker and service
+src/demo/       two servers that are only names, and made-up scripts
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools
 src/link/       what agents, the operator's commands and the service say to each other; both ends, no socket
 src/local/      the data folder, the keys and the encrypted pipe: the only way to a socket but the page
@@ -88,8 +91,8 @@ npm only, never pnpm or yarn.
 - **Deny by default.** A missing, unknown or malformed value never grants
   anything. Refuse duplicate JSON keys, unknown fields and oversized input.
 - **No live access.** No real infrastructure, credentials or secrets anywhere in
-  this repo, tests included, until the roadmap reaches that phase and the owner
-  agrees. Test data is synthetic.
+  this repo, tests included. Only the owner adds a real server, on their own computer. Test data is synthetic, and
+  tests for `ssh` use the server in `tests/lib/ssh/`.
 - **The agent side can't approve.** Never give an MCP tool, or anything an agent
   can reach, a way to unlock, approve, or change policy.
 - **Never leak through an error.** A client gets a stable code and a safe
