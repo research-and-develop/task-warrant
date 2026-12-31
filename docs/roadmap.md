@@ -62,6 +62,15 @@ will change them.
 | 2 | [Run a script](plans/202612/plan-20261231-run-a-script.md), complete | an environment with only what it needs, made-up secrets that don't show up in the output, limits, and a stop that reaches everything it started, on Windows too |
 | 3 | [Agents run them](plans/202612/plan-20261231-agents-run-scripts.md), complete | an unlock opens every trusted script; the tools for agents, with output and errors; `twarrant help scripts`, which teaches an agent to write one; a try with real clients |
 
+**Phase 4.** Agreed with the owner on 2026-12-31:
+
+| # | Plan for phase 4 | Delivers |
+| ---: | --- | --- |
+| 1 | [The first real server](plans/202612/plan-20261231-first-real-server.md), active | the vault with servers, logins and secrets; scripts log in over SSH and never see the key; the identity of the server is verified |
+| 2 | Study and secure a server | the script that studies a server, and its overview; a check of its security and a script that puts it right, without locking anybody out |
+| 3 | Many servers | one call for several servers; choosing servers at the unlock |
+| 4 | Secrets over time | an end date with a notice before it; backup and restoring |
+
 ## Kept in mind
 
 Wanted later, not planned yet. Each plan checks that it doesn't block them.
