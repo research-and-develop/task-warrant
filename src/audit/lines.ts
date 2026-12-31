@@ -12,7 +12,9 @@ export interface JobLine {
   readonly plan_id: string;
   readonly client: string;
   readonly environment: string;
-  readonly operation: string;
+  readonly script: string;
+  /** Of the version that ran. Null in entries from before there were scripts. */
+  readonly checksum: string | null;
   readonly target: string;
   readonly warrant: string;
   readonly started: string;
@@ -20,6 +22,8 @@ export interface JobLine {
   /** `no_end_recorded`: it runs, or its service was killed, or its end could not be written. */
   readonly status: 'succeeded' | 'failed' | 'cancelled' | 'no_end_recorded';
   readonly problem: string | null;
+  /** Null: there is none, or nobody knows it. */
+  readonly exit_code: number | null;
   /** When the target gave it back. Null: something may still run there. */
   readonly returned: string | null;
 }
@@ -30,7 +34,7 @@ export interface RefusalLine {
   readonly call: string;
   readonly reason: string;
   /** Null when none was given, or when the client asked for too many different ones. */
-  readonly operation: string | null;
+  readonly script: string | null;
   readonly target: string | null;
   readonly count: number;
   readonly first: string;
@@ -69,14 +73,14 @@ export interface Numbered<L extends AuditLine = AuditLine> {
 const jobRow = object({
   seq: number, job: text, plan: text, client: text, environment: text, operation: text, target: text, warrant: text,
   started: time, ended: orNull(time), status: orNull(oneOf('succeeded', 'failed', 'cancelled')), problem: orNull(text), returned: orNull(time),
+  checksum: orNull(text), exit_code: orNull(integer({ min: Number.MIN_SAFE_INTEGER })),
 });
-export const JOB_COLUMNS = 'seq, job, plan, client, environment, operation, target, warrant, started, ended, status, problem, returned';
 
 export function jobLine(row: unknown): Numbered {
-  const { seq, job, plan, started, ended, status, problem, returned, ...names } = checked(jobRow, row);
+  const { seq, job, plan, client, environment, operation, checksum, target, warrant, started, ended, status, problem, exit_code, returned } = checked(jobRow, row);
   const line: JobLine = {
-    ...{ kind: 'job', job_id: job, plan_id: plan }, ...names,
-    ...{ started: utc(started), ended: utcOrNull(ended), status: status ?? 'no_end_recorded', problem: problem === null ? null : word(problem), returned: utcOrNull(returned) },
+    ...{ kind: 'job', job_id: job, plan_id: plan, client, environment, script: operation, checksum, target, warrant },
+    ...{ started: utc(started), ended: utcOrNull(ended), status: status ?? 'no_end_recorded', problem: problem === null ? null : word(problem), exit_code, returned: utcOrNull(returned) },
   };
   return { seq, line };
 }
@@ -86,7 +90,7 @@ export const REFUSAL_COLUMNS = 'seq, client, call, reason, operation, target, co
 
 export function refusalLine(row: unknown): Numbered {
   const { seq, client, call, reason, operation, target, count, first, last } = checked(refusalRow, row);
-  return { seq, line: { kind: 'refusal', client, call, reason: word(reason), operation: nameOrNull(operation), target: nameOrNull(target), count, first: utc(first), last: utc(last) } };
+  return { seq, line: { kind: 'refusal', client, call, reason: word(reason), script: nameOrNull(operation), target: nameOrNull(target), count, first: utc(first), last: utc(last) } };
 }
 
 const MAX_DETAIL = 1_000_000;

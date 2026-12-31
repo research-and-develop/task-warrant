@@ -6,9 +6,9 @@ import type { JournalEntry, JournalEvent } from '../../../src/core/journal/event
 import { Recorder } from '../../../src/service/recorder.ts';
 import { planned, setUp, settle } from './fakes.ts';
 
-const facts = { job: 'j-1', client: 'a', operation: 'host.disk_usage', target: 'web-01' };
+const facts = { job: 'j-1', client: 'a', script: 'disk-report', checksum: 'a'.repeat(64), target: 'web-01' };
 const start: JournalEvent = { type: 'job-started', plan: 'p-1', environment: 'test', warrantId: 'w-1', ...facts };
-const end: JournalEvent = { type: 'job-ended', status: 'succeeded', problem: null, returned: true, ...facts };
+const end: JournalEvent = { type: 'job-ended', status: 'succeeded', problem: null, exitCode: 0, returned: true, ...facts };
 const back: JournalEvent = { type: 'job-returned', ...facts };
 const refusal: JournalEvent = { type: 'refused', client: 'a', call: 'run', reason: 'busy' };
 
@@ -82,10 +82,10 @@ describe('through the service', () => {
     const plan = planned(client);
     client.run(plan);
     await runtime.advance(100);
-    target.last.answer();
+    target.last.end();
     await settle();
     const seen = entries.slice(1).map((entry) => ('problem' in entry ? [entry.type, entry.problem, entry.returned] : 'plan' in entry ? [entry.type, entry.plan] : [entry.type]));
-    assert.deepEqual(seen, [['job-started', plan.plan_id], ['job-ended', 'timed_out', false], ['job-returned']]);
+    assert.deepEqual(seen, [['job-started', plan.plan_id], ['job-ended', 'timed_out', true]]);
   });
 
   it('a job that never got to its target counts as returned', () => {

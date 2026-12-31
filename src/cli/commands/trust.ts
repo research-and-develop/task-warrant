@@ -35,8 +35,8 @@ export const trust: CliCommand = {
       terminal.say('');
       terminal.say(`Sign in to trust ${names}.`);
       const { desk } = await signIn(session, 'trust');
-      await handIn(desk, accepted, isAnew);
-      return `Trusted: ${names}.`;
+      const openFor = await handIn(desk, accepted, isAnew);
+      return `Trusted: ${names}. ${openFor.length === 0 ? 'No agent can run that yet: "twarrant unlock" opens it.' : `Open right now for ${openFor.join(', ')}.`}`;
     });
   },
 };
@@ -83,6 +83,7 @@ async function isAccepted(terminal: Terminal, it: Reviewed, which: string): Prom
     terminal.say(row);
   }
   terminal.say('');
+  terminal.say('Agents see all that it prints. Only the secrets above are hidden there.');
   return isYes(terminal, 'Enter trusts it, s skips it, Ctrl+C stops: ');
 }
 
@@ -95,14 +96,15 @@ async function isYes(terminal: Terminal, question: string): Promise<boolean> {
   throw tooOften();
 }
 
-/** All of them, or none. */
-async function handIn(desk: FarDesk, accepted: readonly Reviewed[], anew: boolean): Promise<void> {
+/** All of them, or none. Returns the agents that can run one of them at once. */
+async function handIn(desk: FarDesk, accepted: readonly Reviewed[], anew: boolean): Promise<readonly string[]> {
   for (const { script, was } of accepted) {
     const { status } = await desk.ask('script', { was: was?.checksum ?? null, text: script.text, files: script.files, anew });
     if (status !== 'taken') throw WHY[status] === undefined ? stopped(status) : new Stopped(`${script.header.name}: ${WHY[status]}. ${LEFT}`);
   }
   const trusted = await desk.ask('trust', {});
   if (trusted.status !== 'done') throw stopped(trusted.status);
+  return trusted.open_for;
 }
 
 const WHY: Readonly<Record<string, string>> = {

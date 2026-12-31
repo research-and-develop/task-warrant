@@ -2,15 +2,13 @@
 
 *Delegate authority. Keep your secrets.*
 
-TaskWarrant will let an AI agent write reusable scripts and run them against
-infrastructure within limits a person sets. A **warrant** is a time-limited
-grant for named operations on named targets, and a trusted service checks it on
-every call. Credentials stay with the service.
+TaskWarrant lets an AI agent write reusable scripts and run them within limits a person sets. You read a script once and trust
+it. A **warrant** is a time-limited grant to run trusted scripts on named targets, and a service checks it on
+every call and gives the script its secrets. The agent never sees them.
 
-**Status: early.** AI agents can connect over MCP and run one operation, a disk
-report, on made-up servers. You decide with a password and a code who may work and how
-long, lock everything, and look up later what each agent did. There is no vault and no
-real target yet. Do not use it to protect anything.
+**Status: early.** AI agents can connect over MCP and run the scripts that you trust. You decide with a password and a code who may work and how
+long, lock everything, and look up later what each agent did. **So far the scripts run on your own computer, and their secrets are
+made up:** there is no vault and no server yet. Do not use it to protect anything.
 
 ## Try it
 
@@ -59,8 +57,9 @@ passkey once:
 node dist/cli/index.js second-factor add laptop
 ```
 
-**Scripts of your agents.** TaskWarrant will run only scripts that you have read and trusted. That part is being
-built: today you can write, check, trust and try them, with made-up secrets, and the next version lets agents run them. A script says in its
+### Scripts
+
+Agents can run only scripts that you have read and trusted. Let an agent write them: `twarrant help scripts` tells it how. A script says in its
 first lines what it needs ([the standard](contracts/v1/scripts.md)):
 
 ```sh
@@ -68,6 +67,8 @@ first lines what it needs ([the standard](contracts/v1/scripts.md)):
 # twarrant: disk-report
 # about: Which disks of a server are nearly full
 # changes: nothing
+
+df -h
 ```
 
 ```sh
@@ -76,9 +77,14 @@ node dist/cli/index.js trust <folder>
 node dist/cli/index.js try disk-report
 ```
 
-Now ask an agent for the disk usage of
-`web-01`. The other servers are `slow-01`, which never answers, and `broken-01`, which
-fails. All of it is synthetic. Meanwhile, from any terminal:
+`scripts` checks them, `trust` shows them to you and asks, and `try` shows what an agent will get. Every change of a script needs `trust` again, and then
+counts at once.
+
+Now ask an agent to run `disk-report` on `web-01`. That and `db-01` are only names so far: **the script really runs, on your
+computer,** so one that deletes files deletes them there. An unlock opens every trusted script. For less than that there is `unlock --read-only`, and
+`unlock --only disk-report`.
+
+Meanwhile, from any terminal:
 
 ```sh
 node dist/cli/index.js status
@@ -90,10 +96,10 @@ node dist/cli/index.js lock
 `audit` shows what each agent did and was refused, also after a restart. `notices --follow` stays open and tells
 what you should know of, such as a wrong code with the right password. After a lock,
 `unlock` again to go on. For a quick try without a service or a key, use `mcp --environment demo` instead of
-`mcp --client <name>`.
+`mcp --client <name>`: it has made-up scripts and runs nothing.
 
-**Codex asks you before each job.** That is right: the same tool will one day start
-things that change a server. Once you trust the warrants more than the question, for
+**Codex asks you before each job.** That is right: the same tool also starts
+scripts that change something. Once you trust the warrants more than the question, for
 example because the agent works while you are away, allow it in
 `~/.codex/config.toml`:
 

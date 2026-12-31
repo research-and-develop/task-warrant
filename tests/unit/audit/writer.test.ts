@@ -24,10 +24,10 @@ describe('what was recorded', () => {
       { kind: 'event', at: time(0), event: 'service_started' },
       { kind: 'event', at: time(0), event: 'session_opened', until: 'never', warrants: ['w-1'], agents: ['a'], factor: 'code' },
       {
-        ...{ kind: 'job', job_id: 'j-1', plan_id: 'plan-j-1', client: 'a', environment: 'test', operation: 'host.disk_usage', target: 'web-01', warrant: 'w-1' },
-        ...{ started: time(0), ended: time(1), status: 'succeeded', problem: null, returned: time(1) },
+        ...{ kind: 'job', job_id: 'j-1', plan_id: 'plan-j-1', client: 'a', environment: 'test', script: 'disk-report', checksum: 'a'.repeat(64), target: 'web-01', warrant: 'w-1' },
+        ...{ started: time(0), ended: time(1), status: 'succeeded', problem: null, exit_code: 0, returned: time(1) },
       },
-      { kind: 'refusal', client: 'a', call: 'plan', reason: 'target_not_covered', operation: 'host.disk_usage', target: 'web-02', count: 1, first: time(0), last: time(0) },
+      { kind: 'refusal', client: 'a', call: 'plan', reason: 'target_not_covered', script: 'disk-report', target: 'web-02', count: 1, first: time(0), last: time(0) },
       { kind: 'event', at: time(2), event: 'session_closed', why: 'locked' },
       { kind: 'event', at: time(3), event: 'service_stopped' },
       { kind: 'event', at: time(4), event: 'service_started' },
@@ -41,7 +41,7 @@ describe('what was recorded', () => {
     log.record(ended('j-1', START + 1, false));
     assert.deepEqual(jobs({ unconfirmed: true }), ['j-1', 'j-2']);
     assert.deepEqual(read({ unconfirmed: true }).map((line) => line.kind === 'job' && line.status), ['succeeded', 'no_end_recorded']);
-    log.record({ at: START + 9, type: 'job-returned', job: 'j-1', client: 'a', operation: 'host.disk_usage', target: 'web-01' });
+    log.record({ at: START + 9, type: 'job-returned', job: 'j-1', client: 'a', script: 'disk-report', checksum: 'a'.repeat(64), target: 'web-01' });
     assert.deepEqual(jobs({ unconfirmed: true }), ['j-2']);
     log.record(ended('j-1', START + 1, false));
     assert.deepEqual(jobs({ unconfirmed: true }), ['j-2'], 'an end that is written late takes nothing back');
@@ -195,7 +195,7 @@ it('a writer that is killed loses nothing that it had confirmed', async (t) => {
     import { openAuditLog } from ${JSON.stringify(new URL('../../../src/audit/index.ts', import.meta.url).href)};
     const log = openAuditLog(process.argv[1], ${START});
     for (let n = 0; ; n++) {
-      log.record({ at: ${START}, type: 'job-started', plan: 'p', environment: 'e', warrantId: 'w', job: process.argv[2] + n, client: 'a', operation: 'o', target: 't' });
+      log.record({ at: ${START}, type: 'job-started', plan: 'p', environment: 'e', warrantId: 'w', job: process.argv[2] + n, client: 'a', script: 's', checksum: 'c', target: 't' });
       process.stdout.write(n + '\\n');
     }`;
   for (let round = 0; round < 4; round++) {

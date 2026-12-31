@@ -30,7 +30,7 @@ export async function runMcpCase({ exchange }: McpCase, peer: Peer): Promise<voi
 }
 
 const TOOLS: Readonly<Record<Call, string>> = {
-  operations: 'twarrant_operations_list',
+  scripts: 'twarrant_scripts_list',
   plan: 'twarrant_jobs_plan',
   run: 'twarrant_jobs_run',
   status: 'twarrant_jobs_status',

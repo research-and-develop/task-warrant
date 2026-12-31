@@ -2,12 +2,11 @@
 import assert from 'node:assert/strict';
 
 import { main } from '../../../src/cli/main.ts';
-import { createDemo } from '../../../src/demo/index.ts';
 import type { DataFolder } from '../../../src/local/index.ts';
 import { appCode, stepAt } from '../../../src/sign-in/index.ts';
 import { bufferIo, printing } from '../cli/buffer-io.ts';
 import { scriptedPerson } from '../cli/scripted-person.ts';
-import { setUp, start } from './support.ts';
+import { madeUp, setUp, start } from './support.ts';
 
 export const PASSWORD = 'correct horse battery staple';
 type Script = Parameters<typeof scriptedPerson>[0];
@@ -70,9 +69,12 @@ export class Operator {
 }
 
 /** A locked service, a sign-in that is set up, and keys for these. */
-export async function atWork(t: Parameters<typeof start>[0], ...clients: string[]) {
+export const atWork = (t: Parameters<typeof start>[0], ...clients: string[]) => atWorkWith(t, clients, madeUp);
+
+/** The same with something else behind the service. */
+export async function atWorkWith(t: Parameters<typeof start>[0], clients: readonly string[], ...how: [create: Parameters<typeof start>[2], runScript?: Parameters<typeof start>[3]]) {
   const folder = setUp(...clients);
-  const service = await start(t, folder, createDemo);
+  const service = await start(t, folder, ...how);
   const operator = new Operator(folder);
   const { exitCode, err } = await operator.setsUp();
   assert.equal(exitCode, 0, err);

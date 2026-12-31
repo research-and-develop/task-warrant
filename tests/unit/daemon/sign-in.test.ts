@@ -6,11 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 
 import { readAudit } from '../../../src/audit/index.ts';
-import { createDemo } from '../../../src/demo/index.ts';
 import type { OperatorDesk } from '../../../src/core/operator/desk.ts';
 import { Quota, serveOperator } from '../../../src/link/index.ts';
 import { addKey, type DataFolder, ensureOperatorKey, identityOf, listen } from '../../../src/local/index.ts';
-import { agentOf, disk, setUp, start, twarrant } from './support.ts';
+import { agentOf, DISK, madeUp, SLOW, setUp, start, twarrant } from './support.ts';
 import { atWork, Operator, PASSWORD } from './sign-in.support.ts';
 
 const logOf = (folder: DataFolder) => readAudit(path.join(folder.path, 'audit', 'log.db'), { unconfirmed: false, last: 99 });
@@ -20,7 +19,7 @@ const status = async (folder: DataFolder) => (await twarrant(folder, 'status')).
 describe('setup', () => {
   it('asks until the password is good and the same twice, shows the secrets aside, and happens once', async (t) => {
     const folder = setUp('claude');
-    const { io } = await start(t, folder, createDemo);
+    const { io } = await start(t, folder, madeUp);
     assert.match(io.stdout.join('\n'), /no sign-in yet[^]*index\.js' setup/);
     assert.match(await status(folder), /sign-in +not set up/);
     const operator = new Operator(folder);
@@ -43,7 +42,7 @@ describe('setup', () => {
 
   it('stopped with Ctrl+C anywhere, nothing is there, and it can begin again', async (t) => {
     const folder = setUp();
-    await start(t, folder, createDemo);
+    await start(t, folder, madeUp);
     const operator = new Operator(folder);
     for (const script of [[[/New/, null]], [[/New/, PASSWORD], [/again/, null]], [[/New/, PASSWORD], [/again/, PASSWORD], [/app shows/, '000000'], [/app shows/, null]]] as const) {
       const { exitCode, err, left } = await operator.runs(['setup'], script);
@@ -55,7 +54,7 @@ describe('setup', () => {
 
   it('in a small window it says so and shows the secret alone', async (t) => {
     const folder = setUp();
-    await start(t, folder, createDemo);
+    await start(t, folder, madeUp);
     const operator = new Operator(folder);
     const { exitCode, seen } = await operator.takesFactor(['setup'], [[/New/, PASSWORD], [/again/, PASSWORD]], { rows: 10, columns: 80 });
     assert.equal(exitCode, 0);
@@ -65,7 +64,7 @@ describe('setup', () => {
 
   it('Enter alone draws it again, larger window or not, and a wrong code says so beside it', async (t) => {
     const folder = setUp();
-    await start(t, folder, createDemo);
+    await start(t, folder, madeUp);
     const size = { rows: 18, columns: 76 };
     const { exitCode, seen } = await new Operator(folder).takesFactor(['setup'], [[/New/, PASSWORD], [/again/, PASSWORD], [/app shows/, () => { size.rows = 19; return ''; }], [/app shows/, '000000']], size);
     assert.equal(exitCode, 0);
@@ -79,7 +78,7 @@ describe('setup', () => {
   it('a damaged sign-in opens nothing, can\'t be set up over, and says what to do', async (t) => {
     const folder = setUp();
     writeFileSync(path.join(folder.path, 'sign-in'), '{"file":');
-    const { io } = await start(t, folder, createDemo);
+    const { io } = await start(t, folder, madeUp);
     assert.match(io.stdout.join('\n'), /damaged/);
     assert.match(await status(folder), /sign-in +DAMAGED/);
     const operator = new Operator(folder);
@@ -91,15 +90,15 @@ describe('unlock', () => {
   it('opens for whom it names, and nobody else, until the time it showed', async (t) => {
     const { folder, operator } = await atWork(t, 'claude', 'codex');
     const [claude, codex] = [agentOf(t, folder, 'claude'), agentOf(t, folder, 'codex')];
-    assert.deepEqual(await claude.operations({}), { status: 'locked' });
+    assert.deepEqual(await claude.scripts({}), { status: 'locked' });
     const { exitCode, out, seen } = await operator.unlocks('claude', '--for', '30m');
     assert.equal(exitCode, 0);
-    assert.match(seen, /host\.disk_usage on web-01, slow-01, broken-01\nOpens for +claude \(NEW\)\nNew, closed +codex\nOpen +until \d{4}-\d\d-\d\d \d\d:\d\d \(30 minutes\)\n/);
+    assert.match(seen, /Targets +web-01, db-01\nScripts +all 4, and those that you trust later\nCan change +pack-notes\nOpens for +claude \(NEW\)\nNew, closed +codex\nOpen +until \d{4}-\d\d-\d\d \d\d:\d\d \(30 minutes\)\n/);
     assert.match(out, /^open for claude, until .* \(30 minutes\)$/);
-    assert.equal((await claude.operations({})).status, 'ok');
-    const nothing = await codex.operations({});
-    assert.deepEqual(nothing.status === 'ok' && nothing.operations, []);
-    assert.equal((await codex.plan(disk('web-01'))).status, 'denied');
+    assert.equal((await claude.scripts({})).status, 'ok');
+    const nothing = await codex.scripts({});
+    assert.deepEqual(nothing.status === 'ok' && nothing.scripts, []);
+    assert.equal((await codex.plan(DISK)).status, 'denied');
     const opened = eventsOf(folder).at(-1);
     assert.deepEqual(opened?.event === 'session_opened' && [opened.agents, opened.factor], [['claude'], 'recovery_code']);
     const left = Date.parse(/until (\S+)/.exec(await status(folder))?.[1] ?? '') - Date.now();
@@ -113,7 +112,7 @@ describe('unlock', () => {
     addKey(folder, identityOf('helper'));
     const second = await operator.unlocks();
     assert.match(second.seen, /Opens for +claude, codex\nNew, closed +helper\n/);
-    assert.deepEqual(await agentOf(t, folder, 'helper').operations({}), { status: 'ok', operations: [] });
+    assert.deepEqual(await agentOf(t, folder, 'helper').scripts({}), { status: 'ok', scripts: [], next: null });
     const all = await operator.unlocks('--all', '--for', 'never');
     assert.match(all.seen, /Opens for +claude, codex, helper \(NEW\)\nOpen +WITHOUT AN END\n/);
     assert.match(await status(folder), /open, until never/);
@@ -158,7 +157,7 @@ describe('unlock', () => {
     const { folder, operator } = await atWork(t, 'claude');
     await operator.unlocks('claude');
     const agent = agentOf(t, folder, 'claude');
-    const plan = await agent.plan(disk('slow-01'));
+    const plan = await agent.plan(SLOW);
     await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
     assert.match((await operator.unlocks()).seen, /\nSTOPS +1 running job\n/);
     assert.match(await status(folder), /jobs +0 running/);

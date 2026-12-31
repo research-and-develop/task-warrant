@@ -9,10 +9,10 @@ import type { Ask } from '../lib/jobs-cases.ts';
 import { askOver } from '../lib/mcp-cases.ts';
 import { place } from './lib/service-process.ts';
 
-const disk = (target: string) => ({ operation: 'host.disk_usage', target, arguments: { mount: '/' } });
+const SLOW = { script: 'slow-report', target: 'web-01', arguments: {} };
 
-async function start(ask: Ask, target: string): Promise<{ readonly plan: JsonObject; readonly job: JsonObject }> {
-  const planned = await ask('plan', disk(target));
+async function start(ask: Ask): Promise<{ readonly plan: JsonObject; readonly job: JsonObject }> {
+  const planned = await ask('plan', SLOW);
   const plan = { plan_id: planned['plan_id'] ?? '' };
   const answer = await ask('run', plan);
   return { plan, job: { job_id: answer['job_id'] ?? '' } };
@@ -23,7 +23,7 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
     const { openFor, agent } = place(t, 'a', 'b');
     await openFor('a', 'b');
     const [a, b] = [await askOver(agent('a'), 'modern'), await askOver(agent('b'), 'modern')];
-    const { plan, job } = await start(a, 'slow-01');
+    const { plan, job } = await start(a);
     for (const [call, input] of [['run', plan], ['status', job], ['cancel', job]] as const) assert.deepEqual(await b(call, input), { status: 'not_found' }, call);
     assert.equal((await a('cancel', job))['status'], 'cancelling');
   });
@@ -33,11 +33,11 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
     await openFor('a', 'b');
     const [first, other] = [agent('a'), agent('b')];
     const [a, b] = [await askOver(first, 'modern'), await askOver(other, 'modern')];
-    const { job } = await start(a, 'slow-01');
-    await start(b, 'slow-01');
+    const { job } = await start(a);
+    await start(b);
     first.child.kill('SIGKILL');
     await first.ended;
-    assert.equal((await b('operations', {}))['status'], 'ok');
+    assert.equal((await b('scripts', {}))['status'], 'ok');
     assert.match(twarrant('status').stdout, /agents +1 connected\njobs +2 running/);
     const back = await askOver(agent('a'), 'modern');
     assert.equal((await back('cancel', job))['status'], 'cancelling');
@@ -48,13 +48,13 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
     const { openFor, agent } = place(t, 'a');
     const first = await openFor('a');
     const a = await askOver(agent('a'), 'modern');
-    const { plan } = await start(a, 'slow-01');
+    const { plan } = await start(a);
     first.child.kill('SIGKILL');
     await first.ended;
-    assert.deepEqual(await a('operations', {}), { status: 'unavailable', reason: 'not_running' });
+    assert.deepEqual(await a('scripts', {}), { status: 'unavailable', reason: 'not_running' });
     assert.deepEqual(await a('run', plan), { status: 'unavailable', reason: 'not_running' });
     await openFor();
-    assert.equal((await a('operations', {}))['status'], 'ok');
+    assert.equal((await a('scripts', {}))['status'], 'ok');
     assert.deepEqual(await a('run', plan), { status: 'not_found' }, 'nothing of the old service is left');
   });
 
@@ -66,7 +66,7 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
       assert.equal(said.filter((text) => text.includes('serving the demo')).length, 1, said.join(''));
       assert.equal(said.filter((text) => text.includes('already runs')).length, 5, said.join(''));
       const a = agent('a');
-      assert.deepEqual(await (await askOver(a, 'modern'))('operations', {}), { status: 'locked' }, 'it starts locked');
+      assert.deepEqual(await (await askOver(a, 'modern'))('scripts', {}), { status: 'locked' }, 'it starts locked');
       assert.equal(twarrant('lock').exitCode, 0);
       for (const { child } of all) child.kill('SIGKILL');
       await Promise.all(all.map(({ ended }) => ended));

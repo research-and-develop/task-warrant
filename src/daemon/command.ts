@@ -36,7 +36,7 @@ export const daemonCommand = (onStop: OnStop, create?: typeof createDemo, script
       stop();
     });
     onStop(stop);
-    await serveDemo(createFolder(data), { io, twarrant: (args) => ownCommand(call, args), page: port === null ? null : { port, scripts } }, stopped, create);
+    await serveDemo(createFolder(data), { io, twarrant: (args) => ownCommand(call, args), page: port === null ? null : { port, scripts }, runScript: (order, base, signal) => call.runScript(order, base, signal) }, stopped, create);
     // Whoever called this prints INTERNAL, without the text of what happened.
     if (uncaught) throw new Error('unexpected');
     return EXIT.ok;

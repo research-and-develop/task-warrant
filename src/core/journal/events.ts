@@ -5,12 +5,13 @@ import type { End } from '../policy/end.ts';
 
 export type JournalEntry = { readonly at: number } & JournalEvent;
 
-export type RefusalReason = Reason | 'not-found' | 'busy' | 'log-full';
+export type RefusalReason = Reason | 'not-found' | 'busy' | 'outdated' | 'log-full';
 
 export interface JobFacts {
   readonly job: string;
   readonly client: string;
-  readonly operation: string;
+  readonly script: string;
+  readonly checksum: string;
   readonly target: string;
 }
 
@@ -36,13 +37,13 @@ export type JournalEvent =
   | {
       readonly type: 'refused';
       readonly client: string;
-      readonly call: 'plan' | 'run' | 'status' | 'cancel' | 'operations';
+      readonly call: 'plan' | 'run' | 'status' | 'cancel' | 'scripts';
       readonly reason: RefusalReason;
-      readonly operation?: string;
+      readonly script?: string;
       readonly target?: string;
     }
   | ({ readonly type: 'job-started'; readonly plan: string; readonly environment: string; readonly warrantId: string } & JobFacts)
-  /** `returned`: the target gave it back, or it never got there. If not, something may still run there. */
-  | ({ readonly type: 'job-ended'; readonly status: string; readonly problem: string | null; readonly returned: boolean } & JobFacts)
-  /** The target gave it back after its end. */
+  /** `returned`: nothing of it runs any more. `exitCode` null: there is none, or nobody knows it. */
+  | ({ readonly type: 'job-ended'; readonly status: string; readonly problem: string | null; readonly exitCode: number | null; readonly returned: boolean } & JobFacts)
+  /** It took longer than anybody waited, but now nothing of it runs any more. */
   | ({ readonly type: 'job-returned' } & JobFacts);

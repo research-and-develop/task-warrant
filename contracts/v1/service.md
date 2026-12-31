@@ -47,7 +47,7 @@ the key was made anew. At most 16 of them can be connected.
 **A key separates agents that don't look for the others' keys.** Every program that runs
 under the same account can read all keys in the folder.
 
-**A key alone gives nothing.** What an agent may do comes from an unlock that names it.
+**A key alone gives nothing.** What an agent may run comes from an [unlock](#unlocking) that names it.
 
 ## The operator
 
@@ -134,7 +134,7 @@ shows a link and two words, opens the link in the browser, and waits.
 
 ## Unlocking
 
-`twarrant unlock [agent...] [--all] [--for <time>]` signs in, shows what would open, and opens
+`twarrant unlock [agent...] [--all] [--for <time>] [--read-only] [--only <script>,<script>...]` signs in, shows what would open, and opens
 exactly that when Enter is pressed.
 
 - **For whom:** the agents named; or, with `--all`, all that have a key at that moment; or
@@ -142,8 +142,14 @@ exactly that when Enter is pressed.
   again. One unlock is for at most 100 agents.
 - **An agent that no unlock was for yet** is marked as new. Without its name or `--all` it
   stays closed. A key that is made later gets nothing.
+- **Which scripts:** every [trusted one](scripts.md#trusting), on every target. A script that is trusted later is open as well, and a new version
+  counts at once, without another unlock. The offer says how many there are, and names those that can change something.
+- **Less than that,** for this unlock only. The next one without them opens everything again:
+  - `--read-only`: only scripts that say that they change nothing. One whose new version begins to change something is closed from then on.
+  - `--only disk-report,hello-world`: only these. Exit code 1 when one of them isn't trusted.
+- **Trusted scripts that can't be read** stay closed, and the offer says so.
 - **How long:** `30m`, `8h`, `90d`, at most ten years, or `never`. Eight hours if left out.
 - **Before the offer** it says when the last unlock was and with which factor, and how many
   [notices](notices.md) came since. An unlock that was somebody else's is seen there.
 - **An open session is replaced,** and its jobs are stopped. How many is said before.
-- In the demo every agent gets the same three targets.
+- **The targets** are `web-01` and `db-01`, [names only](jobs.md#demo-environment) so far.

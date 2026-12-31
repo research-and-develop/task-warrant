@@ -1,9 +1,9 @@
 import { type ArgumentValues, argumentsOf } from '../../core/scripts/arguments.ts';
+import type { NotStarted, ScriptRun } from '../../core/scripts/ended.ts';
 import type { Header } from '../../core/scripts/header.ts';
 import type { Script } from '../../core/scripts/script.ts';
 import { targetSchema } from '../../core/policy/request.ts';
 import { findFolder, runsIn } from '../../local/index.ts';
-import type { NotStarted, ScriptRun } from '../../runner/index.ts';
 import { systemClock } from '../clock.ts';
 import type { CliCommand, CommandCall } from '../command.ts';
 import { counted } from '../count-text.ts';
@@ -70,6 +70,7 @@ function valuesOf(header: Header, given: readonly string[]): ArgumentValues {
 const taken = ({ args }: Header): string => (args.length === 0 ? 'no arguments' : `these, each as <argument>=<value>: ${args.map(argumentText).join('; ')}`);
 
 const WHY: Readonly<Record<NotStarted, string>> = {
+  copy_damaged: 'the copy that you trusted is gone or was changed. Trust it again: twarrant trust <file>',
   no_secret: 'there is no value for one of its secrets',
   no_program: 'the program that its first line names is not installed, or not in PATH. For bash and sh on Windows that is Git for Windows',
   no_folder: 'the folder for it can\'t be written. Is the disk full?',

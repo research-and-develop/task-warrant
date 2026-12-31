@@ -12,7 +12,7 @@ import { settle } from '../service/fakes.ts';
 function setUp() {
   const asked: string[] = [];
   const signals: AbortSignal[] = [];
-  const agentSide = (client: string) => ({ operations: () => { asked.push(client); return Promise.resolve({ status: 'locked' }); }, status: (_: unknown, signal: AbortSignal) => { signals.push(signal); return new Promise(() => {}); } }) as unknown as AgentSide;
+  const agentSide = (client: string) => ({ scripts: () => { asked.push(client); return Promise.resolve({ status: 'locked' }); }, status: (_: unknown, signal: AbortSignal) => { signals.push(signal); return new Promise(() => {}); } }) as unknown as AgentSide;
   const operator = { summary: assert.fail, lock: () => { asked.push('lock'); return Promise.resolve({ status: 'locked', unconfirmed: 0 } as const); } };
   const desks: { isSignedIn: boolean; closed(): void; isClosed: boolean }[] = [];
   const desk = () => {
@@ -42,7 +42,7 @@ it('each agent speaks for itself, and one that calls itself operator is still an
   for (const identity of [a, b, identityOf(OPERATOR)]) {
     const { say, seen } = come(identity);
     await say({ format: FORMAT });
-    await say({ id: 1, call: 'operations', input: {} });
+    await say({ id: 1, call: 'scripts', input: {} });
     await say({ id: 2, call: 'lock', input: {} });
     assert.equal(seen.closed, true);
   }
@@ -91,7 +91,7 @@ it('who comes back has not got a new quota', async () => {
   for (let count = 0; count < 60; count++) {
     const { say, leave } = come(a);
     await say({ format: FORMAT });
-    await say({ id: 1, call: 'operations', input: {} });
+    await say({ id: 1, call: 'scripts', input: {} });
     leave();
   }
   assert.equal(asked.length, 50);

@@ -25,8 +25,8 @@ it('an answer comes through as it was given, on one connection', async () => {
   const asked: unknown[] = [];
   const desk = await open(served((call, input) => { asked.push([call, input]); return call === 'sign_in' ? { status: 'paused', until: 'later' } : { status: 'over' }; }));
   assert.deepEqual(await desk.ask('sign_in', { purpose: 'unlock', password: 'ä', code: '1' }), { status: 'paused', until: 'later' });
-  assert.deepEqual(await desk.ask('offer', { who: ['a'], minutes: null }), { status: 'over' });
-  assert.deepEqual(asked, [['sign_in', { purpose: 'unlock', password: 'ä', code: '1' }], ['offer', { who: ['a'], minutes: null }]]);
+  assert.deepEqual(await desk.ask('offer', { who: ['a'], minutes: null, only: null, read_only: false }), { status: 'over' });
+  assert.deepEqual(asked, [['sign_in', { purpose: 'unlock', password: 'ä', code: '1' }], ['offer', { who: ['a'], minutes: null, only: null, read_only: false }]]);
   desk.close();
   assert.deepEqual(await desk.ask('open', {}), { status: 'no_answer' });
 });

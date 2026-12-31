@@ -2,6 +2,7 @@
 import { environmentOf } from '../core/scripts/environment.ts';
 import type { ArgumentValues } from '../core/scripts/arguments.ts';
 import { shortened } from '../core/scripts/output.ts';
+import type { ScriptRun } from '../core/scripts/ended.ts';
 import type { Script } from '../core/scripts/script.ts';
 import { hide, type Secret } from '../kit/hide/index.ts';
 import type { Host, Start } from './host.ts';
@@ -37,22 +38,7 @@ export interface RunLimits {
   readonly maxErrors: number;
 }
 
-export const RUN_LIMITS: RunLimits = { minuteMs: 60_000, maxBytes: 1024 * 1024, maxOutput: 48 * 1024, maxErrors: 16 * 1024 };
-
-export type NotStarted = 'no_secret' | 'no_program' | 'no_folder' | 'no_stop';
-
-export type ScriptRun =
-  | { readonly ended: 'not_started'; readonly why: NotStarted }
-  | {
-      readonly ended: Ran['ended'] | 'timed_out';
-      readonly exitCode: number | null;
-      readonly output: string;
-      readonly errors: string;
-      /** False: something that it started may still run. */
-      readonly isAllGone: boolean;
-      /** False: what it wrote may still lie in its folder. */
-      readonly isRemoved: boolean;
-    };
+export const RUN_LIMITS: RunLimits = { minuteMs: 60_000, maxBytes: 1024 * 1024, maxOutput: 24 * 1024, maxErrors: 8 * 1024 };
 
 /** Settles once nothing of it runs any more, or nothing more can be done about it. */
 export async function runScript({ script, target, args }: Order, { base, host, secretOf, limits }: RunnerParts, signal: AbortSignal): Promise<ScriptRun> {

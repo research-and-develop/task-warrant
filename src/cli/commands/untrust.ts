@@ -18,7 +18,7 @@ export const untrust: CliCommand = {
       const { status } = await desk.ask('untrust', { names: args });
       if (status === 'unknown') throw new Stopped(`not all of these are trusted, and ${LEFT}. "twarrant scripts" shows them`);
       if (status !== 'done') throw stopped(status);
-      return `No longer trusted: ${args.join(', ')}.`;
+      return `No longer trusted: ${args.join(', ')}. Where one was running, it was told to stop.`;
     });
   },
 };

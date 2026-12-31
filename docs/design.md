@@ -76,7 +76,7 @@ The usual patterns, and what we use them for:
 | Composition | always; classes don't inherit from each other |
 
 **What can't be plugged in:** the decision, the permit and the audit log.
-A module can offer an operation or a channel, but never allow something.
+A module can offer a target or a channel, but never allow something.
 
 **No loading at run time.** Modules are listed in the source and reviewed. A
 folder that is searched for plugins would let anyone who can write a file there
@@ -94,12 +94,14 @@ second project needs one. Guard: `layering`.
 
 `decide` in `src/core/policy/decide.ts` is the only place that says yes. The
 order of its questions is in the
-[contract](../contracts/v1/host.disk_usage.md#decision), and it is what a refused
+[contract](../contracts/v1/jobs.md#decision), and it is what a refused
 client can learn that sets it: format first, because that is public; then the
 session; then the warrant, before the arguments are explained.
 
-- A warrant is a list of allowances: one operation, its targets and, for every
-  argument, the allowed values. One allowance must cover the whole request.
+- A warrant is a list of allowances: which scripts, `all` or names; whether they may change something; and
+  which targets. One allowance must cover the whole request.
+- **It names no version, and is compared with what is trusted at each call.** So a new version counts at once, and
+  `--read-only` stays true when a new version begins to change something.
 - The client gets the status. The reason is a separate value for the operator.
 - An allowed request gets a **permit**, the only thing the broker will accept. It
   holds the checked values, is frozen, and a copy of it is not a permit. That
@@ -113,18 +115,21 @@ What a client sees is in the [contract](../contracts/v1/jobs.md). Behind it:
   object holds no way to open, lock or name another client. Plans and jobs are kept
   per session and client, so a foreign id is simply not there.
 - **A permit works once.** `run` decides again and passes the new permit to the
-  broker, which checks that it is a real one, unused and not past its end. The
-  broker checks the answer too, and drops an adapter's error text.
-- **State first, waiting later.** A lock changes the state, stops the adapters, then
-  writes to the journal. When the call returns it is effective, even if a target
-  never answers or the journal fails. What did not confirm in time stays visible to
+  broker, which checks that it is a real one, unused and not past its end. It names the checksum, and
+  the copy is read and compared again before it runs.
+- **A plan remembers the version,** so what an agent looked at is what runs, or `outdated`.
+- **The service runs the scripts itself.** 32 at once held it up for 0.1 to 0.2 seconds, and a lock ended them in as
+  much (tried on Windows and Linux, 2026-12-31). With 64 it was 1.5 seconds on Windows.
+- **State first, waiting later.** A lock changes the state, stops the scripts, then
+  writes to the journal. When the call returns it is effective, even if a script
+  doesn't end or the journal fails. What did not confirm in time stays visible to
   the operator as `unconfirmed`.
-- **Time.** A job ends at the first of its own limit, its warrant's end and the
+- **Time.** A job ends at the first of its script's minutes, its warrant's end and the
   session's end. Only such short times get a timer: Node fires a timer for 30 days
   at once (tried on 26.15.1). The service's time never goes back, and when the clock
   is set back it goes on with the time that passes, so a session can't get longer.
-- **Bounded.** Running jobs, plans and jobs are limited per client. A target that
-  ignores being stopped keeps its place among the running ones, also in later
+- **Bounded.** Running jobs are limited per client and in all, plans and jobs per client. A script that
+  doesn't end keeps its place among the running ones, also in later
   sessions, and every lock reports it until it returns.
 
 **Not protected yet:** a permit is an object and can't leave its process:
@@ -236,7 +241,7 @@ What a user sees is in the [contract](../contracts/v1/notices.md). Behind it, de
 | Word | Means |
 | --- | --- |
 | **session** | the operator's permission for agents to work now. It is *open* or *locked* |
-| **warrant** | a grant for one client: named operations on named targets, until a given end |
+| **warrant** | a grant for one client: trusted scripts on named targets, until a given end |
 | **vault** | where the real credentials are kept. It is *sealed* or *unsealed*, never "locked", and the session does not change that |
 
 A session is locked before the first unlock, after `twarrant lock`, when its end
@@ -253,13 +258,13 @@ chosen while building and can be changed cheaply.
 | Node 26 LTS, installed through fnm, pinned in `.nvmrc` | LTS, and its permission model can deny the network |
 | TypeScript 7.1 from the start | Fast enough to check everything every time; its parser API runs the guards |
 | No third-party runtime packages; three reviewed development packages | Smallest supply chain; see [Dependencies](development.md#dependencies) |
-| MCP tools carry the prefix `twarrant_`: `twarrant_operations_list`, `twarrant_jobs_plan`, `twarrant_jobs_run`, `twarrant_jobs_status`, `twarrant_jobs_cancel` | A harness shows tools of many servers side by side |
+| MCP tools carry the prefix `twarrant_`: `twarrant_scripts_list`, `twarrant_jobs_plan`, `twarrant_jobs_run`, `twarrant_jobs_status`, `twarrant_jobs_cancel` | A harness shows tools of many servers side by side |
 | The MCP server is modelled on the owner's agent-hub and stricter (2026-12-28) | Known design; a security boundary refuses more |
 | Both MCP generations: 2026-07-28, and 2025-11-25 with 2025-06-18 (2026-12-28) | Clients are moving to the new one, and many know only the older ones |
-| `twarrant_jobs_status` waits up to ten seconds (2026-12-28) | Otherwise an agent asks again and again, and each question costs it tokens |
+| `twarrant_jobs_status` waits up to 45 seconds (2026-12-31, before it was ten) | A script may take an hour. An agent asks again and again, and each question costs it tokens |
 | After a restart an agent waits for an unlock, also with a session without an end (2026-12-28) | Otherwise whoever can restart the machine gets a session that works |
 | Who asked the agent doesn't matter (2026-12-28) | An agent can't prove who is talking to it. Rights per colleague need a sign-in for each |
-| Tools declare what they do; `twarrant_jobs_run` declares nothing (2026-12-28) | A client such as Codex asks a person before it, until the user allows it there. Calling it harmless would be false once an operation changes something |
+| Tools declare what they do; `twarrant_jobs_run` declares nothing (2026-12-28) | A client such as Codex asks a person before it, until the user allows it there. Calling it harmless would be false: a script may change something |
 | Checks run on GitHub for every push, on Windows and Linux (2026-12-28) | Nobody can forget them. The workflow only reads and knows no secret |
 | 50 tool calls at once, then 10 per second (2026-12-28) | MCP demands a limit; it also slows a client that floods the journal |
 | While the session is locked, every well-formed request gets `locked`, whatever it names (2026-12-28) | A locked session reveals nothing about what exists |
@@ -280,6 +285,13 @@ chosen while building and can be changed cheaply.
 | Levels per target: look and operate (2026-12-28; "full" dropped on 2026-12-31) | Agents can work alone, and the operator decides where they may change something |
 | [Trusted scripts](#scripts-and-server-notes) get their secrets injected, and nothing else runs (2026-12-31) | Simpler than a box with a way to ask from inside, and agents write what they need without a new version of TaskWarrant |
 | The checksum alone decides whether a script is still trusted (2026-12-31) | The time of the last change is new at each Git clone, although nothing changed |
+| An unlock opens every trusted script, those that change something too; choosing is possible, not necessary (2026-12-31) | The operator has read each of them. That was the decision |
+| A new version counts at once, without another unlock (2026-12-31) | Trusting it takes the same sign-in as an unlock |
+| `untrust` stops the script where it runs (2026-12-31) | Whoever takes trust away doesn't want it to go on |
+| A script that changes something runs once at a time on a target; one that reads as often as there is room (2026-12-31) | Two that pack the same files at once could destroy them. Reading many servers at once is what agents do most |
+| An agent sees the output and the errors, also of a failed script, and never the code (2026-12-31) | It has to repair what it wrote. The code lies in the repository anyway |
+| An agent gets 24 KiB of output and 8 KiB of errors (*default*) | Claude Code warns above 10,000 tokens. The largest answer must also fit into one message, when each character takes six bytes |
+| `twarrant help scripts` teaches an agent to write one (2026-12-31) | It works in every repository, and the tools name it |
 | Every change of a script needs trust again (2026-12-31) | The protection is that somebody has read it |
 | The service is started by hand until the protected mode exists (2026-12-28) | An agent must not start it: it would run in the agent's process tree, with its environment |
 | Each agent has a key; the same name is the same client (2026-12-28) | Agents can't be mixed up by mistake. Under one account, a key can't stop a program that looks for it |
@@ -542,7 +554,7 @@ be right. If one operator with one device is enough, step 3 can wait for ever.
 
 **Trusted scripts are what agents run, and nothing else runs** (owner, 2026-12-31). TaskWarrant injects the
 secrets they need. It replaces two ideas: scripts of any kind in a closed box that ask for each
-operation, and a growing set of operations of our own.
+operation, and a growing set of operations of our own. The last of these, a made-up disk report, went with the first scripts of agents.
 
 1. **An agent writes a script.** Its first lines say what it is for, which secrets and arguments it takes, and
    whether it changes anything. Nobody writes a second file.
@@ -572,7 +584,8 @@ overview per server, such as "Docker Swarm, runs these services".
   the scripts that this server needs. It must leave out passwords, which Docker settings and
   configuration files often hold.
 
-The operator gives an agent a **level per target** (owner, 2026-12-28). Both work while the operator is away:
+The operator gives an agent a **level per target** (owner, 2026-12-28). Until phase 4 brings real targets, `twarrant unlock --read-only`
+is the first level, for all of them. Both work while the operator is away:
 
 | Level | The agent can run | Meant for |
 | --- | --- | --- |

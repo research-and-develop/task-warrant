@@ -23,7 +23,7 @@ export const words = (text: string): string => text.replaceAll('_', ' ');
 export function auditText(line: AuditLine): string {
   switch (line.kind) {
     case 'job':
-      return `${line.started}  ${line.client}  ${line.operation} on ${line.target}: ${outcome(line)}  job ${line.job_id}`;
+      return `${line.started}  ${line.client}  ${line.script}${line.checksum === null ? '' : ` (${line.checksum.slice(0, 12)})`} on ${line.target}: ${outcome(line)}  job ${line.job_id}`;
     case 'refusal':
       return `${line.last}  ${line.client}  ${refusal(line)}`;
     case 'event':
@@ -31,15 +31,15 @@ export function auditText(line: AuditLine): string {
   }
 }
 
-function outcome({ status, problem, started, ended, returned }: Kind<'job'>): string {
+function outcome({ status, problem, exit_code: exitCode, started, ended, returned }: Kind<'job'>): string {
   if (ended === null) return 'no end recorded: it is running, or nobody knows what became of it';
   const took = `${((Date.parse(ended) - Date.parse(started)) / 1_000).toFixed(1)} s`;
-  const why = problem === null ? '' : ` (${words(problem)})`;
-  return `${status}${why} after ${took}${returned === null ? '; the target did NOT confirm that it stopped' : ''}`;
+  const why = problem === null ? '' : ` (${problem === 'exit_code' && exitCode !== null ? `exit code ${exitCode}` : words(problem)})`;
+  return `${status}${why} after ${took}${returned === null ? '; something of it MAY STILL RUN' : ''}`;
 }
 
-function refusal({ call, reason, operation, target, count, first }: Kind<'refusal'>): string {
-  const about = operation === null ? '' : `, ${operation} on ${target ?? '?'}`;
+function refusal({ call, reason, script, target, count, first }: Kind<'refusal'>): string {
+  const about = script === null ? '' : `, ${script} on ${target ?? '?'}`;
   return `refused ${call}: ${words(reason)}${about}${count === 1 ? '' : `, ${count} times since ${first}`}`;
 }
 

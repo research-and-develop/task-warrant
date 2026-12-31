@@ -1,11 +1,11 @@
 /** What the service needs from outside. Whoever creates it passes these in. */
 import type { JournalEntry } from '../core/journal/events.ts';
 import type { Permit } from '../core/policy/decide.ts';
-import type { UnknownRecord } from '../kit/schema/index.ts';
+import type { ScriptRun } from '../core/scripts/ended.ts';
 
-/** Port: runs one permitted operation. `problem` is a safe word for the operator. */
+/** Port: runs one permitted script. `problem` is a safe word for the operator. */
 export interface BrokerPort {
-  execute(permit: Permit, signal: AbortSignal): Promise<{ readonly ok: true; readonly result: UnknownRecord } | { readonly ok: false; readonly problem: string }>;
+  execute(permit: Permit, signal: AbortSignal): Promise<{ readonly ok: true; readonly run: ScriptRun } | { readonly ok: false; readonly problem: 'not-permitted' | 'runner-failed' }>;
 }
 
 /** Port: the parts of the machine that a test replaces. */

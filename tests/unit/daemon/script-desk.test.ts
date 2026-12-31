@@ -6,25 +6,31 @@ import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { PagePurpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
 import { tidy } from '../../../src/daemon/script-desk.ts';
-import { createDemo } from '../../../src/demo/index.ts';
-import { copyOf, trustedIn } from '../../../src/scripts/index.ts';
+import { createDemo, EVERYTHING } from '../../../src/demo/index.ts';
+import { Catalogue, copyOf, trustedIn } from '../../../src/scripts/index.ts';
 import type { SignIn } from '../../../src/sign-in/index.ts';
 import { scriptText } from '../core/scripts/support.ts';
 import { Shelf } from '../scripts/shelf.ts';
+import { ManualRunner } from '../service/fakes.ts';
 import { finished, granted, PASSWORD, ready, yes } from '../sign-in/support.ts';
 
 const OVER = { status: 'over' };
 const [TAKEN, DONE] = [{ status: 'taken' }, { status: 'done' }];
-const given = (name: string, was: string | null = null, body = 'df -h') => ({ anew: false, was, text: scriptText({ name, body }), files: [] });
+/** While nothing is open. */
+const TRUSTED = { ...DONE, open_for: [] };
+const given = (name: string, was: string | null = null, body = 'df -h') => ({ anew: false, was, text: scriptText({ name, body, more: ['# minutes: 60'] }), files: [] });
 
 async function setUp() {
   const all = await ready();
   const [entries, shelf, journal] = [[] as JournalEntry[], new Shelf(), { works: true }];
-  const demo = createDemo(all.runtime, { record: (entry) => {
+  const record = (entry: JournalEntry) => {
     if (!journal.works) throw new Error('full');
     entries.push(entry);
-    return 'kept';
-  } });
+    return 'kept' as const;
+  };
+  const catalogue = new Catalogue(shelf, () => all.signIn.state.scripts);
+  const runner = new ManualRunner();
+  const demo = createDemo({ scripts: () => catalogue.scripts(), runner, runtime: all.runtime, journal: { record } });
   const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, scripts: shelf, keys: () => ['claude'] });
   const signsIn = async (purpose: Exclude<PagePurpose, 'passkey'> = 'trust', at = desk()) => {
     assert.equal((await finished(at.sign_in({ purpose, password: PASSWORD, code: await all.phone.nextCode() }), all.runtime)).status, 'signed_in');
@@ -34,10 +40,10 @@ async function setUp() {
   const trusts = async (...scripts: ReturnType<typeof given>[]) => {
     const at = await signsIn();
     for (const script of scripts) assert.deepEqual(await at.script(script), TAKEN);
-    assert.deepEqual(await at.trust(), DONE);
+    return at.trust();
   };
   const told = () => entries.flatMap((entry) => (entry.type === 'scripts-changed' ? [`${entry.what} ${entry.scripts.map(({ name }) => name).join(' ')}`] : []));
-  return { ...all, shelf, journal, demo, desk, signsIn, trusted, trusts, told, names: (signIn?: SignIn) => trusted(signIn).map(({ name }) => name) };
+  return { ...all, shelf, journal, demo, runner, desk, signsIn, trusted, trusts, told, names: (signIn?: SignIn) => trusted(signIn).map(({ name }) => name) };
 }
 
 it('takes a sign-in for exactly this', async () => {
@@ -61,9 +67,38 @@ it('trusts all that were handed in, at once, and writes it down', async () => {
 
 it('doesn\'t lock whoever works', async () => {
   const { demo, trusts } = await setUp();
-  demo.operator.open('never', demo.warrantsFor(['claude'], 'never'), 'code');
-  await trusts(given('a'));
+  demo.operator.open('never', demo.warrantsFor(['claude'], 'never', EVERYTHING), 'code');
+  assert.deepEqual(await trusts(given('a')), { ...DONE, open_for: ['claude'] });
   assert.equal(demo.operator.view().session.state, 'open');
+});
+
+it('a new version counts at once for whoever works, and an untrusted script is stopped where it runs', async () => {
+  const { demo, trusts, trusted, runner, signsIn } = await setUp();
+  await trusts(given('a'), given('b'));
+  demo.operator.open('never', demo.warrantsFor(['claude'], 'never', EVERYTHING), 'code');
+  const claude = demo.forClient('claude');
+  const starts = (script: string) => {
+    const plan = claude.plan({ script, target: 'web-01', arguments: {} });
+    return claude.run({ plan_id: plan.status === 'planned' ? plan.plan_id : assert.fail(plan.status) });
+  };
+  for (const script of ['a', 'b']) assert.equal(starts(script).status, 'running');
+  const first = trusted()[0]?.checksum ?? '';
+  await trusts(given('a', first, 'new'));
+  assert.deepEqual(runner.calls.map(({ signal }) => signal.aborted), [false, false], 'what runs goes on');
+  assert.equal(starts('a').status, 'running');
+  assert.deepEqual([runner.calls[0]?.script.checksum, runner.last.script.checksum], [first, trusted()[0]?.checksum]);
+  assert.deepEqual(await (await signsIn()).untrust({ names: ['a'] }), DONE);
+  assert.deepEqual(runner.calls.map(({ signal }) => signal.aborted), [true, false, true], 'in every version, and nothing else');
+  const list = claude.scripts({});
+  assert.deepEqual(list.status === 'ok' && list.scripts.map(({ script }) => script), ['b']);
+});
+
+it('says for whom it is open only where the unlock covers it', async () => {
+  const { demo, trusts, trusted } = await setUp();
+  await trusts(given('a'));
+  demo.operator.open('never', demo.warrantsFor(['claude'], 'never', { scripts: ['a'], mayChange: false }), 'code');
+  assert.deepEqual(await trusts(given('b')), TRUSTED);
+  assert.deepEqual(await trusts(given('a', trusted()[0]?.checksum ?? '', 'new')), { ...DONE, open_for: ['claude'] });
 });
 
 it('a new version takes the place of the one that it was compared with, and of no other', async () => {
@@ -73,7 +108,7 @@ it('a new version takes the place of the one that it was compared with, and of n
   const at = await signsIn();
   for (const was of [null, trusted()[1]?.checksum ?? '', 'f'.repeat(64)]) assert.deepEqual(await at.script(given('a', was, 'new')), { status: 'other_version' });
   assert.deepEqual(await at.script(given('c', first)), { status: 'other_version' }, 'there is none of it');
-  assert.deepEqual([await at.script(given('a', first, 'new')), await at.script(given('a', first, 'newer')), await at.trust()], [TAKEN, { status: 'other_version' }, DONE]);
+  assert.deepEqual([await at.script(given('a', first, 'new')), await at.script(given('a', first, 'newer')), await at.trust()], [TAKEN, { status: 'other_version' }, TRUSTED]);
   assert.equal(copyOf(shelf, trusted()[0]?.checksum ?? '')?.text.includes('new\n'), true);
   assert.deepEqual([trusted().length, shelf.files.has(first), shelf.files.size], [2, false, 3], 'the old copy is gone');
 });
@@ -164,7 +199,7 @@ it('a damaged list trusts nothing, and is replaced only by whoever knows that', 
   assert.deepEqual(names(), ['a', 'b'], 'one that could not be read for a moment has lost nothing');
   shelf.files.delete(listed);
   const next = await signsIn();
-  assert.deepEqual([await next.script({ ...given('c'), anew: true }), await next.trust(), names()], [TAKEN, DONE, ['c']]);
+  assert.deepEqual([await next.script({ ...given('c'), anew: true }), await next.trust(), names()], [TAKEN, TRUSTED, ['c']]);
 });
 
 it('takes fifty at a time, and five hundred in all', async () => {
@@ -175,11 +210,11 @@ it('takes fifty at a time, and five hundred in all', async () => {
     else {
       const at = await signsIn();
       for (const name of names) assert.deepEqual(await at.script(given(name)), TAKEN);
-      assert.deepEqual([await at.script(given('one-more')), await at.trust()], [{ status: 'too_many' }, DONE]);
+      assert.deepEqual([await at.script(given('one-more')), await at.trust()], [{ status: 'too_many' }, TRUSTED]);
     }
   }
   const at = await signsIn();
   assert.deepEqual([trusted().length, await at.script(given('one-more'))], [500, { status: 'too_many' }]);
   const first = trusted()[0] ?? assert.fail('none');
-  assert.deepEqual([await at.script(given(first.name, first.checksum, 'new')), await at.trust(), trusted().length], [TAKEN, DONE, 500], 'a new version needs no room');
+  assert.deepEqual([await at.script(given(first.name, first.checksum, 'new')), await at.trust(), trusted().length], [TAKEN, TRUSTED, 500], 'a new version needs no room');
 });

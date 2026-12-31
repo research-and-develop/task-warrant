@@ -1,8 +1,8 @@
 # Scripts, contract v1
 
 The standard for every script that TaskWarrant is to run: it says in its first lines what it is and
-what it needs. The operator reads it once and trusts it. So far the operator can
-[try](#running) one, with made-up secrets; agents get them later. Any implementation must pass
+what it needs. The operator reads it once and trusts it. Then agents can [run](jobs.md) it, as far as an [unlock](service.md#unlocking) allows. All
+secrets are made up so far. Any implementation must pass
 [`tests/fixtures/v1/scripts.json`](../../tests/fixtures/v1/scripts.json),
 [`scripts.contract.test.ts`](../../tests/integration/scripts.contract.test.ts) and
 [`try.contract.test.ts`](../../tests/integration/try.contract.test.ts).
@@ -90,7 +90,7 @@ What is trusted is known from the folder of the service, which every program of 
 | Command | Does | Exit code 1 when |
 | --- | --- | --- |
 | `twarrant trust <file or folder>...` | shows each that isn't trusted, and asks. After the last one it asks for the sign-in, once | nothing was trusted |
-| `twarrant untrust <script>...` | takes trust away from all of these, after a sign-in | one of them isn't trusted; then nothing has changed |
+| `twarrant untrust <script>...` | takes trust away from all of these, after a sign-in, and stops them where they run | one of them isn't trusted; then nothing has changed |
 
 - **What is shown:** a new one whole; of a changed one the lines that changed, with some around them. Then, right above the
   question, what it is for, how long it may take, which secrets it gets and what it changes, with `(NEW)` at what the trusted version didn't have. Long lines are
@@ -98,7 +98,10 @@ What is trusted is known from the folder of the service, which every program of 
 - **For each** Enter trusts it, `s` skips it, and Ctrl+C ends all of it. Wrong ones are named and left out.
 - **All or none:** what was accepted counts once the sign-in is done, for up to 50 scripts at a time. A service trusts up to 500.
 - **What was shown is what is trusted,** also when the file changes meanwhile. The service keeps a copy.
-- **It gives no agent anything,** and doesn't lock. On the [page](service.md#the-page) it takes the two words, like a change of
+- **It counts at once** for every agent for which a session is open and covers it, and it says for whom that is. What runs already ends with
+  the version it began with. While nothing is open it gives no agent anything. It never locks.
+- **Agents see all that a script prints,** and it reminds of that. Only its own secrets are [replaced](#running).
+- On the [page](service.md#the-page) it takes the two words, like a change of
   the sign-in.
 - **Every change of a trusted script,** by whomever, makes it `changed`: that version isn't trusted.
 - **If the list of trusted scripts is damaged,** none is trusted. `trust` says so and asks before it begins a new one.
@@ -107,8 +110,8 @@ What is trusted is known from the folder of the service, which every program of 
 
 ## Running
 
-`twarrant try <script> [<argument>=<value>...] [--target <name>]` runs a script that is trusted, with made-up
-secrets, so that the operator sees what an agent will get. It needs no service and no sign-in. What the
+The service runs a script when an agent [asks for a job](jobs.md). `twarrant try <script> [<argument>=<value>...] [--target <name>]` runs one
+the same way, so that the operator sees what an agent will get. It needs no service and no sign-in. What the
 script printed goes to stdout, its errors and what `twarrant` says to stderr. Without `--target` the target is called `example`.
 The exit code is 0 when that of the script is 0, 2 when an argument is wrong or missing, and otherwise 1.
 
@@ -135,7 +138,7 @@ something may still run, or the folder couldn't be removed, that is said.
 **What it printed** is passed on, with every secret replaced by its name, such as `[DB_PASSWORD]`: as it is, in Base64, as in a web address, as
 in JSON and as `bash -x` shows it. Of one with several lines, such as a key, each longer line counts too, and so do 8 characters or more of its beginning at the
 very end, where a script may have been cut off. A secret that was changed in any other way, or a shorter part, is
-not recognised. Then it is shortened to the beginning and the end: 48 KiB of the output and 16 KiB of the errors.
+not recognised. Then it is shortened to the beginning and the end: 24 KiB of the output and 8 KiB of the errors.
 
 What follows for whoever writes one:
 

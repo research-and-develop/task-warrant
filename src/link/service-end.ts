@@ -30,7 +30,7 @@ export interface OperatorCalls {
 /** An agent can reach these five calls and nothing else, because nothing else is in this list. */
 export const serveAgent = (bytes: Bytes, caller: Caller, agent: AgentSide): BytesEvents =>
   new ServiceEnd(bytes, caller, true, new Map<string, Call>([
-    ['operations', (input) => agent.operations(input)],
+    ['scripts', (input) => agent.scripts(input)],
     ['plan', (input) => agent.plan(input)],
     ['run', (input) => agent.run(input)],
     ['status', (input, signal) => agent.status(input, signal)],

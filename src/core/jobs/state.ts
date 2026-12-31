@@ -1,37 +1,50 @@
-import type { UnknownRecord } from '../../kit/schema/index.ts';
+import type { NotStarted, ScriptRun } from '../scripts/ended.ts';
 
 /** Public: contracts/v1/jobs.md. */
-export type JobState =
-  | { readonly status: 'running' }
-  | { readonly status: 'cancelling' }
-  | { readonly status: 'succeeded'; readonly result: UnknownRecord }
+export type JobState = { readonly status: 'running' } | { readonly status: 'cancelling' } | EndedJob;
+
+export type EndedJob = (
+  | { readonly status: 'succeeded' }
   | { readonly status: 'failed'; readonly code: FailureCode }
-  | { readonly status: 'cancelled' };
+  | { readonly status: 'cancelled' }
+) & Left;
 
-export type FailureCode = 'target_failed' | 'timed_out';
+/** What it left behind, however it ended. */
+export interface Left {
+  /** Null: it never began, or it was ended from outside. */
+  readonly exit_code: number | null;
+  readonly output: string;
+  readonly errors: string;
+  readonly may_still_run: boolean;
+}
 
-export type JobEvent =
-  | { readonly type: 'finished'; readonly result: UnknownRecord }
-  | { readonly type: 'failed'; readonly code: FailureCode }
-  /** Somebody or something wants it to end: the client, a lock, the end of the permission. */
-  | { readonly type: 'stop' }
-  /** Nothing runs any more, or we no longer wait for it. */
-  | { readonly type: 'stopped' };
+/** `internal`: a mistake of ours. */
+export type FailureCode = 'exit_code' | 'timed_out' | 'too_much_output' | NotStarted | 'internal';
 
-export const isFinal = (state: JobState): boolean => state.status !== 'running' && state.status !== 'cancelling';
+/** Why it was told to stop: somebody or a lock wanted it, or its time was over. */
+export type StopReason = 'asked' | 'late';
 
-/** The first final state stays, and once a job is told to stop, no result counts any more. */
-export function nextState(state: JobState, event: JobEvent): JobState {
-  if (state.status === 'cancelling') return event.type === 'stop' ? state : { status: 'cancelled' };
-  if (state.status !== 'running') return state;
-  switch (event.type) {
-    case 'finished':
-      return { status: 'succeeded', result: event.result };
-    case 'failed':
-      return { status: 'failed', code: event.code };
-    case 'stop':
-      return { status: 'cancelling' };
+export const isFinal = (state: JobState): state is EndedJob => state.status !== 'running' && state.status !== 'cancelling';
+
+const NOTHING: Left = { exit_code: null, output: '', errors: '', may_still_run: false };
+
+/** `stop`: null when nobody told it to. Once somebody did, that is what counts, and the exit code says how far it came. */
+export function endOf(run: ScriptRun, stop: StopReason | null): EndedJob {
+  if (run.ended === 'not_started') return stop === null ? { status: 'failed', code: run.why, ...NOTHING } : { ...stopped(stop), ...NOTHING };
+  const left: Left = { exit_code: run.exitCode, output: run.output, errors: run.errors, may_still_run: !run.isAllGone };
+  if (stop !== null) return { ...stopped(stop), ...left };
+  switch (run.ended) {
+    case 'by_itself':
+      return run.exitCode === 0 ? { status: 'succeeded', ...left } : { status: 'failed', code: 'exit_code', ...left };
+    case 'timed_out':
+    case 'too_much_output':
+      return { status: 'failed', code: run.ended, ...left };
     case 'stopped':
-      return { status: 'cancelled' };
+      return { status: 'cancelled', ...left };
   }
 }
+
+/** Nobody knows what became of it. `stop` null: it was lost by a mistake of ours. */
+export const lostEnd = (stop: StopReason | null): EndedJob => ({ ...(stop === null ? { status: 'failed', code: 'internal' } as const : stopped(stop)), ...NOTHING, may_still_run: true });
+
+const stopped = (why: StopReason) => (why === 'late' ? { status: 'failed', code: 'timed_out' } as const : { status: 'cancelled' } as const);

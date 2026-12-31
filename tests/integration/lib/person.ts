@@ -103,6 +103,19 @@ export class Person {
     assert.equal(exitCode, 0, output);
   }
 
+  /** Trusts so many scripts of a file or a folder, without a look at them. Gives what the command said at the end. */
+  async trusts(at: string, count = 1): Promise<string> {
+    const typing = this.runs('trust', at);
+    for (let one = 0; one < count; one++) {
+      await typing.shows('Enter trusts it');
+      typing.type('\r');
+    }
+    await this.signsIn(typing);
+    const { exitCode, output } = await typing.ended;
+    assert.equal(exitCode, 0, output);
+    return output;
+  }
+
   /** Signs in and presses Enter. Gives what was shown before that. */
   async unlocks(...args: string[]): Promise<string> {
     const typing = this.runs('unlock', ...args);

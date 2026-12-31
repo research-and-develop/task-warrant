@@ -11,13 +11,13 @@ import { asProblem } from '../../../src/audit/problem.ts';
 import { refused, setUp, START, started } from './support.ts';
 
 describe('names of refusals', () => {
-  it('made-up operations count like made-up targets, and refusals without a name do not', (t) => {
+  it('made-up scripts count like made-up targets, and refusals without a name do not', (t) => {
     const { open, read } = setUp(t);
     const log = open();
     for (const call of ['run', 'status', 'cancel'] as const) log.record({ at: START, type: 'refused', client: 'a', call, reason: 'not-found' });
-    for (let n = 0; n < 50; n++) log.record({ at: START + n, type: 'refused', client: 'a', call: 'plan', reason: 'operation-not-covered', operation: `op.x${n}`, target: 't' });
-    const seen = read().flatMap((line) => (line.kind === 'refusal' && line.call === 'plan' ? [[line.operation, line.target, line.count, line.last.slice(-4)]] : []));
-    assert.deepEqual(seen, [['op.x0', 't', 1, '000Z'], ['op.x1', 't', 1, '001Z'], [null, null, 48, '049Z']]);
+    for (let n = 0; n < 50; n++) log.record({ at: START + n, type: 'refused', client: 'a', call: 'plan', reason: 'script-not-covered', script: `x${n}`, target: 't' });
+    const seen = read().flatMap((line) => (line.kind === 'refusal' && line.call === 'plan' ? [[line.script, line.target, line.count, line.last.slice(-4)]] : []));
+    assert.deepEqual(seen, [['x0', 't', 1, '000Z'], ['x1', 't', 1, '001Z'], [null, null, 48, '049Z']]);
   });
 
   it('are found by the time they were counted last, which is the one that is printed first', (t) => {

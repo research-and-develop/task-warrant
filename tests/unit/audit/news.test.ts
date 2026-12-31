@@ -82,7 +82,7 @@ describe('news of the log', () => {
     const { last, unconfirmed } = look();
     assert.deepEqual(unconfirmed, [{ seq: 4, client: 'a', ended: START + 7 }]);
     assert.equal(look({ after: last }).unconfirmed.length, 1);
-    log.record({ at: START + 9, type: 'job-returned', job: 'stuck', client: 'a', operation: 'host.disk_usage', target: 'web-01' });
+    log.record({ at: START + 9, type: 'job-returned', job: 'stuck', client: 'a', script: 'disk-report', checksum: 'a'.repeat(64), target: 'web-01' });
     assert.deepEqual(look().unconfirmed, []);
   });
 });

@@ -47,7 +47,7 @@ left out, it is `.taskwarrant` in the user's home.
   for each character, and that only until Enter.
 - An error is one line that starts with `twarrant`. An unexpected failure says
   `INTERNAL` and never repeats the underlying error's text.
-- Text from outside (arguments, later also targets and scripts) is never printed
+- Text from outside, such as arguments, scripts and what they print, is never printed
   raw: every control, format and line-separator character, and every other one that can't be seen or only looks
   like a space, appears as `\u{…}` with its code point in hexadecimal.
 - If nobody reads the output any more, that is not an error: the exit code stays.

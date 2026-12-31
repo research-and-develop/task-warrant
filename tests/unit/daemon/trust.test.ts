@@ -10,6 +10,7 @@ import { atWork } from './sign-in.support.ts';
 import { twarrant } from './support.ts';
 
 const ENTER = [/^Enter trusts it, s skips it/, ''] as const;
+const CLOSED = 'No agent can run that yet: "twarrant unlock" opens it.';
 const SKIP = [/^Enter trusts it, s skips it/, 's'] as const;
 
 function repository() {
@@ -26,8 +27,8 @@ it('reads first, signs in last, and trusts what was accepted', async (t) => {
   const { place, write } = repository();
   for (const name of ['a', 'b', 'c']) write(name, { body: `echo body of ${name}` });
   const { exitCode, out, seen, err } = await operator.runs(['trust', place], [ENTER, SKIP, [/^Enter trusts it/, 'yes'], ENTER, ...operator.signIn()]);
-  assert.deepEqual([exitCode, out, err], [0, 'Trusted: a, c.', '']);
-  assert.match(seen, /--- b \(2 of 3\) ---[^]*echo body of b[^]*Script {9}b, NEW[^]*Enter trusts it[^]*Sign in to trust a, c\.[^]*Password: hidden/);
+  assert.deepEqual([exitCode, out, err], [0, `Trusted: a, c. ${CLOSED}`, '']);
+  assert.match(seen, /--- b \(2 of 3\) ---[^]*echo body of b[^]*Script {9}b, NEW[^]*Agents see all that it prints\.[^\n]*\nEnter trusts it[^]*Sign in to trust a, c\.[^]*Password: hidden/);
   const listed = await twarrant(folder, 'scripts');
   assert.deepEqual(listed.out.map((line) => line.replace(/\d{4}-\d\d-\d\d \d\d:\d\d/, 'WHEN')), ['a  WHEN  reads    Which disks are nearly full', 'c  WHEN  reads    Which disks are nearly full']);
   assert.deepEqual((await twarrant(folder, 'scripts', place)).out.map((line) => line.split(/ +/).slice(0, 2)), [['trusted', 'a'], ['NEW', 'b'], ['trusted', 'c']]);
@@ -89,7 +90,7 @@ it('names what is wrong and goes on with the others; two of one name are both wr
   write('one', { name: 'same' });
   write('two', { name: 'same' });
   const { exitCode, out, seen } = await operator.runs(['trust', place], [ENTER, ...operator.signIn()]);
-  assert.deepEqual([exitCode, out], [0, 'Trusted: good.']);
+  assert.deepEqual([exitCode, out], [0, `Trusted: good. ${CLOSED}`]);
   assert.match(seen, /WRONG {2}[^\n]*bad\.sh\n {7}line 5: expected one of twarrant, about/);
   assert.equal(seen.match(/a name that no other script here has/g)?.length, 2);
 });
@@ -116,7 +117,7 @@ it('untrust takes them away by their names', async (t) => {
   const wrong = await operator.runs(['untrust', 'a', 'x'], operator.signIn());
   assert.match(wrong.err, /not all of these are trusted/);
   const { exitCode, out } = await operator.runs(['untrust', 'a'], operator.signIn());
-  assert.deepEqual([exitCode, out], [0, 'No longer trusted: a.']);
+  assert.deepEqual([exitCode, out], [0, 'No longer trusted: a. Where one was running, it was told to stop.']);
   assert.match((await twarrant(folder, 'scripts')).out.join('\n'), /^b /);
   for (const args of [[], ['../a']]) assert.equal((await operator.runs(['untrust', ...args], [])).exitCode, 2);
 });
@@ -142,5 +143,5 @@ it('a damaged list is told, and replaced only after a question', async (t) => {
   assert.deepEqual([listed.exitCode, listed.out], [1, []]);
   assert.match(listed.err.join(''), /is damaged, so none is trusted/);
   const { exitCode, out } = await operator.runs(['trust', path.join(place, 'a.sh')], [[/DAMAGED[^]*begins a new one/, ''], ENTER, ...operator.signIn()]);
-  assert.deepEqual([exitCode, out], [0, 'Trusted: a.']);
+  assert.deepEqual([exitCode, out], [0, `Trusted: a. ${CLOSED}`]);
 });

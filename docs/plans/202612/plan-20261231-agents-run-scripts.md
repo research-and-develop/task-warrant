@@ -56,13 +56,13 @@ Confirmed by the owner on 2026-12-31, after the plan was written:
    unlock; the next one opens everything again. Choosing by server comes in phase 4, with real servers.
 8. **`twarrant untrust` also stops that script** where it is running. Whoever takes trust away doesn't want it to go on.
 9. **A script that changes something runs once at a time on a target.** Two agents that pack the same old notes at the same moment could
-   destroy them. The second one is told `busy` and tries again. Scripts that only read may overlap.
+   destroy them. The second one is told `busy` and tries again. Scripts that only read may overlap, on one target and on many.
 10. **Until phase 4 the targets are two names, `web-01` and `db-01`, and the script runs on your PC.** It gets the name and made-up secrets, so it reaches no server. **But
     it really runs:** one that deletes files deletes them here.
 
 *Defaults,* cheap to change:
 
-- Four scripts at once for each agent, 16 for all together.
+- 16 scripts at once for each agent, 32 for all together.
 - An agent gets up to 24 KiB of output and 8 KiB of errors, beginning and end. That is less than the 48 KiB that `try` shows today:
   Claude Code warns above 10,000 tokens per answer, and keeps very long ones out of the conversation. Real clients decide the final number, and `try` then shows the same.
 - An agent waits up to 45 seconds in one call instead of ten, because scripts may take an hour. Also to be tried with real clients.
@@ -102,8 +102,8 @@ What an attacker controls: every call of an agent, the files in the repository, 
 | Our copy was changed on the disk | read and compared again right before each run: `copy_damaged` |
 | Find out which scripts exist | `denied` is the same for one that isn't trusted, isn't open or doesn't exist. `busy` can show that somebody else runs one |
 | Go on after a lock, an `untrust`, the end of the permission or its minutes | all four stop it the same way. If something may still run, the agent, the log and the notices say so |
-| Use up all 16 places | four per agent, and a script that leaves something behind frees its place, but stays marked in the log |
-| Break the connection with special characters | the limit of a message follows from the largest answer, and a test sends four of those at once |
+| Use up all 32 places | 16 per agent, and a script that leaves something behind frees its place, but stays marked in the log |
+| Break the connection with special characters | the limit of a message follows from the largest answer, and a test sends several of those at once |
 | Text of a server gives the agent orders | **not stopped,** as for everything an agent reads. The tools call the output data, not instructions, and the permission holds whatever the agent believes |
 | Read a password that TaskWarrant didn't inject | **not stopped.** Hence the reminder when you trust a script |
 | `twarrant mcp --environment demo`, which is open without a sign-in, runs your scripts | it can't: it has made-up answers only, and nothing in it can start a program. A guard checks that |
@@ -115,21 +115,21 @@ What an attacker controls: every call of an agent, the files in the repository, 
   - Do: look first what exists, the first lines with every key, a whole example, the rules that matter most, how to test it with
     made-up values, `twarrant scripts <folder>` to check it, and what the user has to do. At most 120 lines
   - Proof: the example passes our own check and runs; a test compares keys, kinds and limits with the code, so the guide can't become wrong unnoticed
-- [ ] **2. Permission and decision** for scripts instead of operations
+- [x] **2. Permission and decision** for scripts instead of operations
   - Files: `src/core/policy/`, `src/core/jobs/`, `contracts/v1/jobs.md`, fixtures; `contracts/v1/host.disk_usage.md` goes
   - Proof: fixtures for each step of the decision, with a new version, `--read-only` and `--only`
-- [ ] **3. The service runs them**
+- [x] **3. The service runs them**
   - Files: `src/service/`, `src/broker/`, `src/runner/`, `src/scripts/`, `src/daemon/`, guard `layering`
   - Do: trusted scripts looked up at each call; the time limit of the script; output also after a stop; places per agent, in all and per target
-  - Proof, on Windows and Linux: 16 at once and one lock, nothing goes on; the service killed; a version trusted while the old one runs and
+  - Proof, on Windows and Linux: 32 at once and one lock, nothing goes on; the service killed; a version trusted while the old one runs and
     between plan and run; `untrust` during a run; a copy changed on the disk; something that stays alive
-- [ ] **4. The tools and the way to them**
+- [x] **4. The tools and the way to them**
   - Files: `src/mcp/tools.ts`, `src/link/`, `src/demo/`, `contracts/v1/mcp.md`, fixtures
-  - Proof: the largest possible answer arrives, four at once; 500 scripts can be listed; no answer contains a secret, a path or the code
-- [ ] **5. The log** gets the checksum and the exit code
+  - Proof: the largest possible answer arrives, several at once; 500 scripts can be listed; no answer contains a secret, a path or the code
+- [x] **5. The log** gets the checksum and the exit code
   - Files: `src/audit/`, `src/core/journal/`, `src/cli/audit-text.ts`, `contracts/v1/audit.md`
   - Proof: logs of all earlier versions are read and brought up to date; output and arguments are never in one
-- [ ] **6. `unlock`, `trust`, `untrust`** for you
+- [x] **6. `unlock`, `trust`, `untrust`** for you
   - Files: `src/cli/commands/`, `src/daemon/desk.ts`, `src/daemon/script-desk.ts`, `contracts/v1/service.md`, `contracts/v1/scripts.md`
   - Do: `unlock` shows how many scripts open, which of them change something, and that later ones count too; `trust` has the reminder and says for whom a
     script is open now
@@ -150,6 +150,10 @@ What an attacker controls: every call of an agent, the files in the repository, 
 - `twarrant try` for a script that isn't trusted yet: an agent can start its own file by itself, without us
 
 ## Changes while building
+
+- **More at once,** on the wish of the owner, who wants to look at many servers together: 16 per agent and 32 in all, instead of 4 and 16. Tried with 32: on
+  Windows all are back after 1.3 s and take 32 MiB of memory each, and a stop takes 0.1 s. With 64 the service could do nothing else for 1.5 s.
+- **One call for several targets** comes with real servers in phase 4. Until then an agent asks once for each.
 
 ## Review notes
 

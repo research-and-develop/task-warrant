@@ -1,9 +1,9 @@
 import type { ClientSide } from '../core/jobs/client-side.ts';
 import type { JournalEvent } from '../core/journal/events.ts';
 import type { Factor } from '../core/operator/desk.ts';
-import type { Operation } from '../core/operations/operation.ts';
 import type { End } from '../core/policy/end.ts';
 import type { Warrant } from '../core/policy/warrant.ts';
+import type { TrustedScript } from '../core/scripts/trusted.ts';
 import { ServiceClient } from './client.ts';
 import { checkLimits, type Limits } from './limits.ts';
 import type { BrokerPort, Journal, Runtime } from './ports.ts';
@@ -13,7 +13,8 @@ import { steadyClock } from './steady-clock.ts';
 
 export interface ServiceParts {
   readonly environment: string;
-  readonly operations: readonly Operation[];
+  /** Those that are trusted now, by their names. Asked at each call, so a new version counts at once. */
+  scripts(): readonly TrustedScript[];
   readonly broker: BrokerPort;
   readonly journal: Journal;
   readonly runtime: Runtime;
@@ -26,8 +27,12 @@ export interface OperatorSide {
   open(end: End, warrants: readonly Warrant[], factor: Factor): boolean;
   lock(): Promise<LockReport>;
   view(): OperatorView;
+  /** Stops every job that runs one of these. */
+  stopScripts(names: readonly string[]): void;
   /** For what happens at the sign-in. False: it was not kept, so it must not happen. */
   record(event: JournalEvent): boolean;
+  /** What is granted now. Empty while it is locked. */
+  warrants(): readonly Warrant[];
   /** The clock that sessions end by. */
   now(): number;
   /** The last entry of this service, after the lock. */
@@ -42,7 +47,6 @@ export interface Service {
 
 export function createService(parts: ServiceParts): Service {
   const limits = checkLimits(parts.limits);
-  if (new Set(parts.operations.map(({ name }) => name)).size !== parts.operations.length) throw new Error('two operations have the same name; rename one');
   const runtime: Runtime = {
     now: steadyClock(() => parts.runtime.now(), () => parts.runtime.elapsed()),
     elapsed: () => parts.runtime.elapsed(),
@@ -51,9 +55,8 @@ export function createService(parts: ServiceParts): Service {
   };
   const recorder = new Recorder(parts.journal, runtime.now);
   const sessions = new Sessions(limits, recorder, runtime.now, runtime.after);
-  const { environment, operations, broker } = parts;
   return {
     operator: sessions,
-    forClient: (client) => new ServiceClient(client, { environment, operations, broker, runtime, recorder, limits, sessions }),
+    forClient: (client) => new ServiceClient(client, { environment: parts.environment, scripts: () => parts.scripts(), broker: parts.broker, runtime, recorder, limits, sessions }),
   };
 }

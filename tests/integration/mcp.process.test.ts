@@ -15,7 +15,7 @@ const CLEAN = { code: 0, signal: null, stderr: '' };
 async function withRunningJob() {
   const peer = startMcp();
   const ask = await askOver(peer, '2025-11-25');
-  const plan = await ask('plan', { operation: 'host.disk_usage', target: 'slow-01', arguments: { mount: '/' } });
+  const plan = await ask('plan', { script: 'slow-report', target: 'web-01', arguments: {} });
   const job = await ask('run', { plan_id: plan['plan_id'] ?? null });
   assert.equal(job['status'], 'running');
   return { peer, id: job['job_id'] ?? null };
@@ -29,7 +29,7 @@ describe('twarrant mcp as a process', { concurrency: 4 }, () => {
     assert.equal((await peer.next())['id'], 'ping', 'the waiting call holds nothing up');
     const start = performance.now();
     assert.deepEqual(await peer.close(), []);
-    assert.ok(performance.now() - start < 5_000, 'it did not sit out the ten seconds');
+    assert.ok(performance.now() - start < 5_000, 'it did not sit out its 45 seconds');
   });
 
   it('ends when nobody reads its output any more, although its input stays open', async () => {
@@ -76,7 +76,7 @@ describe('twarrant mcp as a process', { concurrency: 4 }, () => {
     const peer = startMcp();
     peer.send(OPEN);
     await peer.next();
-    for (let id = 0; id < 200; id++) peer.send(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'twarrant_operations_list' } }));
+    for (let id = 0; id < 200; id++) peer.send(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'twarrant_scripts_list' } }));
     let refused = 0;
     for (let i = 0; i < 200; i++) if ((JSON.stringify(await peer.next())).includes('Too many calls')) refused += 1;
     // How many get through depends on how the pipe cuts them up: 32 at least, and never many more than 50.
@@ -88,8 +88,8 @@ describe('twarrant mcp as a process', { concurrency: 4 }, () => {
     const secret = 'synthetic-secret-in-the-environment';
     const peer = startMcp({ env: { TWARRANT_TOKEN: secret, CLAUDE_CODE_MESSAGING_TOKEN: secret } });
     const ask = await askOver(peer, '2025-11-25');
-    await ask('operations', {});
-    await ask('operations', { [secret]: 1 });
+    await ask('scripts', {});
+    await ask('scripts', { [secret]: 1 });
     peer.send('{"jsonrpc":');
     await peer.next();
     await peer.close();
@@ -109,7 +109,7 @@ describe('twarrant mcp as a process', { concurrency: 4 }, () => {
     const rights = ['--permission', `--allow-fs-read=${path.join(ROOT, 'dist')}`, `--allow-fs-read=${path.join(ROOT, 'package.json')}`];
     const peer = startMcp({ command: [process.execPath, ...rights, COMPILED_CLI] });
     const ask = await askOver(peer, 'modern');
-    const plan = await ask('plan', { operation: 'host.disk_usage', target: 'web-01', arguments: { mount: '/' } });
+    const plan = await ask('plan', { script: 'disk-report', target: 'web-01', arguments: { limit: 80 } });
     const job = await ask('run', { plan_id: plan['plan_id'] ?? null });
     assert.equal((await ask('status', { job_id: job['job_id'] ?? null }))['status'], 'succeeded');
     assert.deepEqual(await peer.close(), []);

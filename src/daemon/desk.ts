@@ -1,9 +1,11 @@
 import type { JournalEvent } from '../core/journal/events.ts';
-import { type Answers, APP, type Asked, type Factor, MAX_AGENTS, type Offer, type OperatorDesk, type PagePurpose, type SignedIn } from '../core/operator/desk.ts';
+import { type Answers, APP, type Asked, type Factor, MAX_AGENTS, type OperatorDesk, type PagePurpose, type SignedIn } from '../core/operator/desk.ts';
 import { type End, isRunning } from '../core/policy/end.ts';
-import type { Demo } from '../demo/index.ts';
+import type { Choice, Demo } from '../demo/index.ts';
 import type { ScriptStore } from '../local/index.ts';
+import { trustedIn } from '../scripts/index.ts';
 import { base32, type Changed, type Grant, isGoodPassword, type PageAttempt, type PageSignIn, type SignedInAttempt, type SignIn, whyNotAdd } from '../sign-in/index.ts';
+import { choiceOf, notTrusted, openFor, shownAgents, shownScripts } from './offer.ts';
 import { ScriptDesk } from './script-desk.ts';
 
 export interface DeskParts {
@@ -20,8 +22,6 @@ export interface DeskParts {
 type What = Extract<JournalEvent, { readonly type: 'sign-in-changed' }>['what'];
 
 const MINUTE = 60_000;
-/** Of each kind of agent that stays closed. */
-const SHOWN = 20;
 const OVER = { status: 'over' } as const;
 
 /** What one connection of the operator can do after a sign-in. It ends with the connection. */
@@ -33,7 +33,7 @@ export class Desk implements OperatorDesk {
   #factor: Factor = 'none';
   #scripts: ScriptDesk | null = null;
   #attempt: PageAttempt | null = null;
-  #offered: { readonly agents: readonly string[]; readonly end: End } | null = null;
+  #offered: { readonly agents: readonly string[]; readonly end: End; readonly choice: Choice } | null = null;
 
   constructor(parts: DeskParts) {
     this.#parts = parts;
@@ -111,7 +111,7 @@ export class Desk implements OperatorDesk {
     return mine === null ? OVER : this.#ended(await this.#parts.signIn.removeFactor(mine, name, this.#recording(name === APP ? 'app-removed' : 'passkey-removed')));
   }
 
-  async offer({ who, minutes }: Asked['offer']): Promise<Answers['offer']> {
+  async offer({ who, minutes, ...which }: Asked['offer']): Promise<Answers['offer']> {
     const { signIn, demo, keys } = this.#parts;
     const mine = this.#signedIn();
     const before = mine === null ? null : signIn.contentFor(mine);
@@ -122,12 +122,17 @@ export class Desk implements OperatorDesk {
     const without = wanted.filter((name) => !all.includes(name));
     if (without.length > 0) return { status: 'no_key', agents: without };
     if (wanted.length > MAX_AGENTS) return { status: 'too_many_agents' };
+    const [choice, trusted, { scripts }] = [choiceOf(which), demo.scripts(), signIn.state];
+    const unknown = notTrusted(choice, trusted);
+    if (unknown.length > 0) return { status: 'not_trusted', names: unknown };
     const end: End = minutes === null ? 'never' : demo.operator.now() + minutes * MINUTE;
-    if (wanted.length > 0) this.#offered = { agents: wanted, end };
+    if (wanted.length > 0) this.#offered = { agents: wanted, end, choice };
     return {
-      ...shown(wanted, all, before.known),
+      status: 'offer',
+      ...shownAgents(wanted, all, before.known),
+      ...shownScripts(choice, demo.targets, trusted),
+      is_damaged: scripts !== null && trustedIn(this.#parts.scripts, scripts)?.length !== trusted.length,
       environment: demo.environment,
-      allows: demo.allows.map(({ operation, targets }) => ({ operation, targets })),
       until: end === 'never' ? end : new Date(end).toISOString(),
       running: this.#now().running,
     };
@@ -138,7 +143,7 @@ export class Desk implements OperatorDesk {
     const [mine, offered] = [this.#signedIn(), this.#offered];
     if (mine === null || offered === null || !isRunning(offered.end, demo.operator.now())) return OVER;
     this.#offered = null;
-    if (!demo.operator.open(offered.end, demo.warrantsFor(offered.agents, offered.end), this.#factor)) {
+    if (!demo.operator.open(offered.end, demo.warrantsFor(offered.agents, offered.end, offered.choice), this.#factor)) {
       signIn.drop(mine);
       return { status: 'not_recorded' };
     }
@@ -216,8 +221,13 @@ export class Desk implements OperatorDesk {
   #enter({ grant, factor }: SignedInAttempt): void {
     this.#take(grant);
     [this.#factor, this.#offered] = [factor, null];
-    const { signIn, scripts: store, demo: { operator } } = this.#parts;
-    this.#scripts = grant.purpose === 'trust' ? new ScriptDesk({ signIn, store, now: () => operator.now(), record: (event) => operator.record(event) }, grant) : null;
+    const { signIn, scripts: store, demo } = this.#parts;
+    const { operator } = demo;
+    this.#scripts = grant.purpose !== 'trust' ? null : new ScriptDesk({
+      ...{ signIn, store, now: () => operator.now(), record: (event) => operator.record(event) },
+      openFor: (names) => openFor(operator.warrants(), demo.scripts(), names),
+      stop: (names) => void operator.stopScripts(names),
+    }, grant);
   }
 
   #welcome({ factor, recoveryLeft, wrong }: SignedInAttempt): SignedIn {
@@ -237,12 +247,4 @@ export class Desk implements OperatorDesk {
     if (status === 'not_saved') this.#parts.demo.operator.record({ type: 'sign-in-changed', what: 'not-saved' });
     return { status };
   }
-}
-
-/** Who gets something, and who doesn't. Those that stay closed are cut short, those that open never are. */
-function shown(agents: readonly string[], all: readonly string[], known: readonly string[]): Pick<Offer, 'status' | 'agents' | 'added' | 'closed' | 'fresh' | 'more'> {
-  const isKnown = (name: string) => known.includes(name);
-  const rest = all.filter((name) => !agents.includes(name));
-  const [closed, fresh] = [rest.filter(isKnown).slice(0, SHOWN), rest.filter((name) => !isKnown(name)).slice(0, SHOWN)];
-  return { status: 'offer', agents, added: agents.filter((name) => !isKnown(name)), closed, fresh, more: rest.length - closed.length - fresh.length };
 }

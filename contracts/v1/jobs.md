@@ -1,18 +1,18 @@
 # Jobs, contract v1
 
-How a client plans, runs, watches and cancels an operation. Any implementation
+How a client finds, plans, runs, watches and cancels a [trusted script](scripts.md). Any implementation
 must pass the cases in [`tests/fixtures/v1/jobs.json`](../../tests/fixtures/v1/jobs.json)
 ([how they are matched](#fixture-format)).
 
 ## Calls
 
-Each call takes one object. All fields are required and no other field is accepted.
+Each call takes one object. All fields are required, except `after`, and no other field is accepted.
 
 | Call | Input | Answers besides `invalid`, `locked` and `unavailable` |
 | --- | --- | --- |
-| `operations` | `{}` | `ok` with `operations` |
-| `plan` | a request such as that of [`host.disk_usage`](host.disk_usage.md#request) | `planned`, `denied` |
-| `run` | `plan_id` | a [job](#job), `denied`, `not_found`, `busy`, `unknown` |
+| `scripts` | `{}`, or `after`, a name | `ok` with `scripts` and `next` |
+| `plan` | a [request](#request) | `planned`, `denied` |
+| `run` | `plan_id` | a [job](#job), `denied`, `not_found`, `busy`, `outdated`, `unknown` |
 | `status` | `job_id` | a job, `not_found` |
 | `cancel` | `job_id` | a job, `not_found`, `unknown` |
 
@@ -20,27 +20,78 @@ Every answer is an object with a `status`.
 
 | `status` | Means | Other fields |
 | --- | --- | --- |
-| `ok` | what this client may do now | `operations`: a list of `operation`, `targets`, `allowed_arguments`, `arguments_schema` (JSON Schema) |
+| `ok` | what this client may run now | [`scripts`](#the-list), `next` |
 | `planned` | nothing has happened yet, and nothing is granted | `plan_id`, `expires_at` |
 | `invalid` | the input is malformed | `problems`: a list of `path` and `expected` |
 | `locked` | no session is open | |
 | `denied` | not allowed; never says why | |
 | `not_found` | the id doesn't exist, has expired, or belongs to another client or an earlier session: never says which | |
-| `busy` | this client already runs as many jobs as it may | |
+| `busy` | too many jobs run, of this client or in all; or this script, which changes something, runs on this target already, for whomever | |
+| `outdated` | another version of the script is trusted by now than the one that was planned. Plan again | |
 | `unavailable` | nothing was done | `reason`, see [below](#a-service-that-cant-be-reached) |
 | `unknown` | the connection was lost after asking: it may have been done | |
 
-- **`plan`** decides as the [operation's contract](host.disk_usage.md#decision) says.
+- **`plan`** decides [as below](#decision), and remembers the version that is trusted then.
 - **`run`** decides again. The first `run` of a plan starts one job. Every later one
   returns that same job, so a retry is always safe. To run something again, plan
   again. After `busy`, `denied` or `unavailable` the plan can be tried again until
-  `expires_at`.
+  `expires_at`, ten minutes after it was made.
 - **`status`** may wait for the job to end before it answers.
 - **A lock** ends all jobs. Their ids are `not_found` in every later session.
+- **At once:** 16 jobs of one client, and 32 in all. One of a script that only reads may run as often as there is
+  room, also on one target. One that changes something runs once at a time on each target.
 - Ids are 1 to 64 characters `A`–`Z`, `a`–`z`, `0`–`9`, `_`, `-`. They grant
   nothing. Times are UTC, ISO 8601 with exactly three decimals and `Z`.
 
+## The list
+
+Every script that this client may run now, in the order of the names. It is always what is trusted at this moment.
+
+| Field | |
+| --- | --- |
+| `script` | its name |
+| `version` | the first 12 characters of its checksum, as `twarrant scripts` shows it |
+| `about`, `minutes`, `secrets` | as in its [first lines](scripts.md#the-first-lines). Of the secrets only the names |
+| `changes` | what it changes, or null: it says that it only reads |
+| `arguments` | an object with the kind of each argument, in the words of the script: `{ "limit": "number 1 100" }` |
+| `targets` | where it may run |
+
+One answer has up to 50 scripts, and fewer when they say much of themselves. `next` is null at the end. Otherwise it is a name:
+`after` with that name gives what follows. Its code and its place are never in an answer.
+
+## Request
+
+```json
+{ "script": "disk-report", "target": "web-01", "arguments": { "limit": 80 } }
+```
+
+| Field | Rule |
+| --- | --- |
+| `script` | a name [as in its first lines](scripts.md#the-first-lines) |
+| `target` | 1 to 63 characters `a`–`z`, `0`–`9`, `.`, `-`; the first and last are a letter or digit |
+| `arguments` | exactly those of the script, each of its [kind](scripts.md#the-first-lines). A `number` is a number, the others are texts |
+
+## Decision
+
+What a client may do comes from an [unlock](service.md#unlocking). The first question answered with no decides:
+
+| Step | Question | If not |
+| ---: | --- | --- |
+| 1 | Is the request well-formed? `arguments` only has to be an object here | `invalid` |
+| 2 | Is the session open, and is now before its end? | `locked` |
+| 3 | Does the unlock cover a script of this name for this client? | `denied` |
+| 4 | Is one trusted now? | `denied` |
+| 5 | Does it only read, or may this client also run what changes something? | `denied` |
+| 6 | Are the arguments those of the script? | `invalid` |
+| 7 | Is the target covered? | `denied` |
+
+- Nothing starts before the last yes.
+- **`denied` never says why.** An unknown target, an unknown script and a forbidden one get the same answer.
+- **`invalid`** says which field is wrong and what is expected. It never repeats what was sent.
+- At the exact time of an end the permission is already over.
+
 ## A service that can't be reached
+
 
 An agent may be a process apart from the [service](service.md). Then these answers are
 possible too:
@@ -59,42 +110,49 @@ the second one did nothing. Then only the operator can find out. A client that c
 
 ## Job
 
-`job_id`, `operation`, `target`, `status`, and for some states one more field:
+`job_id`, `script`, `version`, `target`, `status`, and once it has ended also these:
 
-| `status` | Means | Other fields | Can become |
-| --- | --- | --- | --- |
-| `running` | the target was asked | | any other |
-| `cancelling` | told to stop, not confirmed yet | | `cancelled` |
-| `succeeded` | the answer was checked | `result`, as the operation's contract says | |
-| `failed` | there is no result | `code` | |
-| `cancelled` | ended by the client or because the permission ended; we no longer wait for the target | | |
+| Field | |
+| --- | --- |
+| `exit_code` | that of the script, or null: it never began, or it was ended from outside |
+| `output`, `errors` | what it [printed](scripts.md#running), its secrets replaced by their names |
+| `may_still_run` | true: something that it started may still be at work. The operator sees that too |
+| `code` | only with `failed`: why |
 
-`code` is `target_failed` (no answer, or one that breaks the contract) or
-`timed_out`. The target's own error is never passed on.
+| `status` | Means | Can become |
+| --- | --- | --- |
+| `running` | it was started | any other |
+| `cancelling` | told to stop, not ended yet | `cancelled`, or `failed` when its minutes were over |
+| `succeeded` | it ended by itself with exit code 0 | |
+| `failed` | see `code` | |
+| `cancelled` | ended by the client, a lock, the end of the permission, or because nobody trusts it any more | |
 
-A target that is told to stop has five seconds to confirm it. After that the job is
-`cancelled` all the same, and after `timed_out` nobody waits either. **Both can mean
-that something still runs on the target;** the operator sees which jobs did not
-confirm. Such a job still counts as running when the next one is started.
+| `code` | Means |
+| --- | --- |
+| `exit_code` | it ended by itself with another exit code than 0 |
+| `timed_out` | its minutes were over |
+| `too_much_output` | it printed more than 1 MiB |
+| `no_secret`, `no_program`, `no_folder`, `no_stop`, `copy_damaged` | it never began: a secret is missing, its language isn't installed, there is no place for its files, nothing could end it for certain, or our copy is not the one that was trusted. For the operator |
+| `internal` | a mistake of ours |
 
-The first `run` of a plan always answers `running`, and `cancel` on a running job
-`cancelling`; what follows is read with `status`. The first final state stays. A result that arrives after `cancelling` is dropped.
-`cancel` on a finished job changes nothing and returns it.
+- **A job ends when nothing of it runs any more.** One that is told to stop has five seconds for that. After that it has ended all the same,
+  with `may_still_run`, and its place is still taken until it is back.
+- The first `run` of a plan always answers `running`, and `cancel` on a running job
+  `cancelling`; what follows is read with `status`. The first final state stays.
+  `cancel` on a finished job changes nothing and returns it.
+- **A job ends with the version it began with,** also when another one is trusted meanwhile.
 
 ## Demo environment
 
-Synthetic. Every client may ask `host.disk_usage` for the mount `/` of these targets,
-with at most four jobs at once:
+The targets `web-01` and `db-01`. Both are only names: a script really runs, on the computer of the service, with the name in `TWARRANT_TARGET` and with
+made-up secrets.
 
-| Target | Does |
-| --- | --- |
-| `web-01` | answers at once with fixed sizes and the current time |
-| `slow-01` | answers nothing until it is told to stop |
-| `broken-01` | fails with an error that contains a made-up password |
+The cases need the four scripts in [`tests/fixtures/v1/scripts`](../../tests/fixtures/v1/scripts/disk-report.sh), and an unlock for all of them.
+`twarrant mcp --environment demo` has made-up ones that say the same of themselves, and give the same answers without running anything.
 
 ## Fixture format
 
-Each case starts with a client that has done nothing yet, in the demo environment, and runs its `steps` in order.
+Each case starts with a client that has done nothing yet, in the [demo environment](#demo-environment), and runs its `steps` in order.
 
 - A step makes one `call` with `input`. `until: true` repeats it until the answer
   matches, for at most five seconds.

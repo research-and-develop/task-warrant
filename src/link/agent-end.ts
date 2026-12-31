@@ -62,7 +62,7 @@ export function createAgentEnd(connect: Connect, clock: Clock): AgentEnd {
 
   const soon = { ms: ANSWER_MS };
   return {
-    operations: (input) => ask('operations', input, soon, NOT_RUNNING),
+    scripts: (input) => ask('scripts', input, soon, NOT_RUNNING),
     plan: (input) => ask('plan', input, soon, NOT_RUNNING),
     run: (input) => ask('run', input, soon, UNKNOWN),
     status: (input, waiter) => ask('status', input, { ms: WAIT_MS + ANSWER_MS, signal: waiter }, NOT_RUNNING),

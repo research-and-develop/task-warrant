@@ -99,10 +99,10 @@ it('a service that throws: no answer, the session is locked, and the caller is t
   const { stdio, process, received } = standIn();
   const broken = () => { throw new Error('password=hunter2'); };
   let locked = 0;
-  const client = { operations: broken, plan: broken, run: broken, status: broken, cancel: broken };
+  const client = { scripts: broken, plan: broken, run: broken, status: broken, cancel: broken };
   const why = serveMcp({ agent: waitingSide(client, systemClock), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
   process.bytes(Buffer.from('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n'));
-  process.bytes(Buffer.from('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"twarrant_operations_list"}}\n'));
+  process.bytes(Buffer.from('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"twarrant_scripts_list"}}\n'));
   assert.equal(await why, 'unexpected');
   assert.deepEqual({ locked, answers: received.map(({ id }) => id) }, { locked: 1, answers: [1] });
 });
@@ -135,14 +135,14 @@ describe('the limits of the program', () => {
 
   it('50 calls, one after the other, and not one more', async () => {
     const { call, close } = await connection();
-    for (let count = 0; count < 50; count++) assert.doesNotMatch(await call('operations_list', {}), /Too many calls/);
-    assert.match(await call('operations_list', {}), /Too many calls/);
+    for (let count = 0; count < 50; count++) assert.doesNotMatch(await call('scripts_list', {}), /Too many calls/);
+    assert.match(await call('scripts_list', {}), /Too many calls/);
     await close();
   });
 
   it('32 calls that wait, and not one more', async () => {
     const { client, call, close } = await connection();
-    const plan = client.plan({ operation: 'host.disk_usage', target: 'slow-01', arguments: { mount: '/' } });
+    const plan = client.plan({ script: 'slow-report', target: 'web-01', arguments: {} });
     const job = client.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
     const args = { job_id: 'job_id' in job ? job.job_id : '' };
     for (let count = 0; count < 32; count++) assert.equal(await call('jobs_status', args), '"waiting"');

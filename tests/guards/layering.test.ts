@@ -34,7 +34,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/audit': { layers: ['src/core', 'src/kit'], builtins: ['node:sqlite'] },
   // What a person should hear of. Told by whoever is handed in, so it knows no channel and no folder.
   'src/notices': { layers: ['src/core', 'src/kit', 'src/audit'], builtins: [] },
-  // Can open its own session, so it must have no way to anything real.
+  // Can open its own session, so it must have no way to a script of the operator, or to start a program.
   'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
   // Any MCP server with tools: other projects can take it together with src/kit.
   'src/mcp/protocol': { layers: ['src/kit', 'src/wire'], builtins: [] },
@@ -59,7 +59,8 @@ const LAYERS: Readonly<Record<string, Layer>> = {
     layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files', 'src/runner'],
     builtins: ['node:crypto', 'node:fs', 'node:util'],
   },
-  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/demo', 'src/cli'], builtins: [] },
+  // Of the runner only the entry knows, and it hands it in.
+  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/broker', 'src/runner', 'src/demo', 'src/cli'], builtins: ['node:crypto'] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],
@@ -118,6 +119,10 @@ guard({
     { path: 'src/service/sample.ts', text: "import { createBroker } from '../broker/broker.ts';" },
     { path: 'src/broker/sample.ts', text: "import type { Limits } from '../service/index.ts';" },
     { path: 'src/demo/sample.ts', text: "import net from 'node:net';" },
+    { path: 'src/demo/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
+    { path: 'src/demo/sample.ts', text: "import { Catalogue } from '../scripts/index.ts';" },
+    { path: 'src/service/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
+    { path: 'src/broker/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
     cli("const net = await import('node:net');"),
     cli('const any = await import(name);'),
     cli("import fs from 'fs';"),

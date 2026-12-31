@@ -3,12 +3,13 @@
  * is part of the contract (docs/design.md#how-a-request-is-decided): it settles
  * what a refused client can learn.
  */
-import type { Problem, UnknownRecord } from '../../kit/schema/index.ts';
-import type { Operation } from '../operations/operation.ts';
+import type { Problem } from '../../kit/schema/index.ts';
+import { argumentsOf, type ArgumentValues } from '../scripts/arguments.ts';
+import type { TrustedScript } from '../scripts/trusted.ts';
 import { earlierEnd, type End, endsBefore } from './end.ts';
 import { type Request, requestSchema } from './request.ts';
 import { isOpen, type Session } from './session.ts';
-import { coversArguments, currentGrants, type Warrant } from './warrant.ts';
+import { coversChange, coversName, currentGrants, type Warrant } from './warrant.ts';
 
 /** What the service knows by itself. Nothing in here may come from the request. */
 export interface Context {
@@ -19,7 +20,8 @@ export interface Context {
   readonly client: string;
   readonly environment: string;
   readonly warrants: readonly Warrant[];
-  readonly operations: readonly Operation[];
+  /** Those that are trusted now. */
+  readonly scripts: readonly TrustedScript[];
 }
 
 /** All that the client may be told about a refusal. */
@@ -29,11 +31,11 @@ export type Refusal = { readonly status: 'invalid'; readonly problems: readonly 
 export type Reason =
   | 'malformed-request'
   | 'session-not-open'
-  | 'operation-not-covered'
-  | 'operation-unknown'
+  | 'script-not-covered'
+  | 'script-not-trusted'
+  | 'change-not-covered'
   | 'malformed-arguments'
-  | 'target-not-covered'
-  | 'arguments-not-covered';
+  | 'target-not-covered';
 
 export type Decision =
   | { readonly allowed: true; readonly permit: Permit }
@@ -54,19 +56,20 @@ class Permit {
   readonly #decided = true;
   readonly client: string;
   readonly environment: string;
-  readonly operation: string;
+  /** In the version that was trusted at that moment. */
+  readonly script: TrustedScript;
   readonly target: string;
-  readonly arguments: UnknownRecord;
+  readonly arguments: ArgumentValues;
   readonly warrantId: string;
   readonly decidedAt: number;
   /** When the warrant or the session ends, whichever is first. */
   readonly end: End;
 
-  constructor(context: Context, request: Request, args: UnknownRecord, warrant: Warrant, end: End) {
+  constructor(context: Context, script: TrustedScript, target: string, args: ArgumentValues, warrant: Warrant, end: End) {
     this.client = context.client;
     this.environment = context.environment;
-    this.operation = request.operation;
-    this.target = request.target;
+    this.script = script;
+    this.target = target;
     this.arguments = args;
     this.warrantId = warrant.id;
     this.decidedAt = context.now;
@@ -92,26 +95,22 @@ export function decide(input: unknown, context: Context): Decision {
 }
 
 function decideByWarrant(request: Request, context: Context, sessionEnd: End): Decision {
-  const covering = currentGrants(context.warrants, context.client, context.environment, context.now).filter(
-    ({ allowance }) => allowance.operation === request.operation,
-  );
-  if (covering.length === 0) return refuse({ status: 'denied' }, 'operation-not-covered', request);
+  const named = currentGrants(context.warrants, context.client, context.environment, context.now).filter(({ allowance }) => coversName(allowance, request.script));
+  if (named.length === 0) return refuse({ status: 'denied' }, 'script-not-covered', request);
 
-  const operation = context.operations.find(({ name }) => name === request.operation);
-  if (operation === undefined) return refuse({ status: 'denied' }, 'operation-unknown', request);
+  const script = context.scripts.find(({ header }) => header.name === request.script);
+  if (script === undefined) return refuse({ status: 'denied' }, 'script-not-trusted', request);
+  const covering = named.filter(({ allowance }) => coversChange(allowance, script.header));
+  if (covering.length === 0) return refuse({ status: 'denied' }, 'change-not-covered', request);
 
-  // Only now: a client without a warrant must not learn what an operation expects.
-  const args = operation.arguments.parse(request.arguments, 'arguments');
+  // Only now: a client without a warrant must not learn what a script expects.
+  const args = argumentsOf(script.header).parse(request.arguments, 'arguments');
   if (!args.ok) return refuse({ status: 'invalid', problems: args.problems }, 'malformed-arguments', request);
 
-  const onTarget = covering.filter(({ allowance }) => allowance.targets.some((target) => target === request.target));
-  if (onTarget.length === 0) return refuse({ status: 'denied' }, 'target-not-covered', request);
-
-  const matches = onTarget.filter(({ allowance }) => coversArguments(allowance, args.value)).map(({ warrant }) => warrant);
-  const [first, ...others] = matches;
-  if (first === undefined) return refuse({ status: 'denied' }, 'arguments-not-covered', request);
+  const [first, ...others] = covering.filter(({ allowance }) => allowance.targets.some((target) => target === request.target)).map(({ warrant }) => warrant);
+  if (first === undefined) return refuse({ status: 'denied' }, 'target-not-covered', request);
   const longest = others.reduce((best, warrant) => (endsBefore(best.end, warrant.end) ? warrant : best), first);
-  return { allowed: true, permit: new Permit(context, request, args.value, longest, earlierEnd(longest.end, sessionEnd)) };
+  return { allowed: true, permit: new Permit(context, script, request.target, args.value, longest, earlierEnd(longest.end, sessionEnd)) };
 }
 
 const refuse = (answer: Refusal, reason: Reason, request: Request | null): Decision => ({ allowed: false, answer, reason, request });

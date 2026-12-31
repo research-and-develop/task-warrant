@@ -1,7 +1,7 @@
 /** `twarrantd` as a child process with a data folder of its own, and the commands that go with it. */
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { TestContext } from 'node:test';
@@ -9,6 +9,9 @@ import type { TestContext } from 'node:test';
 import { commandUnderTest, emptyEnvironment, type Outcome, runOnce, serviceUnderTest } from './executable.ts';
 import { type McpProcess, startMcp } from './mcp-process.ts';
 import { Person } from './person.ts';
+
+/** Real ones, that say the same as those of `twarrant mcp` without a service. */
+export const SCRIPTS = path.join(import.meta.dirname, '..', '..', 'fixtures', 'v1', 'scripts');
 
 export interface ServiceProcess {
   readonly child: ChildProcess;
@@ -27,7 +30,7 @@ export interface Place {
   at(other: string): (...args: string[]) => Outcome;
   service(): ServiceProcess;
   readonly person: Person;
-  /** A service that serves, with a session for these agents. The first time, the sign-in is set up too. */
+  /** A service that serves, with a session for these agents. The first time, the sign-in is set up too, and `SCRIPTS` are trusted. */
   openFor(...clients: string[]): Promise<ServiceProcess>;
   agent(client: string): McpProcess;
 }
@@ -63,7 +66,10 @@ export function placeWithPage(t: Pick<TestContext, 'after'>, pagePort: string, .
     async openFor(...agents) {
       const service = serve();
       assert.match(await service.ready, /serving the demo/);
-      if (person.secret === '') await person.setsUp();
+      if (person.secret === '') {
+        await person.setsUp();
+        await person.trusts(SCRIPTS, readdirSync(SCRIPTS).length);
+      }
       await person.unlocks(...agents);
       return service;
     },

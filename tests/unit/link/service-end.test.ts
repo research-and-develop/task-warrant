@@ -54,7 +54,7 @@ describe('an agent', () => {
   it('of another version is told so, and closed', async () => {
     for (const format of [FORMAT + 1, 999]) {
       const { seen, say } = agent();
-      await say(`{"format":${format}}\n{"id":1,"call":"operations","input":{}}\n`);
+      await say(`{"format":${format}}\n{"id":1,"call":"scripts","input":{}}\n`);
       assert.deepEqual([seen.text, seen.closed], ['{"refused":"version"}\n', 1]);
     }
   });
@@ -64,21 +64,21 @@ describe('an agent', () => {
       const { seen, say, client } = agent();
       await say(`${HELLO}${JSON.stringify({ id: 1, call, input: {} })}\n`);
       assert.deepEqual([seen.text, seen.closed], [HELLO, 1], call);
-      assert.equal(client.operations({}).status, 'ok', 'still open');
+      assert.equal(client.scripts({}).status, 'ok', 'still open');
     }
   });
 
   it('is cut off after anything else, and nothing after it is heard', async () => {
-    const good = '{"id":9,"call":"operations","input":{}}\n';
+    const good = '{"id":9,"call":"scripts","input":{}}\n';
     const bad = [
-      ...['x\n', '[]\n', 'null\n', '{}\n', '{"id":1}\n', '{"id":1,"call":"operations"}\n', '{"id":0,"call":"operations","input":{}}\n', '{"id":"1","call":"operations","input":{}}\n'],
-      ...['{"id":1,"id":2,"call":"operations","input":{}}\n', '{"id":1,"call":"operations","input":{},"client":"agent-02"}\n', '{"withdraw":0}\n', '{"withdraw":1,"id":1}\n', HELLO],
+      ...['x\n', '[]\n', 'null\n', '{}\n', '{"id":1}\n', '{"id":1,"call":"scripts"}\n', '{"id":0,"call":"scripts","input":{}}\n', '{"id":"1","call":"scripts","input":{}}\n'],
+      ...['{"id":1,"id":2,"call":"scripts","input":{}}\n', '{"id":1,"call":"scripts","input":{},"client":"agent-02"}\n', '{"withdraw":0}\n', '{"withdraw":1,"id":1}\n', HELLO],
       `{"id":1,"call":"plan","input":${'['.repeat(41)}${']'.repeat(41)}}\n`,
       `${' '.repeat(256 * 1024 + 1)}\n`,
     ];
     for (const line of bad) {
       let carriedOut = 0;
-      const side = { ...waitingSide(SERVICE.client, systemClock), operations: () => { carriedOut += 1; return Promise.resolve({ status: 'locked' } as const); } };
+      const side = { ...waitingSide(SERVICE.client, systemClock), scripts: () => { carriedOut += 1; return Promise.resolve({ status: 'locked' } as const); } };
       const { seen, say } = raw((bytes) => serveAgent(bytes, caller(), side));
       await say(HELLO);
       await say(line + good);
@@ -92,7 +92,7 @@ describe('an agent', () => {
 
   it('cannot use an id twice at the same time, but again after it was withdrawn', async () => {
     const { seen, say, runtime, client } = agent();
-    const plan = client.plan({ operation: 'host.disk_usage', target: 'web-01', arguments: { mount: '/' } });
+    const plan = client.plan({ script: 'disk-report', target: 'web-01', arguments: { limit: 80 } });
     const job = client.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
     const wait = `{"id":1,"call":"status","input":{"job_id":"${'job_id' in job ? job.job_id : ''}"}}\n`;
     await say(`${HELLO}${wait}{"withdraw":1}\n{"withdraw":5}\n${wait}`);
@@ -116,15 +116,15 @@ describe('an agent', () => {
     const end = serveAgent(never, caller(), waitingSide(service.client, clockOf(service.runtime)));
     end.bytes(Buffer.from(HELLO));
     let asked = 0;
-    for (; asked < 9_000 && closed === 0; asked++) {
-      end.bytes(Buffer.from(`{"id":${asked + 1},"call":"operations","input":{}}\n`));
+    for (; asked < 90_000 && closed === 0; asked++) {
+      end.bytes(Buffer.from(`{"id":${asked + 1},"call":"scripts","input":{}}\n`));
       await settle();
     }
     assert.ok(closed === 1 && asked > 1_000 && written < 100, `${asked} questions, ${closed} closed`);
   });
 
   it('never makes it throw, whatever comes', async () => {
-    const pieces = ['{', '}', '"', ':', ',', '1', '[', ']', 'id', 'call', 'input', '\n', 'plan', '\\u0000', '\u{1f600}', HELLO, '{"id":1,"call":"operations","input":{}}\n', '{"withdraw":1}\n'];
+    const pieces = ['{', '}', '"', ':', ',', '1', '[', ']', 'id', 'call', 'input', '\n', 'plan', '\\u0000', '\u{1f600}', HELLO, '{"id":1,"call":"scripts","input":{}}\n', '{"withdraw":1}\n'];
     let seed = 7;
     const random = (max: number) => { seed = (seed * 48_271) % 2_147_483_647; return seed % max; };
     for (let run = 0; run < 3_000; run++) {
@@ -146,7 +146,7 @@ describe('the operator', () => {
     const { seen, say } = raw(serve);
     await say('{"id":1,"call":"lock","input":{}}\n{"id":2,"call":"summary","input":{}}\n');
     assert.deepEqual(asked, ['lock', 'summary']);
-    assert.equal(seen.text, '{"id":1,"answer":{"status":"locked","unconfirmed":0}}\n{"id":2,"answer":{"status":"open","until":"never","agents":2,"running":1,"unconfirmed":0,"unrecorded":0,"log_full":0,"sign_in":"unknown","second_factor":"off","app":"on","page":"unknown","format":1}}\n');
+    assert.equal(seen.text, '{"id":1,"answer":{"status":"locked","unconfirmed":0}}\n{"id":2,"answer":{"status":"open","until":"never","agents":2,"running":1,"unconfirmed":0,"unrecorded":0,"log_full":0,"sign_in":"unknown","second_factor":"off","app":"on","page":"unknown","format":2}}\n');
   });
 
   it('has no call that gives anything away', async () => {

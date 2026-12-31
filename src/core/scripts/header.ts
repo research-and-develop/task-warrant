@@ -32,6 +32,18 @@ export interface Mistake {
 
 export type ReadHeader = { readonly ok: true; readonly header: Header } | { readonly ok: false; readonly mistakes: readonly Mistake[] };
 
+/** A kind and its values as they stand in the script. */
+export function kindText(argument: Argument): string {
+  switch (argument.kind) {
+    case 'number':
+      return `number ${argument.min} ${argument.max}`;
+    case 'one-of':
+      return `one-of ${argument.words.join(' ')}`;
+    case 'name':
+      return 'name';
+  }
+}
+
 export const SCRIPT_NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 /** Nothing in it means anything to a shell. It can't be an option, a path or an address: those have a dot, or are a number. */
 export const PLAIN_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,99}$/;

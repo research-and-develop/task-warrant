@@ -1,8 +1,8 @@
 /** Reads the log, also while a service writes it, and lets go of it before anybody prints. */
 import { DatabaseSync } from 'node:sqlite';
 
-import { type AuditLine, EVENT_COLUMNS, eventLine, FAILED_COLUMNS, failedLine, JOB_COLUMNS, jobLine, type Numbered, REFUSAL_COLUMNS, refusalLine } from './lines.ts';
-import { guarded, hasSignIns, kindOf } from './tables.ts';
+import { type AuditLine, EVENT_COLUMNS, eventLine, FAILED_COLUMNS, failedLine, jobLine, type Numbered, REFUSAL_COLUMNS, refusalLine } from './lines.ts';
+import { guarded, hasSignIns, jobColumns, kindOf } from './tables.ts';
 
 export interface AuditQuestion {
   readonly client?: string | undefined;
@@ -23,7 +23,7 @@ export const readAudit = (file: string, question: AuditQuestion): readonly Audit
   const mine = client === undefined ? '' : 'AND client = ?';
   const names = client === undefined ? [] : [client];
   const newest = (sql: string, read: (row: unknown) => Numbered) => database.prepare(`${sql} ORDER BY seq DESC LIMIT ?`).all(before, since, ...names, last).map(read);
-  const lines = newest(`SELECT ${JOB_COLUMNS} FROM jobs WHERE started < ? AND started >= ? ${mine} ${unconfirmed ? 'AND returned IS NULL' : ''}`, jobLine);
+  const lines = newest(`SELECT ${jobColumns(version)} FROM jobs WHERE started < ? AND started >= ? ${mine} ${unconfirmed ? 'AND returned IS NULL' : ''}`, jobLine);
   if (!unconfirmed) lines.push(...newest(`SELECT ${REFUSAL_COLUMNS} FROM refusals WHERE last < ? AND last >= ? ${mine}`, refusalLine));
   // An event belongs to no client.
   if (!unconfirmed && client === undefined) lines.push(...newest(`SELECT ${EVENT_COLUMNS} FROM events WHERE at < ? AND at >= ?`, eventLine));
@@ -33,7 +33,7 @@ export const readAudit = (file: string, question: AuditQuestion): readonly Audit
 
 /** The job with this id, or the one that was started from the plan with it. */
 export const findInAudit = (file: string, id: string): readonly AuditLine[] =>
-  reading<readonly AuditLine[]>(file, [], (database) => database.prepare(`SELECT ${JOB_COLUMNS} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq LIMIT 1`).all(id, id).map((row) => jobLine(row).line));
+  reading<readonly AuditLine[]>(file, [], (database, version) => database.prepare(`SELECT ${jobColumns(version)} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq LIMIT 1`).all(id, id).map((row) => jobLine(row).line));
 
 /** `nothing` is the answer for a file that was never written to. */
 export function reading<T>(file: string, nothing: T, read: (database: DatabaseSync, version: number) => T): T {

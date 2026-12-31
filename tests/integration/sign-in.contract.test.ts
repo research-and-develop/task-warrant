@@ -6,9 +6,9 @@ import { describe, it } from 'node:test';
 
 import { askOver } from '../lib/mcp-cases.ts';
 import { PASSWORD } from './lib/person.ts';
-import { place } from './lib/service-process.ts';
+import { place, SCRIPTS } from './lib/service-process.ts';
 
-const disk = { operation: 'host.disk_usage', target: 'web-01', arguments: { mount: '/' } };
+const disk = { script: 'disk-report', target: 'web-01', arguments: { limit: 80 } };
 const LOCKED = { status: 'locked' };
 
 describe('sign-in contract v1', { concurrency: 4 }, () => {
@@ -16,13 +16,14 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
     const { service, agent, twarrant, person } = place(t, 'a', 'b');
     await service().ready;
     const [a, b] = [await askOver(agent('a'), 'modern'), await askOver(agent('b'), 'modern')];
-    assert.deepEqual([await a('operations', {}), await b('plan', disk)], [LOCKED, LOCKED]);
+    assert.deepEqual([await a('scripts', {}), await b('plan', disk)], [LOCKED, LOCKED]);
     await person.setsUp();
-    assert.deepEqual(await a('operations', {}), LOCKED, 'a setup opens nothing');
+    await person.trusts(path.join(SCRIPTS, 'disk-report.sh'));
+    assert.deepEqual(await a('scripts', {}), LOCKED, 'a setup and trust open nothing');
     const shown = await person.unlocks('a', '--for', '2h');
     assert.match(shown.replaceAll('\n', ''), /\(2 hours\)/);
     assert.equal((await a('plan', disk))['status'], 'planned');
-    assert.deepEqual([(await b('plan', disk))['status'], await b('operations', {})], ['denied', { status: 'ok', operations: [] }]);
+    assert.deepEqual([(await b('plan', disk))['status'], await b('scripts', {})], ['denied', { status: 'ok', scripts: [], next: null }]);
     twarrant('clients', 'add', 'made-by-itself');
     const c = await askOver(agent('made-by-itself'), 'modern');
     assert.equal((await c('plan', disk))['status'], 'denied');
@@ -33,7 +34,7 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
     await openFor('a');
     const a = await askOver(agent('a'), 'modern');
     assert.equal(twarrant('lock').exitCode, 0);
-    assert.deepEqual(await a('operations', {}), LOCKED);
+    assert.deepEqual(await a('scripts', {}), LOCKED);
     assert.match(await person.unlocks(), /Opens for +a\n/);
     assert.equal((await a('plan', disk))['status'], 'planned');
   });

@@ -5,10 +5,10 @@ import { it } from 'node:test';
 import type { ClientSide } from '../../../src/core/jobs/client-side.ts';
 import { waitingSide } from '../../../src/core/jobs/waiting.ts';
 import { createTools } from '../../../src/mcp/tools.ts';
-import { clockOf, planned, request, setUp as setUpService, settle, started } from '../service/fakes.ts';
+import { about, clockOf, planned, request, setUp as setUpService, settle, started } from '../service/fakes.ts';
 
 function setUp(limits = {}) {
-  const service = setUpService({ limits: { jobMs: 60_000, ...limits } });
+  const service = setUpService({ limits: { minuteMs: 60_000, ...limits } });
   const tools = createTools(waitingSide(service.client, clockOf(service.runtime)));
   const call = (name: string, args: object, signal = new AbortController().signal) => {
     const tool = tools.find((candidate) => candidate.name === `twarrant_${name}`) ?? assert.fail(name);
@@ -25,12 +25,12 @@ function setUp(limits = {}) {
 
 it('five tools, and none to open, unlock or approve', () => {
   const names = setUp().tools.map(({ name }) => name);
-  assert.deepEqual(names, ['twarrant_operations_list', 'twarrant_jobs_plan', 'twarrant_jobs_run', 'twarrant_jobs_status', 'twarrant_jobs_cancel']);
+  assert.deepEqual(names, ['twarrant_scripts_list', 'twarrant_jobs_plan', 'twarrant_jobs_run', 'twarrant_jobs_status', 'twarrant_jobs_cancel']);
 });
 
 it('each tool reaches its call', async () => {
   const { call, target } = setUp();
-  assert.equal(((await call('operations_list', {})).answer as { status: string }).status, 'ok');
+  assert.equal(((await call('scripts_list', {})).answer as { status: string }).status, 'ok');
   const plan = (await call('jobs_plan', request())).answer as { plan_id: string };
   const job = (await call('jobs_run', { plan_id: plan.plan_id })).answer as { job_id: string; status: string };
   assert.equal(job.status, 'running');
@@ -48,7 +48,7 @@ it('only a malformed call is an error; every refusal is an answer', async () => 
   assert.deepEqual(await status('jobs_plan', request('db-01')), ['denied', false]);
   assert.deepEqual(await status('jobs_status', { job_id: 'x' }), ['not_found', false]);
   await operator.lock();
-  for (const [name, args] of [['operations_list', {}], ['jobs_plan', request()], ['jobs_run', { plan_id: 'x' }], ['jobs_status', { job_id: 'x' }], ['jobs_cancel', { job_id: 'x' }]] as const) {
+  for (const [name, args] of [['scripts_list', {}], ['jobs_plan', request()], ['jobs_run', { plan_id: 'x' }], ['jobs_status', { job_id: 'x' }], ['jobs_cancel', { job_id: 'x' }]] as const) {
     assert.deepEqual(await status(name, args), ['locked', false], name);
   }
 });
@@ -58,17 +58,17 @@ it('status answers as soon as the job has ended', async () => {
   const seen = watch(started(client));
   await runtime.advance(5_000);
   assert.equal(seen.status, null);
-  target.last.answer();
+  target.last.end();
   await settle();
   await runtime.advance(100);
   assert.equal(seen.status, 'succeeded');
 });
 
-it('status gives up after ten seconds and says "running"', async () => {
+it('status gives up after 45 seconds and says "running"', async () => {
   const { client, runtime, watch } = setUp();
   const timers = runtime.waiting;
   const seen = watch(started(client));
-  await runtime.advance(9_999);
+  await runtime.advance(44_999);
   assert.equal(seen.status, null);
   await runtime.advance(100);
   assert.equal(seen.status, 'running');
@@ -82,7 +82,7 @@ it('status also waits while a job is being cancelled', async () => {
   const seen = watch(job);
   await runtime.advance(1_000);
   assert.equal(seen.status, null);
-  target.last.fail(new Error('stopped'));
+  target.last.end({ ended: 'stopped', exitCode: null });
   await settle();
   await runtime.advance(100);
   assert.equal(seen.status, 'cancelled');
@@ -118,7 +118,7 @@ it('waiting writes nothing to the journal', async () => {
   const job = started(client, planned(client));
   const before = entries.length;
   watch(job);
-  await runtime.advance(10_100);
+  await runtime.advance(45_100);
   assert.equal(entries.length, before);
 });
 
@@ -127,10 +127,10 @@ it('it asks every 100 ms, holds one listener at a time, and never asks for someb
   let asked = 0;
   const status: ClientSide['status'] = () => {
     asked += 1;
-    return { status: 'running', job_id: 'x', operation: 'host.disk_usage', target: 'web-01' };
+    return { status: 'running', ...about({ job_id: 'x' }) };
   };
   const other = () => assert.fail('only status is asked');
-  const tool = createTools(waitingSide({ operations: other, plan: other, run: other, status, cancel: other }, clockOf(runtime))).find(({ name }) => name === 'twarrant_jobs_status');
+  const tool = createTools(waitingSide({ scripts: other, plan: other, run: other, status, cancel: other }, clockOf(runtime))).find(({ name }) => name === 'twarrant_jobs_status');
   const request = new AbortController();
   const answer = tool?.call({ job_id: 'x' }, request.signal);
   await settle();

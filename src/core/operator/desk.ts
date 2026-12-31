@@ -16,7 +16,14 @@ export type Factor = 'code' | 'recovery_code' | 'passkey' | 'none';
 export interface Asked {
   readonly sign_in: { readonly purpose: Purpose; readonly password: string; readonly code: string };
   /** `who`: names, or those of the last time, or everybody who has a key. `minutes` null: without an end. */
-  readonly offer: { readonly who: readonly string[] | 'last' | 'all'; readonly minutes: number | null };
+  readonly offer: {
+    readonly who: readonly string[] | 'last' | 'all';
+    readonly minutes: number | null;
+    /** Null: every script that is trusted, also one that is trusted later. */
+    readonly only: readonly string[] | null;
+    /** Only those that say that they only read. */
+    readonly read_only: boolean;
+  };
   /** Opens the last offer, exactly as it was. */
   readonly open: Readonly<Record<never, never>>;
   readonly set_up: { readonly password: string };
@@ -73,7 +80,18 @@ export interface Offer {
   readonly fresh: readonly string[];
   /** So many more stay closed. Whoever can make keys must not fill the screen with them. */
   readonly more: number;
-  readonly allows: readonly { readonly operation: string; readonly targets: readonly string[] }[];
+  readonly targets: readonly string[];
+  /** Null: every trusted script, also later ones. Otherwise those of the names that open. */
+  readonly only: readonly string[] | null;
+  readonly read_only: boolean;
+  /** How many open now, and which of them change something, with how many more. */
+  readonly scripts: number;
+  readonly changing: readonly string[];
+  readonly more_changing: number;
+  /** So many stay closed because they change something. */
+  readonly held: number;
+  /** Trusted scripts are missing here, because their copies or the list of them can't be read. */
+  readonly is_damaged: boolean;
   /** A time, or `never`. */
   readonly until: string;
   /** Jobs that it stops. */
@@ -93,8 +111,8 @@ export interface Factors {
 
 export interface Answers {
   readonly sign_in: SignedIn | { readonly status: 'paused'; readonly until: string } | NotSignedIn;
-  /** An offer without agents can't be opened: it shows who could be named. `no_key`: these have none. */
-  readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] };
+  /** An offer without agents can't be opened: it shows who could be named. `no_key`: these have none. `not_trusted`: there are no such scripts. */
+  readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] } | { readonly status: 'not_trusted'; readonly names: readonly string[] };
   readonly open: { readonly status: 'open' | 'not_recorded' } | Over;
   readonly set_up: Secret | { readonly status: 'exists' | 'damaged' | 'bad_password' };
   readonly new_factor: Secret | Over;
@@ -111,7 +129,8 @@ export interface Answers {
   readonly factors: Factors | Over;
   /** `other_version`: another one counts than the one it was compared with. */
   readonly script: { readonly status: 'taken' | 'bad_script' | 'other_version' | 'list_damaged' | 'too_many' } | Over;
-  readonly trust: { readonly status: 'done' | 'nothing' } | Over | NotKept;
+  /** `open_for`: agents that can run one of them from now on, without another unlock. */
+  readonly trust: { readonly status: 'done'; readonly open_for: readonly string[] } | { readonly status: 'nothing' } | Over | NotKept;
   readonly untrust: { readonly status: 'done' | 'unknown' } | Over | NotKept;
   /** `last`: without it the password alone would be enough, and that is `factor_off`. `no_recovery`: the app can't go without a code left. */
   readonly remove_factor: { readonly status: 'done' | 'unknown' | 'last' | 'no_recovery' } | Over | NotKept;

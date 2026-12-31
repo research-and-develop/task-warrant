@@ -12,6 +12,10 @@ export interface ScriptDeskParts {
   now(): number;
   /** False: it could not be written down. */
   record(event: JournalEvent): boolean;
+  /** The agents that can run one of these now. */
+  openFor(names: readonly string[]): readonly string[];
+  /** Ends every job that runs one of these. */
+  stop(names: readonly string[]): void;
 }
 
 /** For one sign-in. Each is up to 100 KiB, and they wait in memory. */
@@ -50,7 +54,8 @@ export class ScriptDesk {
     const added = [...this.#taken.values()];
     if (added.length === 0) return { status: 'nothing' };
     const entries = added.map((script) => ({ name: script.header.name, checksum: checksumOf(script), since: this.#parts.now() }));
-    return { status: await this.#change('trusted', entries, [...all.filter(({ name }) => !this.#taken.has(name)), ...entries], added) };
+    const status = await this.#change('trusted', entries, [...all.filter(({ name }) => !this.#taken.has(name)), ...entries], added);
+    return status === 'done' ? { status, open_for: this.#parts.openFor(entries.map(({ name }) => name)) } : { status };
   }
 
   async untrust({ names }: Asked['untrust']): Promise<Answers['untrust']> {
@@ -58,7 +63,10 @@ export class ScriptDesk {
     if (all === null) return { status: 'over' };
     const gone = all.filter(({ name }) => names.includes(name));
     if (gone.length === 0 || gone.length !== new Set(names).size) return { status: 'unknown' };
-    return { status: await this.#change('untrusted', gone, all.filter((one) => !gone.includes(one)), []) };
+    const status = await this.#change('untrusted', gone, all.filter((one) => !gone.includes(one)), []);
+    // From here on none can start, so none is missed.
+    if (status === 'done') this.#parts.stop(names);
+    return { status };
   }
 
   /** The copies and the list first, then the seal, which makes them count. Only then the old ones go, and it is told where the list is. */

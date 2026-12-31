@@ -8,11 +8,14 @@ import { parseJson } from '../kit/json/index.ts';
 import { anything, integer, object, record, string } from '../kit/schema/index.ts';
 
 /** Goes up when an agent's call or its answer changes. */
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 export const MAX_LINE_BYTES = 256 * 1024;
-/** How much may wait for somebody who doesn't read. */
-export const MAX_UNREAD_BYTES = 1024 * 1024;
+/**
+ * How much may wait for somebody who doesn't read. An agent can wait for 32 jobs at once, and the
+ * answer about one is up to 200 KiB, when each character of its output takes six bytes on the way.
+ */
+export const MAX_UNREAD_BYTES = 8 * 1024 * 1024;
 /** An agent's arguments may have 32 levels, and they are wrapped here. */
 const MAX_DEPTH = 40;
 

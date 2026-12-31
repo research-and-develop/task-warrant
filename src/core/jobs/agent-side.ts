@@ -3,10 +3,10 @@
  * process, so an answer comes later, and it may be that there is none. Public:
  * contracts/v1/jobs.md.
  */
-import type { JobAnswer, OperationsAnswer, PlanAnswer, RunAnswer } from './client-side.ts';
+import type { JobAnswer, PlanAnswer, RunAnswer, ScriptsAnswer } from './client-side.ts';
 
 export interface AgentSide {
-  operations(input: unknown): Promise<OperationsAnswer | NotReached>;
+  scripts(input: unknown): Promise<ScriptsAnswer | NotReached>;
   plan(input: unknown): Promise<PlanAnswer | NotReached>;
   run(input: unknown): Promise<RunAnswer | NotReached | Unknown>;
   /** Waits for the job to end, at most as long as WAIT_MS. */

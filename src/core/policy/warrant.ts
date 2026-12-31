@@ -1,4 +1,4 @@
-import type { UnknownRecord } from '../../kit/schema/index.ts';
+import type { Header } from '../scripts/header.ts';
 import { type End, isRunning } from './end.ts';
 
 /** A grant for one client in one environment, until its end. */
@@ -10,12 +10,16 @@ export interface Warrant {
   readonly allows: readonly Allowance[];
 }
 
-/** One operation on named targets. Each stands alone: a request is never covered by two together. */
+/**
+ * Which scripts on which targets. Each stands alone: a request is never covered by two together. It is
+ * compared with what is trusted at each call, so a new version of a script counts at once.
+ */
 export interface Allowance {
-  readonly operation: string;
+  /** `all`: every script that is trusted, also one that is trusted later. */
+  readonly scripts: 'all' | readonly string[];
+  /** False: only those that say that they only read. */
+  readonly mayChange: boolean;
   readonly targets: readonly string[];
-  /** For every argument of the operation, the values that are allowed. */
-  readonly arguments: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface Grant {
@@ -29,14 +33,8 @@ export const currentGrants = (warrants: readonly Warrant[], client: string, envi
     .filter((warrant) => warrant.client === client && warrant.environment === environment && isRunning(warrant.end, now))
     .flatMap((warrant) => warrant.allows.map((allowance) => ({ warrant, allowance })));
 
-/**
- * Every argument needs a list that contains it, and every list an argument: a
- * misspelled restriction then refuses the request instead of being ignored.
- */
-export function coversArguments(allowance: Allowance, args: UnknownRecord): boolean {
-  const names = Object.keys(args);
-  return (
-    names.length === Object.keys(allowance.arguments).length &&
-    names.every((name) => Object.hasOwn(allowance.arguments, name) && allowance.arguments[name]?.some((value) => value === args[name]) === true)
-  );
-}
+export const coversName = ({ scripts }: Allowance, name: string): boolean => scripts === 'all' || scripts.some((one) => one === name);
+
+export const coversChange = ({ mayChange }: Allowance, { changes }: Pick<Header, 'changes'>): boolean => changes === null || mayChange === true;
+
+export const coversScript = (allowance: Allowance, header: Header): boolean => coversName(allowance, header.name) && coversChange(allowance, header);

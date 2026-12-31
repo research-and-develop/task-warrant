@@ -9,6 +9,8 @@ import type { Limits } from './limits.ts';
 export interface Plan {
   readonly id: string;
   readonly request: Request;
+  /** Of the version that it was planned with. */
+  readonly checksum: string;
   /** After this it can't be started. Once it was, it lives as long as its job. */
   readonly expiresAt: number;
   job: Job | null;

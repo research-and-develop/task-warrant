@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { assertMatches, fill, isObject, type Json, type JsonObject, readFixture, type Saved } from './matching.ts';
 
-export type Call = 'operations' | 'plan' | 'run' | 'status' | 'cancel';
+export type Call = 'scripts' | 'plan' | 'run' | 'status' | 'cancel';
 export type Ask = (call: Call, input: Json) => Promise<JsonObject>;
 
 interface Step {

@@ -10,7 +10,7 @@ import { readAudit } from '../../../src/audit/index.ts';
 import { addressOf } from '../../../src/local/address.ts';
 import type { DataFolder } from '../../../src/local/index.ts';
 import { ON_WINDOWS } from '../local/support.ts';
-import { agentOf, disk, openFor, setUp, start, twarrant } from './support.ts';
+import { agentOf, DISK, openFor, setUp, start, twarrant } from './support.ts';
 
 const fileOf = (folder: DataFolder) => path.join(folder.path, 'audit', 'log.db');
 const jobsIn = (folder: DataFolder) => readAudit(fileOf(folder), { unconfirmed: false, last: 99 }).filter(({ kind }) => kind === 'job').length;
@@ -19,7 +19,7 @@ it('while nothing can be written no job starts, a lock works at once, and the ga
   const folder = setUp('a');
   const { process, exitCode } = await start(t, folder);
   const agent = agentOf(t, folder, 'a');
-  const plan = await agent.plan(disk('web-01'));
+  const plan = await agent.plan(DISK);
   const input = { plan_id: plan.status === 'planned' ? plan.plan_id : '' };
   const other = new DatabaseSync(fileOf(folder));
   other.exec('BEGIN IMMEDIATE');

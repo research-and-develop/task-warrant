@@ -1,15 +1,18 @@
 import { AuditProblem, openAuditLog } from '../audit/index.ts';
 import { systemClock } from '../cli/clock.ts';
+import type { CliProcess } from '../cli/command.ts';
 import type { CliIo } from '../cli/io.ts';
 import { waitingSide } from '../core/jobs/waiting.ts';
 import { createDemo } from '../demo/index.ts';
-import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, scriptStore } from '../local/index.ts';
+import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, runsIn, scriptStore } from '../local/index.ts';
+import { Catalogue } from '../scripts/index.ts';
 import { systemRuntime } from '../service/index.ts';
 import { isNewer, SignIn } from '../sign-in/index.ts';
 import { Desk } from './desk.ts';
 import { operatorCalls } from './operator.ts';
 import { type PageHost, startPage } from './page.ts';
 import { tidy } from './script-desk.ts';
+import { scriptRunner } from './script-runner.ts';
 import { Visitors } from './visitors.ts';
 
 interface Outside {
@@ -18,6 +21,7 @@ interface Outside {
   twarrant(args: string): string;
   /** Null: nobody wants a page. */
   readonly page: PageHost | null;
+  readonly runScript: CliProcess['runScript'];
 }
 
 /**
@@ -25,7 +29,7 @@ interface Outside {
  * and closes after that. While it serves it writes nothing: a terminal that
  * doesn't take text would hold up everything, the lock included.
  */
-export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted }: Outside, stopped: Promise<void>, create = createDemo): Promise<void> {
+export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted, runScript }: Outside, stopped: Promise<void>, create = createDemo): Promise<void> {
   const claim = await claimFolder(folder);
   if (claim === null) throw new LocalProblem(`a service already runs for ${folder.path}`);
   let log: ReturnType<typeof openLog> | null = null;
@@ -34,22 +38,26 @@ export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted
     const stored = readSignIn(folder);
     if (stored !== null && isNewer(stored)) throw new LocalProblem('the sign-in was written by a later version of TaskWarrant. Use that one');
     log = openLog(folder);
-    const demo = create(systemRuntime, log);
+    const store = scriptStore(folder);
+    // An unlock proves what the file of the sign-in says, and before one nothing runs.
+    const scripts: Catalogue = new Catalogue(store, () => signIn.state.scripts);
+    const demo = create({ scripts: () => scripts.scripts(), runner: scriptRunner(scripts, runsIn(folder), runScript), runtime: systemRuntime, journal: log });
     const clock = { wall: () => Date.now(), elapsed: () => systemClock.now(), after: (ms: number, run: () => void) => systemClock.after(ms, run) };
-    const signIn = new SignIn({
+    const signIn: SignIn = new SignIn({
       stored,
       store: (bytes) => keepSignIn(folder, bytes),
       clock,
       onWrong: (reason) => void demo.operator.record({ type: 'sign-in-failed', reason }),
     });
-    const scripts = scriptStore(folder);
-    await tidy(scripts, signIn.state);
+    await tidy(store, signIn.state);
+    // Now, and not when the first agent waits for it.
+    scripts.scripts();
     const started = wanted === null ? null : await startPage(wanted, signIn, clock);
     const site = started !== null && 'page' in started ? started : null;
     const visitors: Visitors = new Visitors({
       agentSide: (client) => waitingSide(demo.forClient(client), systemClock),
       operator: operatorCalls(demo.operator, signIn, () => visitors.agents, site !== null),
-      desk: () => new Desk({ signIn, demo, page: site?.desk ?? null, scripts, keys: () => listClients(folder) }),
+      desk: () => new Desk({ signIn, demo, page: site?.desk ?? null, scripts: store, keys: () => listClients(folder) }),
       now: () => systemClock.now(),
     });
     let listener: Listener | null = null;

@@ -1,6 +1,7 @@
 import type { ParseArgsOptionsConfig } from 'node:util';
 
-import type { Order, ScriptRun } from '../runner/index.ts';
+import type { ScriptRun } from '../core/scripts/ended.ts';
+import type { Order } from '../runner/index.ts';
 import type { ExitCode } from './exit-code.ts';
 import type { CliIo } from './io.ts';
 import type { Stdio } from './stdio.ts';

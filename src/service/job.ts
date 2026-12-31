@@ -1,8 +1,9 @@
-/** One call of the broker, from its start until nothing of it runs any more. */
+/** One script on one target, from its start until nothing of it runs any more. */
 import type { JobView } from '../core/jobs/client-side.ts';
-import { isFinal, type JobEvent, type JobState, nextState } from '../core/jobs/state.ts';
+import { endOf, isFinal, type JobState, lostEnd, type StopReason } from '../core/jobs/state.ts';
 import type { JobFacts } from '../core/journal/events.ts';
 import type { Permit } from '../core/policy/decide.ts';
+import { versionOf } from '../core/scripts/trusted.ts';
 import type { Limits } from './limits.ts';
 import type { BrokerPort, Runtime } from './ports.ts';
 import type { Recorder } from './recorder.ts';
@@ -14,10 +15,10 @@ export interface JobTools {
   readonly limits: Limits;
 }
 
-/** `pending` and `unconfirmed`: the adapter has not returned; for `unconfirmed` nobody waits for it now. */
+/** `pending`: it was told to stop, and somebody waits for that. `unconfirmed`: something of it may still run. */
 export type Cleanup = 'none-needed' | 'pending' | 'unconfirmed' | 'confirmed';
 
-/** What the operator sees. No arguments and no result. */
+/** What the operator sees. No arguments and no output. */
 export interface OperatorJobView extends JobFacts {
   readonly warrantId: string;
   readonly startedAt: number;
@@ -28,7 +29,7 @@ export interface OperatorJobView extends JobFacts {
 
 export class Job {
   readonly id: string;
-  /** Settles when the adapter has returned or the time for that is over. */
+  /** Settles when the script has come back or the time for that is over. */
   readonly quiet: Promise<void>;
   readonly #permit: Permit;
   readonly #tools: JobTools;
@@ -38,6 +39,7 @@ export class Job {
   readonly #becomeQuiet: () => void;
   #state: JobState = { status: 'running' };
   #problem: string | null = null;
+  #stop: StopReason | null = null;
   #cleanup: Cleanup = 'none-needed';
   #returned = false;
   #cancelTimer: () => void = () => {};
@@ -50,20 +52,33 @@ export class Job {
     this.#permit = permit;
     this.#tools = tools;
     this.#startedAt = startedAt;
-    const limit = startedAt + tools.limits.jobMs;
+    const limit = startedAt + permit.script.header.minutes * tools.limits.minuteMs;
     this.#deadline = permit.end === 'never' ? limit : Math.min(limit, permit.end);
   }
 
+  /** Nobody waits for it any more, and its place is free. */
   get returned(): boolean {
     return this.#returned;
   }
 
+  /** Nothing of it runs any more, as far as anybody can know. */
+  get isGone(): boolean {
+    return this.#returned && this.#cleanup !== 'unconfirmed';
+  }
+
   get facts(): JobFacts {
-    return { job: this.id, client: this.#permit.client, operation: this.#permit.operation, target: this.#permit.target };
+    const { client, script, target } = this.#permit;
+    return { job: this.id, client, script: script.header.name, checksum: script.checksum, target };
+  }
+
+  /** It says that it changes something. */
+  get mayChange(): boolean {
+    return this.#permit.script.header.changes !== null;
   }
 
   view(): JobView {
-    return { ...this.#state, job_id: this.id, operation: this.#permit.operation, target: this.#permit.target };
+    const { script, target } = this.#permit;
+    return { ...this.#state, job_id: this.id, script: script.header.name, version: versionOf(script), target };
   }
 
   operatorView(): OperatorJobView {
@@ -79,16 +94,15 @@ export class Job {
 
   start(): void {
     this.#cancelTimer = this.#tools.runtime.after(Math.max(0, this.#deadline - this.#startedAt), () => {
-      this.#reachDeadline();
+      const byPermission = this.#permit.end !== 'never' && this.#permit.end <= this.#deadline;
+      this.#tellToStop(byPermission ? 'asked' : 'late');
     });
     void this.#execute();
   }
 
   /** Takes effect at once; `quiet` tells when nothing runs any more. */
   stop(): void {
-    if (this.#state.status !== 'running') return;
-    this.#apply({ type: 'stop' });
-    this.#stopAdapter();
+    this.#tellToStop('asked');
   }
 
   async #execute(): Promise<void> {
@@ -96,48 +110,40 @@ export class Job {
     try {
       outcome = await this.#tools.broker.execute(this.#permit, this.#abort.signal);
     } catch {
-      outcome = { ok: false, problem: 'broker-failed' };
+      outcome = { ok: false, problem: 'runner-failed' };
     }
     this.#returned = true;
-    const wasFinal = isFinal(this.#state);
     this.#cancelTimer();
-    if (this.#cleanup !== 'none-needed') this.#cleanup = 'confirmed';
-    // A timer can be late, for example after the computer slept.
-    if (!(this.#tools.runtime.now() < this.#deadline)) this.#reachDeadline();
-    if (outcome.ok) this.#apply({ type: 'finished', result: outcome.result });
-    else this.#fail(outcome.problem);
-    if (wasFinal) this.#tools.recorder.note({ type: 'job-returned', ...this.facts });
+    const wasFinal = isFinal(this.#state);
+    const isGone = outcome.ok ? outcome.run.ended === 'not_started' || outcome.run.isAllGone : outcome.problem === 'not-permitted';
+    if (!isGone) this.#cleanup = 'unconfirmed';
+    else if (this.#cleanup !== 'none-needed') this.#cleanup = 'confirmed';
+    if (wasFinal) {
+      if (isGone) this.#tools.recorder.note({ type: 'job-returned', ...this.facts });
+    } else {
+      this.#end(outcome.ok ? endOf(outcome.run, this.#stop) : { ...lostEnd(this.#stop), may_still_run: !isGone }, outcome.ok ? null : outcome.problem);
+    }
     this.#becomeQuiet();
   }
 
-  #fail(problem: string): void {
-    if (this.#state.status === 'running') this.#problem = problem;
-    this.#apply({ type: 'failed', code: 'target_failed' });
-  }
-
-  #reachDeadline(): void {
-    const byPermission = this.#permit.end !== 'never' && this.#permit.end <= this.#deadline;
-    this.#apply(byPermission ? { type: 'stop' } : { type: 'failed', code: 'timed_out' });
-    if (!this.#returned) this.#stopAdapter();
-  }
-
-  #stopAdapter(): void {
+  /** The first reason counts. The state is final only once the script is back, or nobody waits for that any more. */
+  #tellToStop(why: StopReason): void {
+    if (this.#state.status !== 'running') return;
+    this.#state = { status: 'cancelling' };
+    this.#stop = why;
     this.#cancelTimer();
     this.#cleanup = 'pending';
     this.#cancelTimer = this.#tools.runtime.after(this.#tools.limits.cleanupMs, () => {
       this.#cleanup = 'unconfirmed';
-      this.#apply({ type: 'stopped' });
+      this.#end(lostEnd(why), null);
       this.#becomeQuiet();
     });
     this.#abort.abort();
   }
 
-  #apply(event: JobEvent): void {
-    const before = this.#state;
-    this.#state = nextState(before, event);
-    if (isFinal(before) || !isFinal(this.#state)) return;
-    // For a time limit there is no word from the target, so the public code says it.
-    const problem = this.#state.status === 'failed' ? (this.#problem ?? this.#state.code) : null;
-    this.#tools.recorder.note({ type: 'job-ended', status: this.#state.status, problem, returned: this.#returned, ...this.facts });
+  #end(state: JobState & { readonly exit_code: number | null }, problem: string | null): void {
+    this.#state = state;
+    this.#problem = problem ?? (state.status === 'failed' ? state.code : null);
+    this.#tools.recorder.note({ type: 'job-ended', status: state.status, problem: this.#problem, exitCode: state.exit_code, returned: this.isGone, ...this.facts });
   }
 }

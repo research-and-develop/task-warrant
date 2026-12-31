@@ -5,7 +5,8 @@ import { it } from 'node:test';
 import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { PagePurpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
-import { createDemo } from '../../../src/demo/index.ts';
+import { createDemo, EVERYTHING } from '../../../src/demo/index.ts';
+import { demoRunner, demoScripts } from '../../../src/demo/scripts.ts';
 import { Authenticator } from '../sign-in/authenticator.ts';
 import { atPage } from '../sign-in/page.support.ts';
 import { Shelf } from '../scripts/shelf.ts';
@@ -16,7 +17,7 @@ const OVER = { status: 'over' };
 async function setUp() {
   const all = await atPage();
   const entries: JournalEntry[] = [];
-  const demo = createDemo(all.runtime, { record: (entry) => { entries.push(entry); return 'kept'; } });
+  const demo = createDemo({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record: (entry) => { entries.push(entry); return 'kept'; } } });
   const site = { address: 'http://localhost:27613', signIn: all.page, label: (name: string) => `here (${name})` };
   const desk = (page: typeof site | null = site) => new Desk({ signIn: all.signIn, demo, page, scripts: new Shelf(), keys: () => ['claude'] });
   const begins = async (at: Desk, purpose: PagePurpose = 'unlock') => {
@@ -45,7 +46,7 @@ it('a sign-in on the page opens what was offered in the terminal, and nothing be
   assert.deepEqual([at.isSignedIn, state()], [true, 'locked']);
   const answer = await at.page_result();
   assert.deepEqual(answer.status === 'signed_in' && [answer.factor, answer.session], ['code', 'locked']);
-  await at.offer({ who: 'all', minutes: 5 });
+  await at.offer({ who: 'all', minutes: 5, only: null, read_only: false });
   assert.deepEqual([await at.open(), state()], [{ status: 'open' }, 'open']);
 });
 
@@ -62,7 +63,7 @@ it('is worth nothing on another connection, nor once its own has closed', async 
   const { desk, begins, signsIn, page, open, phone, runtime, signIn } = await setUp();
   const [at, other] = [desk(), desk()];
   await signsIn(at);
-  assert.deepEqual([await other.offer({ who: 'all', minutes: 5 }), await other.page_result()], [OVER, OVER]);
+  assert.deepEqual([await other.offer({ who: 'all', minutes: 5, only: null, read_only: false }), await other.page_result()], [OVER, OVER]);
   const going = desk();
   const { ticket } = open((await begins(going)).key);
   const answered = page.answer(ticket, PASSWORD, await phone.nextCode(), '');
@@ -80,7 +81,7 @@ it('says when there is no page', async () => {
 it('adds a passkey only after a sign-in on the page for it, and says how that went', async () => {
   const { desk, signsIn, page, changes, demo, state, runtime, phone } = await setUp();
   const at = desk();
-  demo.operator.open('never', demo.warrantsFor(['claude'], 'never'), 'code');
+  demo.operator.open('never', demo.warrantsFor(['claude'], 'never', EVERYTHING), 'code');
   const typed = await finished(at.sign_in({ purpose: 'second-factor', password: PASSWORD, code: await phone.nextCode() }), runtime);
   assert.equal(typed.status, 'signed_in');
   assert.deepEqual([await at.passkey({ name: 'laptop' }), await at.passkey_result()], [OVER, OVER], 'whoever signs in in the terminal has no page that could make one');

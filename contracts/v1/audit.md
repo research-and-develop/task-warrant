@@ -10,14 +10,14 @@ The files in the folder are not part of the contract; what `--json` prints is.
 
 - **Every job, before it starts.** One that can't be recorded doesn't start, and its
   client gets [`not_recorded`](jobs.md#a-service-that-cant-be-reached).
-- **Every refusal, counted:** per client, hour, call, reason, operation and target. After 100
-  different ones with an operation and a target, new ones of that client in that hour are
+- **Every refusal, counted:** per client, hour, call, reason, script and target. After 100
+  different ones with a script and a target, new ones of that client in that hour are
   counted without these two. After a power cut, the last moments can be missing.
 - **When the service** started and stopped, and when a session opened and closed, for whom and
   with which factor. A lock never waits until it is recorded.
 - **Every change of the sign-in and of the [trusted scripts](scripts.md), before it is done,** and wrong attempts, counted per hour.
 - **How much is missing:** entries that couldn't be written are counted per hour.
-- **Never** arguments, results, passwords, codes, other secrets or the text of an error.
+- **Never** arguments, what a script printed, passwords, codes, other secrets or the text of an error.
 
 **For how long.** Refusals and events for at least 90 days on which something was recorded.
 Jobs longer: up to 1,000,000 per client, of which the oldest goes when a new one needs its
@@ -39,7 +39,7 @@ runs under the same account can read the log, and change it.
 | none | the newest 50 entries, the newest at the end |
 | `<job or plan>` | the job with this id, or the one started from this plan. No other choice goes with it |
 | `--client <name>` | jobs and refusals of this client |
-| `--unconfirmed` | jobs that their target hasn't given back, those that run now included |
+| `--unconfirmed` | jobs of which something may still run, those that run now included |
 | `--since <time>`, `--before <time>` | from this moment on; before that one. A day such as `2026-12-29`, or a time as it is printed. For a job its start counts, for a refusal when it was counted last: the time that is printed first. So the oldest time printed, given to `--before`, shows what came before, but not what happened in the same millisecond |
 | `--last <n>` | up to so many, 1 to 1,000 |
 | `--json` | one JSON object per line |
@@ -60,20 +60,23 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 
 | `kind` | Fields |
 | --- | --- |
-| `job` | `job_id`, `plan_id`, `client`, `environment`, `operation`, `target`, `warrant`, `started`, `ended`, `status`, `problem`, `returned` |
-| `refusal` | `client`, `call`, `reason`, `operation`, `target`, `count`, `first`, `last` |
+| `job` | `job_id`, `plan_id`, `client`, `environment`, `script`, `checksum`, `target`, `warrant`, `started`, `ended`, `status`, `problem`, `exit_code`, `returned` |
+| `refusal` | `client`, `call`, `reason`, `script`, `target`, `count`, `first`, `last` |
 | `event` | `at`, `event`, and what is listed below |
 
 - **`status`** is `succeeded`, `failed`, `cancelled` or `no_end_recorded`. The last means that the
   job runs, or that its service was killed: it may have ended well, nobody knows.
-- **`ended`** is null without an end. **`problem`** is a word such as `timed_out`, or null.
-- **`returned`** is when the target gave the job back, or when it was clear that it never
-  got there. Null: something may still run there.
-- **`call`** is `operations`, `plan`, `run`, `status` or `cancel`. **`reason`** is
-  `malformed_request`, `malformed_arguments`, `session_not_open`, `operation_not_covered`,
-  `operation_unknown`, `target_not_covered`, `arguments_not_covered`, `not_found`, `busy` or
+- **`ended`** is null without an end. **`problem`** is null or a [`code`](jobs.md#job) such as `timed_out`.
+- **`checksum`** is that of the version that ran, whole. `twarrant scripts --json` has those that are trusted now.
+- **`exit_code`** is that of the script, or null as in the [contract for jobs](jobs.md#job).
+- **`returned`** is when nothing of the job ran any more, or when it was clear that it never
+  began. Null: something may still run.
+- **From before there were scripts:** `script` holds the name of an operation, and `checksum` and `exit_code` are null.
+- **`call`** is `scripts`, `plan`, `run`, `status` or `cancel`. **`reason`** is
+  `malformed_request`, `malformed_arguments`, `session_not_open`, `script_not_covered`,
+  `script_not_trusted`, `change_not_covered`, `target_not_covered`, `outdated`, `not_found`, `busy` or
   `log_full`.
-- **`operation`** and **`target`** of a refusal are null when there were none, or too many.
+- **`script`** and **`target`** of a refusal are null when there were none, or too many.
 
 | `event` | Besides |
 | --- | --- |

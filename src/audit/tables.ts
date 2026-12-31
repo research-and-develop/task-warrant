@@ -6,15 +6,8 @@ import { asProblem, AuditProblem, MOVE_IT } from './problem.ts';
 
 /** "TWAL", so that another program's file is never taken for a log. */
 const APPLICATION = 0x5457_414c;
-const VERSION = 2;
-/**
- * The tables of version 3 are the same. It only has words about passkeys, which the one before
- * would take for a log that somebody changed. So it begins with the first of them, and
- * whoever never has a passkey can go back.
- */
-export const WITH_PASSKEYS = 3;
-/** The same for scripts: it begins with the first one that is trusted. */
-export const WITH_SCRIPTS = 4;
+/** Version 2 counts wrong sign-ins, 3 and 4 have words about passkeys and scripts, and 5 says which version of a script ran, and how it ended. */
+const VERSION = 5;
 
 /**
  * `seq` is one running number over all tables: the order, whatever the clock says.
@@ -25,7 +18,7 @@ const TABLES = `
   CREATE TABLE jobs (
     seq INTEGER PRIMARY KEY, day INTEGER NOT NULL, job TEXT NOT NULL UNIQUE, plan TEXT NOT NULL,
     client TEXT NOT NULL, environment TEXT NOT NULL, operation TEXT NOT NULL, target TEXT NOT NULL, warrant TEXT NOT NULL,
-    started INTEGER NOT NULL, ended INTEGER, status TEXT, problem TEXT, returned INTEGER
+    started INTEGER NOT NULL, ended INTEGER, status TEXT, problem TEXT, returned INTEGER, checksum TEXT, exit_code INTEGER
   ) STRICT;
   CREATE INDEX jobs_plan ON jobs (plan);
   CREATE INDEX jobs_client ON jobs (client, seq);
@@ -64,10 +57,19 @@ export function makeTables(database: DatabaseSync): void {
   });
 }
 
-/** Brings a log of version 1 to the next, whole or not at all. */
-export function upgrade(database: DatabaseSync): void {
+/** New in version 5. Null in all that is older. */
+const SCRIPT_COLUMNS = `
+  ALTER TABLE jobs ADD COLUMN checksum TEXT;
+  ALTER TABLE jobs ADD COLUMN exit_code INTEGER;
+`;
+
+export const isOld = (version: number): boolean => version < VERSION;
+
+/** Brings an older log to our version, whole or not at all. */
+export function upgrade(database: DatabaseSync, from: number): void {
   inTransaction(database, () => {
-    database.exec(SIGN_INS);
+    if (!hasSignIns(from)) database.exec(SIGN_INS);
+    database.exec(SCRIPT_COLUMNS);
     database.exec(`PRAGMA user_version = ${VERSION}`);
   });
 }
@@ -81,9 +83,12 @@ export function kindOf(database: DatabaseSync): 'empty' | number {
   const { n: application } = one(database, counted, 'SELECT application_id AS n FROM pragma_application_id');
   if (application !== APPLICATION) throw new AuditProblem(`the file of the log is something else. ${MOVE_IT}`);
   const { n: version } = one(database, counted, 'SELECT user_version AS n FROM pragma_user_version');
-  if (version < 1 || version > WITH_SCRIPTS) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${WITH_SCRIPTS})`);
+  if (version < 1 || version > VERSION) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${VERSION})`);
   return version;
 }
+
+/** `operation` is the name of a script. Before there were scripts it was something else, and no version of it is known. */
+export const jobColumns = (version: number): string => `seq, job, plan, client, environment, operation, target, warrant, started, ended, status, problem, returned, ${isOld(version) ? 'NULL AS checksum, NULL AS exit_code' : 'checksum, exit_code'}`;
 
 /** Since then wrong attempts to sign in are counted. */
 export const hasSignIns = (version: number): boolean => version >= 2;

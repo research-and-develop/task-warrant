@@ -8,6 +8,7 @@ const [secretText, codeText] = [text(1_024), text(100)];
 const names = (maxItems: number) => list(string({ maxLength: 32, pattern: '^[a-z0-9-]+$', description: 'an agent' }), { maxItems });
 const word = text(100);
 const count = integer({ min: 0 });
+const flag: Schema<boolean> = { jsonSchema: { type: 'boolean' }, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) };
 const nothing = object({});
 const scriptText = text(MAX_SCRIPT_BYTES);
 const checksum = string({ maxLength: 64, pattern: '^[0-9a-f]{64}$', description: 'a checksum' });
@@ -23,7 +24,7 @@ const minutes: Schema<number | null> = {
 
 export const deskInputs: { readonly [C in DeskCall]: Schema<Asked[C]> } = {
   sign_in: object({ purpose: oneOf('unlock', 'password', 'second-factor', 'trust'), password: secretText, code: codeText }),
-  offer: object({ who: orElse(names(MAX_AGENTS), oneOf('last', 'all')), minutes }),
+  offer: object({ who: orElse(names(MAX_AGENTS), oneOf('last', 'all')), minutes, only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag }),
   open: nothing,
   set_up: object({ password: secretText }),
   new_factor: nothing,
@@ -37,7 +38,7 @@ export const deskInputs: { readonly [C in DeskCall]: Schema<Asked[C]> } = {
   passkey_result: nothing,
   factors: nothing,
   remove_factor: object({ name: word }),
-  script: object({ anew: { jsonSchema: {}, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) }, was: orNull(checksum), text: scriptText, files: list(object({ path: text(200), text: scriptText }), { maxItems: 20 }) }),
+  script: object({ anew: flag, was: orNull(checksum), text: scriptText, files: list(object({ path: text(200), text: scriptText }), { maxItems: 20 }) }),
   trust: nothing,
   untrust: object({ names: list(word, { maxItems: MAX_SCRIPT_NAMES }) }),
 };
@@ -48,7 +49,7 @@ const only = <const S extends string>(...words: readonly S[]): Readonly<Record<s
 
 const offer = object({
   status: literal('offer'), environment: word, agents: names(MAX_AGENTS), added: names(MAX_AGENTS), closed: names(MAX_AGENTS), fresh: names(MAX_AGENTS), more: count,
-  allows: list(object({ operation: word, targets: list(word, { maxItems: 10_000 }) }), { maxItems: 1_000 }),
+  targets: list(word, { maxItems: 10_000 }), only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag, scripts: count, changing: list(word, { maxItems: 100 }), more_changing: count, held: count, is_damaged: flag,
   until: word, running: count,
 });
 const secret = object({ status: literal('secret'), secret: word });
@@ -63,7 +64,7 @@ export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
     paused: object({ status: literal('paused'), until: word }),
     ...only('wrong', 'interrupted', 'not_saved', 'not_set_up', 'damaged'),
   }),
-  offer: choice<Answers['offer']>('status', { offer, no_key: object({ status: literal('no_key'), agents: names(MAX_AGENTS) }), ...only('too_many_agents', 'over') }),
+  offer: choice<Answers['offer']>('status', { offer, no_key: object({ status: literal('no_key'), agents: names(MAX_AGENTS) }), not_trusted: object({ status: literal('not_trusted'), names: list(word, { maxItems: MAX_SCRIPT_NAMES }) }), ...only('too_many_agents', 'over') }),
   open: choice<Answers['open']>('status', only('open', 'not_recorded', 'over')),
   set_up: choice<Answers['set_up']>('status', { secret, ...only('exists', 'damaged', 'bad_password') }),
   new_factor: choice<Answers['new_factor']>('status', { secret, ...only('over') }),
@@ -83,13 +84,13 @@ export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
   passkey_result: choice<Answers['passkey_result']>('status', only('waiting', 'done', 'not_usable', 'over', 'not_recorded', 'not_saved')),
   factors: choice<Answers['factors']>('status', {
     factors: object({
-      status: literal('factors'), app: { jsonSchema: {}, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) },
+      status: literal('factors'), app: flag,
       passkeys: list(object({ name: word, added: word }), { maxItems: MAX_PASSKEYS }), recovery_left: count,
     }),
     ...only('over'),
   }),
   remove_factor: choice<Answers['remove_factor']>('status', only('done', 'unknown', 'last', 'no_recovery', 'over', 'not_recorded', 'not_saved')),
   script: choice<Answers['script']>('status', only('taken', 'bad_script', 'other_version', 'list_damaged', 'too_many', 'over')),
-  trust: choice<Answers['trust']>('status', only('done', 'nothing', 'over', 'not_recorded', 'not_saved')),
+  trust: choice<Answers['trust']>('status', { done: object({ status: literal('done'), open_for: names(MAX_AGENTS) }), ...only('nothing', 'over', 'not_recorded', 'not_saved') }),
   untrust: choice<Answers['untrust']>('status', only('done', 'unknown', 'over', 'not_recorded', 'not_saved')),
 };

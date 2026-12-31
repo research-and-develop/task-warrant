@@ -1,7 +1,7 @@
 # MCP server, contract v1
 
 What an AI agent's client gets from `twarrant mcp`: with `--client <name>` through the
-[service](service.md), with `--environment demo` from a demo of its own. Any
+[service](service.md), with `--environment demo` from a demo of its own, which has made-up scripts and can't run any. Any
 implementation must pass the cases in
 [`tests/fixtures/v1/mcp.json`](../../tests/fixtures/v1/mcp.json)
 ([how they are matched](#fixture-format)) and those of the [jobs contract](jobs.md),
@@ -45,7 +45,7 @@ version in `_meta`. Unknown fields of a message and unknown notifications are ig
 
 | Tool | Call of the [jobs contract](jobs.md#calls) | `annotations` |
 | --- | --- | --- |
-| `twarrant_operations_list` | `operations` | `readOnlyHint` |
+| `twarrant_scripts_list` | `scripts` | `readOnlyHint` |
 | `twarrant_jobs_plan` | `plan` | `readOnlyHint` |
 | `twarrant_jobs_run` | `run` | none: it starts whatever was planned, and that may change something |
 | `twarrant_jobs_status` | `status` | `readOnlyHint` |
@@ -53,12 +53,12 @@ version in `_meta`. Unknown fields of a message and unknown notifications are ig
 
 - The list is always the same, also while the session is locked. There is no tool to
   open a session, unlock or approve.
-- `arguments` is the input of the call; left out, it means `{}`. The answer is
+- A tool's `arguments` are the input of the call; left out, it means `{}`. The answer is
   `structuredContent`, and the same JSON as text in `content`.
 - `isError` is set when the answer is `invalid`. All other refusals are ordinary
   answers.
 - **`twarrant_jobs_status` waits** while the job is `running` or `cancelling`, for at
-  most about ten seconds. The other tools answer at once.
+  most about 45 seconds. The other tools answer at once.
 - **Cancelling a request** means that no answer comes. It never cancels a job.
 - **Too many calls:** a client can make 50 calls at once and then 10 per second, and
   have 32 without an answer. A call beyond that does nothing and gets `isError` with

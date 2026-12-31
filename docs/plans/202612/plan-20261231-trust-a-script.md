@@ -17,7 +17,7 @@ changed in it, and sign in once. From then on the service knows exactly these by
 ## Starting point
 
 - What was decided: [scripts and server notes](../../design.md#scripts-and-server-notes).
-- Nothing about scripts exists yet. An [operation](../../../src/core/operations/operation.ts) has a name and a schema for its
+- Nothing about scripts exists yet. An [operation](../../../src/core/scripts/header.ts) has a name and a schema for its
   arguments, and a [warrant](../../../src/core/policy/warrant.ts) names operations, targets and arguments. A trusted script
   fits in there.
 - The [file of the sign-in](../../../src/sign-in/sealed-file.ts) can only be written by whoever has the password,

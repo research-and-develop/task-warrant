@@ -46,7 +46,6 @@ Work in progress comes first. How documents are named and labelled is in the
 | --- |
 | [The audit log, contract v1](../contracts/v1/audit.md) |
 | [twarrant command line, contract v1](../contracts/v1/cli.md) |
-| [Operation host.disk_usage, contract v1](../contracts/v1/host.disk_usage.md) |
 | [Jobs, contract v1](../contracts/v1/jobs.md) |
 | [MCP server, contract v1](../contracts/v1/mcp.md) |
 | [Notices, contract v1](../contracts/v1/notices.md) |

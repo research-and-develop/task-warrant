@@ -11,7 +11,7 @@ import type { Recorder } from './recorder.ts';
 import { WorkSession } from './work-session.ts';
 
 export interface LockReport {
-  /** Jobs whose adapter didn't confirm that it stopped, those of earlier sessions included. */
+  /** Jobs of which something may still run, those of earlier sessions included. */
   readonly unconfirmed: number;
 }
 
@@ -65,7 +65,7 @@ export class Sessions {
     this.#close('locked');
     const active = this.jobs.unreturned;
     await Promise.all(active.map(({ quiet }) => quiet));
-    return { unconfirmed: active.filter(({ returned }) => !returned).length };
+    return { unconfirmed: active.filter(({ isGone }) => !isGone).length };
   }
 
   /** The open session, or null. Closes one whose end has passed. */
@@ -81,6 +81,14 @@ export class Sessions {
 
   now(): number {
     return this.#now();
+  }
+
+  warrants(): readonly Warrant[] {
+    return this.current()?.warrants ?? [];
+  }
+
+  stopScripts(names: readonly string[]): void {
+    for (const job of this.jobs.unreturned) if (names.includes(job.facts.script)) job.stop();
   }
 
   noteStop(): void {

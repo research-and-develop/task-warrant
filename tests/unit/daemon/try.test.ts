@@ -5,7 +5,8 @@ import path from 'node:path';
 import { it, type TestContext } from 'node:test';
 
 import { main } from '../../../src/cli/main.ts';
-import type { Order, ScriptRun } from '../../../src/runner/index.ts';
+import type { ScriptRun } from '../../../src/core/scripts/ended.ts';
+import type { Order } from '../../../src/runner/index.ts';
 import { bufferIo, printing } from '../cli/buffer-io.ts';
 import { scriptText } from '../core/scripts/support.ts';
 import { temporaryFolder } from '../local/support.ts';

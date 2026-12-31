@@ -33,9 +33,9 @@ when a `describe` block breaks before its tests. It has tests of its own.
 `contracts/v1/` describes public behaviour in words, `tests/fixtures/v1/` in
 cases, and a `*.contract.test.ts` in `tests/integration/` runs the cases. The
 three change together. The `jobs` and `mcp` cases also run in-process, where a mistake
-is easier to find; `tests/lib/` holds what both runs share. The cases of
-`host.disk_usage` need warrants that the demo doesn't have, so only
-`tests/unit/core/operations/disk-usage.test.ts` runs them. The runner accepts any
+is easier to find; `tests/lib/` holds what both runs share. In-process, and in `twarrant mcp --environment demo`, the
+scripts are made up (`src/demo/scripts.ts`). Through a service they are those of `tests/fixtures/v1/scripts/`, trusted and really run. A test
+compares what both say of themselves. The runner accepts any
 trusted executable:
 
 ```sh
@@ -72,11 +72,10 @@ be copied and works in every folder. Labels stand in one column. Only a command 
 
 ## Modules
 
-Read [design](design.md#modules) first. A new operation is one file in
-`src/core/operations/` with its contract and fixture. A module that knows nothing
+Read [design](design.md#modules) first. A module that knows nothing
 about TaskWarrant is a folder in `src/kit/` with an `index.ts`; it imports nothing
-outside itself. An adapter implements `src/broker/adapter.ts` and is listed where
-the program is put together, such as `src/demo/index.ts`.
+outside itself. What runs a script implements `src/broker/runner.ts`: `src/daemon/script-runner.ts` does it for the service, and only
+there is it joined with `src/runner/`, so nothing else that agents reach can start a program.
 
 Tests of the pipe use `tests/unit/local/support.ts`, those of what is said over it
 `tests/unit/link/support.ts`, which joins both ends without one. Every test has a data

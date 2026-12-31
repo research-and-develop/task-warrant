@@ -8,7 +8,8 @@ import type { JsonObject } from '../lib/matching.ts';
 import { askOver } from '../lib/mcp-cases.ts';
 import { place, type Place } from './lib/service-process.ts';
 
-const disk = (target: string) => ({ operation: 'host.disk_usage', target, arguments: { mount: '/' } });
+const disk = (target: string) => ({ script: 'disk-report', target, arguments: { limit: 80 } });
+const SLOW = { script: 'slow-report', target: 'web-01', arguments: {} };
 
 function lines({ twarrant }: Place, ...args: string[]): JsonObject[] {
   const { exitCode, stdout, stderr } = twarrant('audit', '--json', ...args);
@@ -18,8 +19,8 @@ function lines({ twarrant }: Place, ...args: string[]): JsonObject[] {
 
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const FIELDS: Readonly<Record<string, readonly string[]>> = {
-  job: ['kind', 'job_id', 'plan_id', 'client', 'environment', 'operation', 'target', 'warrant', 'started', 'ended', 'status', 'problem', 'returned'],
-  refusal: ['kind', 'client', 'call', 'reason', 'operation', 'target', 'count', 'first', 'last'],
+  job: ['kind', 'job_id', 'plan_id', 'client', 'environment', 'script', 'checksum', 'target', 'warrant', 'started', 'ended', 'status', 'problem', 'exit_code', 'returned'],
+  refusal: ['kind', 'client', 'call', 'reason', 'script', 'target', 'count', 'first', 'last'],
   event: ['kind', 'at', 'event'],
 };
 
@@ -42,8 +43,10 @@ describe('audit contract v1', { concurrency: 4 }, () => {
     assert.equal(here.twarrant('audit', planId).exitCode, 1, 'planned is not started');
     const jobId = String((await a('run', { plan_id: planId }))['job_id']);
     for (let n = 0; n < 3; n++) assert.equal((await b('plan', disk('web-99')))['status'], 'denied');
-    const slow = await b('run', { plan_id: String((await b('plan', disk('slow-01')))['plan_id']) });
+    const slow = await b('run', { plan_id: String((await b('plan', SLOW))['plan_id']) });
 
+    // Until it has ended.
+    await a('status', { job_id: jobId });
     const [byPlan] = lines(here, planId);
     assert.deepEqual([byPlan?.['job_id'], byPlan?.['client'], byPlan?.['target'], byPlan?.['environment']], [jobId, 'a', 'web-01', 'demo']);
     assert.deepEqual(lines(here, jobId), [byPlan]);
@@ -53,7 +56,7 @@ describe('audit contract v1', { concurrency: 4 }, () => {
 
     assert.equal(here.twarrant('lock').exitCode, 0);
     const all = lines(here);
-    assert.deepEqual(all.map((line) => line['event'] ?? line['client']), ['service_started', 'sign_in_changed', 'session_opened', 'a', 'b', 'b', 'session_closed']);
+    assert.deepEqual(all.map((line) => line['event'] ?? line['client']), ['service_started', 'sign_in_changed', 'scripts_changed', 'session_opened', 'a', 'b', 'b', 'session_closed']);
     for (const line of all) {
       const fields = Object.keys(line);
       assert.deepEqual(fields.slice(0, FIELDS[String(line['kind'])]?.length), FIELDS[String(line['kind'])]);
@@ -75,14 +78,14 @@ describe('audit contract v1', { concurrency: 4 }, () => {
     const here = place(t, 'a');
     const first = await here.openFor('a');
     const ask = await askOver(here.agent('a'), 'modern');
-    const planId = String((await ask('plan', disk('slow-01')))['plan_id']);
+    const planId = String((await ask('plan', SLOW))['plan_id']);
     await ask('run', { plan_id: planId });
     first.child.kill('SIGKILL');
     await first.ended;
     await here.openFor();
     const [job] = lines(here, planId);
     assert.deepEqual([job?.['status'], job?.['ended'], job?.['returned']], ['no_end_recorded', null, null]);
-    assert.deepEqual(lines(here).map((line) => line['event'] ?? line['kind']), ['service_started', 'sign_in_changed', 'session_opened', 'job', 'service_started', 'session_opened']);
+    assert.deepEqual(lines(here).map((line) => line['event'] ?? line['kind']), ['service_started', 'sign_in_changed', 'scripts_changed', 'session_opened', 'job', 'service_started', 'session_opened']);
   });
 
   it('a damaged log stops the service and is left alone; moved away whole, it can still be read', async (t) => {

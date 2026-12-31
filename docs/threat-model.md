@@ -9,8 +9,8 @@ related: [audit-20261228-phase-1, design, project-brief, roadmap, plan-20261228-
 # Threat model
 
 What can go wrong when an agent works through TaskWarrant, what stops it today, and
-what doesn't yet. It describes the code as it is: **a demo with made-up servers. It
-holds no credential and reaches no real target.**
+what doesn't yet. It describes the code as it is: **agents run real scripts on the operator's computer, with
+made-up secrets. It holds no credential and reaches no server by itself.**
 
 Three rules keep this page honest:
 
@@ -50,7 +50,7 @@ TaskWarrant.
 
 | Attack | Today | What is left |
 | --- | --- | --- |
-| Use an operation, target or argument that wasn't granted | **Stopped:** everything that no single warrant covers is [denied](../tests/unit/core/policy/decide.test.ts), and it [never reaches a target](../tests/unit/service/sessions.test.ts) | A warrant that is too wide is still a warrant |
+| Run a script that isn't trusted or open, on another target, or with other arguments | **Stopped:** everything that no single warrant covers is [denied](../tests/unit/core/policy/decide.test.ts), and it [never reaches a target](../tests/unit/service/sessions.test.ts) | A warrant that is too wide is still a warrant |
 | Unlock, approve, widen a warrant or lengthen a session | **Stopped:** the service [starts locked](../tests/integration/sign-in.contract.test.ts), [no tool](../tests/unit/mcp/tools.test.ts) does it, and the client's object [has no way there](../tests/unit/service/sessions.test.ts) | |
 | Lengthen a session by setting the computer's clock back | **Stopped:** [time that passes counts](../tests/unit/service/sessions.test.ts), whatever the clock says | Who may set the clock is an administrator anyway |
 | Claim to be somebody else | **Stopped:** a name counts only [with its key](../tests/unit/local/pipe.test.ts), the name a client gives in MCP is [never read](../tests/fixtures/v1/mcp.json), and another client's plans and jobs [look like ones that don't exist](../tests/integration/service.process.test.ts) | Who can read the other's key file is the other: see [below](#by-a-neighbour-under-the-same-account) |
@@ -59,14 +59,17 @@ TaskWarrant.
 | Disturb other agents or keep a lock out, with the key of an agent | **Stopped:** [a flood](../tests/unit/daemon/daemon.test.ts) meets a limit per name, [silent connections](../tests/unit/local/pipe.test.ts) push out only each other, a lock [has no limit](../tests/unit/link/service-end.test.ts), and there is a limit on [connections](../tests/unit/daemon/visitors.test.ts) | A flood costs processor time, and a lock can take seconds to get through. A program with a shell can do [more](#by-a-neighbour-under-the-same-account) |
 | Make an agent believe that a job didn't start | **Stopped:** a lost answer is [`unknown`](../tests/unit/link/agent.test.ts) | After a restart the agent can't find out, but the operator can: `twarrant audit <plan>` [knows it](../tests/integration/audit.contract.test.ts) |
 | Find out what exists by trying | **Stopped:** a refusal [doesn't say why](../tests/unit/core/policy/decide.test.ts) | An agent sees everything it was granted; how long an answer takes was not measured |
-| Get a second run out of one plan | **Stopped:** it [starts once](../tests/unit/service/jobs.test.ts) and a permit [works once](../tests/unit/broker/broker.test.ts) | An agent can always plan again. Limits on how often come with scripts that change something, phase 3 |
-| Do harm with what is allowed | **Never** fully: whoever may restart a service can do it at the worst moment | Narrow warrants, short ends, and in phase 3 only scripts that the operator has read |
+| Get a second run out of one plan | **Stopped:** it [starts once](../tests/unit/service/jobs.test.ts) and a permit [works once](../tests/unit/broker/broker.test.ts) | An agent can always plan again. Nothing limits how often. One that changes something runs [once at a time](../tests/unit/service/scripts.test.ts) on a target |
+| Do harm with what is allowed | **Never** fully: whoever may restart a service can do it at the worst moment | Only scripts that the operator has read, `--read-only`, `--only`, short ends |
 | Confuse the parser: duplicate keys, broken Unicode, deep nesting, huge numbers | **Stopped:** [refused](../tests/unit/kit/json/parse.test.ts), and [answered without repeating it](../tests/fixtures/v1/mcp.json) | |
 | Fill the memory with one endless line or thousands of requests | **Stopped:** [a fixed buffer](../tests/unit/wire/lines.test.ts), [a pace and a limit on calls](../tests/unit/cli/mcp.test.ts), and at most 100 plans and jobs [per client](../tests/unit/service/jobs.test.ts) | Requests that aren't tool calls have no pace. They only cost processor time |
 | Stop reading, so that writing blocks and no time limit or lock works | **Stopped:** [it ends by itself](../tests/integration/mcp.process.test.ts) | |
-| Vanish and leave a job running | On purpose: [it goes on](../tests/integration/service.process.test.ts) to its own time limit, and a lock ends it. In a demo of its own [the session locks](../tests/integration/mcp.process.test.ts) | If the service is killed, no cleanup happens. The made-up jobs end with it; real ones won't. Not yet: phase 3 |
+| Change a script that is trusted, and run it | **Stopped:** [our copy](../tests/unit/daemon/agents.test.ts) runs, whatever lies in the repository | |
+| Get a new version run that you didn't expect | **Stopped:** it is trusted first, by you. A plan of the version before is [`outdated`](../tests/integration/agents.process.test.ts), and with `--read-only` one that begins to change something [is closed](../tests/unit/core/policy/decide.test.ts) | |
+| Use up all places for jobs | **Stopped:** [16 of 32](../tests/integration/agents.process.test.ts) for one agent | Two agents together can. A lock ends them |
+| Vanish and leave a job running | On purpose: [it goes on](../tests/integration/service.process.test.ts) to its own time limit, and a lock ends it. In a demo of its own [the session locks](../tests/integration/mcp.process.test.ts) | If the service is killed, [its scripts end too](../tests/integration/agents.process.test.ts) |
 | Flood the audit log until the interesting entries are gone | **Stopped:** each agent has [a share of its own](../tests/unit/audit/writer.test.ts), nothing younger than 90 days makes room, and refusals are counted | It can hide what it was refused behind [100 made-up names](../tests/unit/audit/limits.test.ts) an hour, not that it was refused. An agent that fills its share stops itself |
-| Run a job that isn't in the log | **Stopped:** it is [on the disk first](../tests/unit/daemon/log.test.ts), or it doesn't start | What the job does on the target is only as visible as its name |
+| Run a job that isn't in the log | **Stopped:** it is [on the disk first](../tests/unit/daemon/log.test.ts), or it doesn't start | It has the [checksum](../tests/unit/daemon/agents.test.ts) of what ran, but neither the arguments nor the output |
 
 ### By a neighbour under the same account
 
@@ -96,18 +99,19 @@ TaskWarrant.
 
 ### By a script, or whoever can change one
 
-No agent can run one yet. The operator can [try](../contracts/v1/scripts.md#running) those that are trusted, with made-up secrets.
+All of them ran on the operator's computer, with made-up secrets, when this was written.
 
 | Attack | Today | What is left |
 | --- | --- | --- |
 | Change a script that is trusted | **Stopped:** its [checksum](../tests/unit/core/scripts/script.test.ts) is another one then, also when only a file that it uses was changed | |
 | Change it while you read it | **Stopped:** what was [shown](../tests/integration/scripts.contract.test.ts) is what is kept | |
 | Trust one without you, or put an old list back | **Stopped:** it takes a [sign-in for exactly that](../tests/unit/daemon/script-desk.test.ts), and the checksum of the list is [in its seal](../tests/unit/sign-in/sealed-file.test.ts) | An old file of the sign-in revives the list of its time too, see [below](#by-a-neighbour-under-the-same-account) |
-| Change our copy | **Stopped:** [every byte](../tests/unit/scripts/library.test.ts) is noticed, and it has to be read again | |
+| Change our copy | **Stopped:** [every byte](../tests/unit/scripts/library.test.ts) is noticed, [right before each run](../tests/integration/agents.process.test.ts) too, and it has to be read again | |
 | Make a change look small, with a false version to compare with | **Stopped:** the service [refuses](../tests/unit/daemon/trust.test.ts) if another one counts | |
 | Hide something from the reader | **Stopped:** [long lines are broken, not cut](../tests/unit/cli/script-text.test.ts), empty ones are counted, what can't be seen is shown, long scripts [stop on the way](../tests/unit/daemon/trust.test.ts), and [line ends and encodings](../tests/unit/core/scripts/script.test.ts) that a language reads differently are refused | **Not stopped:** something harmful in plain sight. Your reading is the protection |
 | Reach files outside, by `..` or a link | **Stopped:** only [below its folder](../tests/unit/script-files/find.test.ts), and no links | |
 | Pass code, an option or a path as an argument | **Stopped:** a script can only allow numbers, words and names that [mean nothing to Bash](../tests/unit/core/scripts/header.test.ts) | A name can be that of a command, a variable or a computer nearby. A script that runs one, or sends something there, gives the agent that choice. The names of its secrets and arguments are [refused](../tests/unit/core/scripts/running.test.ts) |
+| Go on after a lock, an `untrust`, the end of the permission or its minutes | **Stopped,** all [the same way](../tests/unit/service/jobs.test.ts), with [32 at once](../tests/integration/agents.process.test.ts) too | |
 | Go on in the background after a stop, or after the service was killed | **Stopped:** [everything that it started ends](../tests/unit/runner/run.test.ts), on Windows and Linux. Where that isn't possible, nothing starts | What another program starts for it: `docker run -d`, a scheduled task, a service of the system. On Linux also a process that makes its own session and empties its environment, one that starts itself again without a pause, and one of another account, as with `sudo`. One that hides its environment, such as `ssh-agent`, goes on, but [that is told](../tests/unit/runner/run.test.ts) |
 | Read a secret in what a script printed | **Stopped:** [hidden](../tests/unit/kit/hide/hide.test.ts) as it is, in Base64, JSON, web addresses and `bash -x`, before anything is shortened | A secret that was changed in another way, such as printed backwards |
 | Get at the logins of the operator through a script | It gets [none of their variables and an empty home](../tests/unit/runner/gets.test.ts) | A script that names their folder or `/usr/bin/ssh` can use them, and so can a program of Windows with what Windows keeps for the account. Your reading is the protection |
@@ -127,10 +131,10 @@ No agent can run one yet. The operator can [try](../contracts/v1/scripts.md#runn
 
 | Attack | Today | What is left |
 | --- | --- | --- |
-| Send an answer that isn't one | **Stopped:** only a result that [fits the contract](../tests/unit/core/operations/disk-usage.test.ts) is passed on | |
-| Hide a credential in an error | **Stopped:** the text of an error [is dropped](../tests/unit/broker/broker.test.ts), and so is [our own](../tests/integration/mcp.process.test.ts) | Two words, such as `target_failed`, are all an agent learns |
-| Put orders for the agent into a result | A disk report has only numbers, the mount we asked for and a time | Not yet: logs and database rows can carry any text, from phase 4 on. It can be marked and limited, but an agent may still obey it. That is why the warrant has to hold, and not the agent |
-| Never answer | **Stopped:** [a time limit](../tests/unit/service/jobs.test.ts), and a lock [doesn't wait](../tests/unit/service/sessions.test.ts). A target that ignores being stopped [keeps its place](../tests/unit/service/sessions.test.ts) among the four running jobs of its client, also in later sessions | `twarrant status` shows how many never confirmed; `twarrant audit --unconfirmed` [which ones](../tests/integration/audit.contract.test.ts) |
+| Break the connection with special characters | **Stopped:** the largest answer [gets through](../tests/unit/link/agent.test.ts), 32 at once too | |
+| Hide a credential in what a script prints | The secrets of that script are [hidden](../tests/unit/kit/hide/hide.test.ts), and the text of an error of ours [is dropped](../tests/unit/broker/broker.test.ts) | **Not stopped:** any other password, such as one in a settings file that the script shows. `twarrant trust` reminds you that agents see all that it prints |
+| Put orders for the agent into the output | **Not stopped.** The tools call it data, not instructions | An agent may still obey it. That is why the warrant has to hold, and not the agent |
+| Never answer | **Stopped:** [a time limit](../tests/unit/service/jobs.test.ts), and a lock [doesn't wait](../tests/unit/service/sessions.test.ts). A script that doesn't end [keeps its place](../tests/unit/service/sessions.test.ts) among the running jobs of its client, also in later sessions | `twarrant status` shows how many never confirmed; `twarrant audit --unconfirmed` [which ones](../tests/integration/audit.contract.test.ts) |
 
 ### On the way to the user
 
@@ -147,7 +151,7 @@ No agent can run one yet. The operator can [try](../contracts/v1/scripts.md#runn
 | --- | --- | --- |
 | Text that changes what the terminal shows | **Stopped:** [control characters are shown, not sent](../tests/fixtures/v1/cli.json) | |
 | An unlock that nobody notices | The next one [says when the last was, and with which factor](../tests/integration/notices.contract.test.ts), and an [open window](../tests/unit/notices/watch.test.ts) tells it at once | Whoever doesn't look sees nothing |
-| A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything. That will count for scripts too, from phase 3 on |
+| A trick to unlock for somebody else, or for longer | What opens is [exactly what was shown](../tests/unit/daemon/sign-in.test.ts), new agents are marked, and what was [typed too early](../tests/integration/sign-in.contract.test.ts) confirms nothing | Whoever doesn't read confirms anything, scripts included |
 | Look over the shoulder, or into what the terminal keeps | The password [is never shown](../tests/integration/sign-in.contract.test.ts), only stars [until Enter](../tests/unit/cli/terminal.test.ts). Secret and recovery codes are on a second screen, which most terminals don't keep | Whoever films the screen during the setup, or counts the stars |
 | Use a code again | **Stopped:** [once](../tests/unit/sign-in/sign-in.test.ts), also after a restart, and with a clock that was set back | An old copy of the file, put back before a start, revives a recovery code. It takes the password too |
 | Steal a session | **Stopped:** a sign-in [is no token](../tests/unit/sign-in/sign-in.test.ts), and [ends](../tests/unit/sign-in/sign-in.test.ts) with its connection, a lock or two minutes | |
@@ -158,8 +162,8 @@ No agent can run one yet. The operator can [try](../contracts/v1/scripts.md#runn
 The agent's side, with the tools and the protocol, is a process of its own. Service and
 broker still share one. The border between those two stops our own mistakes; it is **no protection against hostile code** in that process.
 A [permit](design.md#how-a-request-is-decided), for example, can't be forged from
-outside, but could be by code beside it. No script runs there: they come with
-phase 3, in processes of their own, and only once the operator has [trusted](design.md#scripts-and-server-notes) them.
+outside, but could be by code beside it. No script runs there: each has processes of its own, and only once the
+operator has [trusted](design.md#scripts-and-server-notes) it.
 
 ## Keeping this up to date
 

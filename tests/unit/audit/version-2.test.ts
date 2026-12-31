@@ -1,45 +1,49 @@
-/** Version 3 of the log is version 2 with words about passkeys, and begins with the first of them. */
+/** Logs of versions 2 to 4: the same tables, and later ones have words that the earlier ones don't know. */
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { it } from 'node:test';
 
 import { openAuditLog, readAudit } from '../../../src/audit/index.ts';
-import { setUp } from './support.ts';
+import { ended, setUp, START, started } from './support.ts';
 
 const ALL = { unconfirmed: false, last: 99 };
-const LATER = Date.UTC(2026, 11, 29, 9);
+const LATER = START + 60_000;
 
-it('stays at version 2 until there is something about a passkey, and keeps all that was in it', (t) => {
-  const { file, open } = setUp(t);
-  const version = () => { const database = new DatabaseSync(file, { readOnly: true }); const row = database.prepare('PRAGMA user_version').get(); database.close(); return row?.['user_version']; };
-  const log = open();
-  log.record({ at: LATER, type: 'sign-in-failed', reason: 'wrong-code' });
-  log.close();
-  assert.equal(version(), 2, 'whoever has no passkey can go back');
-  const failed = () => readAudit(file, ALL).filter((line) => line.kind === 'event' && line.event === 'sign_in_failed');
-  assert.equal(failed().length, 1);
-  const next = openAuditLog(file, LATER + 1);
-  next.record({ at: LATER + 2, type: 'sign-in-failed', reason: 'wrong-passkey' });
-  for (const what of ['passkey-added', 'passkey-removed', 'app-removed'] as const) next.record({ at: LATER + 3, type: 'sign-in-changed', what });
-  next.record({ at: LATER + 4, type: 'session-opened', end: 'never', warrants: ['a'], agents: ['a'], factor: 'passkey' });
-  next.close();
-  assert.equal(version(), 3);
-  openAuditLog(file, LATER + 5).close();
-  const words = readAudit(file, ALL).flatMap((line) => (line.kind !== 'event' ? [] : line.event === 'sign_in_failed' ? [line.reason] : line.event === 'sign_in_changed' ? [line.what] : line.event === 'session_opened' ? [line.factor] : []));
-  assert.deepEqual(words, ['wrong_code', 'wrong_passkey', 'passkey_added', 'passkey_removed', 'app_removed', 'passkey']);
+it('are read as they are, and a service brings them to its own version with all that is in them', (t) => {
+  for (const version of [2, 3, 4]) {
+    const { file, open, tamper } = setUp(t);
+    const log = open();
+    log.record(started('j-1'));
+    log.record(ended('j-1'));
+    log.record({ at: START, type: 'sign-in-failed', reason: 'wrong-code' });
+    log.close();
+    tamper(`ALTER TABLE jobs DROP COLUMN checksum; ALTER TABLE jobs DROP COLUMN exit_code; PRAGMA user_version = ${version}`);
+    const before = readAudit(file, ALL);
+    assert.deepEqual(before.map((line) => (line.kind === 'job' ? [line.script, line.checksum, line.exit_code] : line.kind)), ['event', ['disk-report', null, null], 'event']);
+
+    const next = openAuditLog(file, LATER);
+    next.record(started('j-2', LATER));
+    next.record({ ...ended('j-2', LATER + 1), exitCode: 3 } as ReturnType<typeof ended>);
+    next.close();
+    const lines = readAudit(file, ALL);
+    assert.deepEqual(lines.slice(0, before.length), before);
+    const job = lines.at(-1);
+    assert.deepEqual(job?.kind === 'job' && [job.checksum, job.exit_code], ['a'.repeat(64), 3]);
+    const database = new DatabaseSync(file, { readOnly: true });
+    assert.equal(database.prepare('PRAGMA user_version').get()?.['user_version'], 5);
+    database.close();
+  }
 });
 
-it('gets version 4 with the first script that is trusted, and never goes back', (t) => {
+it('words about passkeys and scripts are kept', (t) => {
   const { file, open } = setUp(t);
-  const version = () => { const database = new DatabaseSync(file, { readOnly: true }); const row = database.prepare('PRAGMA user_version').get(); database.close(); return row?.['user_version']; };
   const log = open();
   const scripts = [{ name: 'disk-report', checksum: 'a'.repeat(64) }];
   for (const what of ['trusted', 'untrusted', 'not-saved'] as const) log.record({ at: LATER, type: 'scripts-changed', what, scripts });
-  log.record({ at: LATER, type: 'sign-in-changed', what: 'passkey-added' });
+  for (const what of ['passkey-added', 'passkey-removed', 'app-removed'] as const) log.record({ at: LATER, type: 'sign-in-changed', what });
+  log.record({ at: LATER, type: 'sign-in-failed', reason: 'wrong-passkey' });
+  log.record({ at: LATER, type: 'session-opened', end: 'never', warrants: ['a'], agents: ['a'], factor: 'passkey' });
   log.close();
-  const next = openAuditLog(file, LATER + 1);
-  next.record({ at: LATER + 2, type: 'sign-in-failed', reason: 'wrong-passkey' });
-  next.close();
-  assert.equal(version(), 4);
-  assert.deepEqual(readAudit(file, ALL).flatMap((line) => (line.kind === 'event' && line.event === 'scripts_changed' ? [[line.what, line.scripts]] : [])), [['trusted', scripts], ['untrusted', scripts], ['not_saved', scripts]]);
+  const words = readAudit(file, ALL).flatMap((line) => (line.kind !== 'event' ? [] : line.event === 'sign_in_failed' ? [line.reason] : line.event === 'sign_in_changed' || line.event === 'scripts_changed' ? [line.what] : line.event === 'session_opened' ? [line.factor] : []));
+  assert.deepEqual(words, ['trusted', 'untrusted', 'not_saved', 'passkey_added', 'passkey_removed', 'app_removed', 'wrong_passkey', 'passkey']);
 });

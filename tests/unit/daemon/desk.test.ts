@@ -6,6 +6,7 @@ import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { Purpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
 import { createDemo } from '../../../src/demo/index.ts';
+import { demoRunner, demoScripts } from '../../../src/demo/scripts.ts';
 import { Shelf } from '../scripts/shelf.ts';
 import { finished, MINUTE, PASSWORD, ready, signInOf } from '../sign-in/support.ts';
 
@@ -20,7 +21,7 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
     entries.push(entry);
     return 'kept' as const;
   };
-  const demo = createDemo(all.runtime, { record });
+  const demo = createDemo({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record } });
   const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, scripts: new Shelf(), keys: () => keys });
   const signsIn = async (at: Desk, purpose: Purpose = 'unlock') => {
     const code = await all.phone.nextCode();
@@ -31,7 +32,8 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
   return { ...all, entries, journal, demo, desk, signsIn, state: () => demo.operator.view().session.state };
 }
 
-const eight = { minutes: 480 };
+const everything = { only: null, read_only: false };
+const eight = { minutes: 480, ...everything };
 
 it('without a sign-in it gives nothing away and does nothing', async () => {
   const { desk, state } = await setUp();
@@ -54,8 +56,8 @@ it('opens the last offer, once, and nothing without one', async () => {
   const at = desk();
   await signsIn(at);
   assert.deepEqual(await at.open(), OVER, 'nothing was offered');
-  await at.offer({ who: 'all', minutes: null });
-  const offer = await at.offer({ who: ['codex', 'codex'], minutes: 5 });
+  await at.offer({ who: 'all', minutes: null, ...everything });
+  const offer = await at.offer({ who: ['codex', 'codex'], minutes: 5, ...everything });
   assert.ok(offer.status === 'offer');
   assert.deepEqual([offer.agents, offer.until], [['codex'], new Date(runtime.time + 5 * MINUTE).toISOString()]);
   await runtime.advance(MINUTE);
@@ -86,7 +88,7 @@ it('an offer whose end came before Enter opens nothing', async () => {
   const { desk, signsIn, state, runtime } = await setUp();
   const at = desk();
   await signsIn(at);
-  await at.offer({ who: 'all', minutes: 1 });
+  await at.offer({ who: 'all', minutes: 1, ...everything });
   await runtime.advance(MINUTE + 1);
   assert.equal(at.isSignedIn, true);
   assert.deepEqual(await at.open(), OVER);

@@ -8,12 +8,13 @@ export interface Clock {
   after(ms: number, run: () => void): () => void;
 }
 
-export const WAIT_MS = 10_000;
+/** Less than the minute after which some clients give up. */
+export const WAIT_MS = 45_000;
 const ASK_AGAIN_MS = 100;
 
 /** A client's object as an agent sees it, when both are in the same process as the waiting. */
 export const waitingSide = (client: ClientSide, clock: Clock): AgentSide => ({
-  operations: async (input) => client.operations(input),
+  scripts: async (input) => client.scripts(input),
   plan: async (input) => client.plan(input),
   run: async (input) => client.run(input),
   status: (input, waiter) => untilEnded(() => client.status(input), waiter, clock),

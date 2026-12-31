@@ -60,14 +60,14 @@ describe('service contract v1', { concurrency: 4 }, () => {
     const asks = await Promise.all(['a', 'b'].map(async (client) => askOver(agent(client), 'modern')));
     const jobs = [];
     for (const ask of asks) {
-      const plan = await ask('plan', { operation: 'host.disk_usage', target: 'slow-01', arguments: { mount: '/' } });
+      const plan = await ask('plan', { script: 'slow-report', target: 'web-01', arguments: {} });
       jobs.push(await ask('run', { plan_id: plan['plan_id'] ?? '' }));
     }
     assert.match(twarrant('status').stdout, /^session +open, until \S+Z\nagents +2 connected\njobs +2 running\n$/);
     assert.deepEqual(twarrant('lock'), { exitCode: 0, stdout: 'locked\n', stderr: '' });
     for (const [index, ask] of asks.entries()) {
       assert.deepEqual(await ask('status', { job_id: jobs[index]?.['job_id'] ?? '' }), { status: 'locked' });
-      assert.deepEqual(await ask('operations', {}), { status: 'locked' });
+      assert.deepEqual(await ask('scripts', {}), { status: 'locked' });
     }
     assert.match(twarrant('status').stdout, /^session +locked\nagents +2 connected\njobs +0 running\n$/);
   });
