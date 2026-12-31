@@ -139,7 +139,7 @@ describe('the commands', () => {
     ensureOperatorKey(folder);
     const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', app: 'off', page: 'off', format: FORMAT + 1 }) as const;
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
-    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail, servers: assert.fail }, {} as OperatorDesk));
+    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail, servers: () => assert.fail() }, {} as OperatorDesk));
     t.after(() => listener.close());
     assert.match((await twarrant(folder, 'status')).out.join('\n'), /differ: restart/);
   });

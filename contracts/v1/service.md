@@ -190,5 +190,5 @@ different users.
 
 - **The name** is what a script writes in its [`secret` line](scripts.md#the-first-lines). A script gets the value of the server it runs on.
 - **The value** is one line of 8 to 4,096 characters. A shorter one can't be hidden reliably in what a script prints. Of several pasted lines nothing is taken.
-- **It is never shown again,** by no command, in no log and in no error. A server can have 20.
+- **It is never shown again,** by no command, in no log and in no error. A server can have 20, and all of them together 4 MiB.
 - **All or none:** when one of the servers doesn't exist, nothing changes, and the exit code is 1.

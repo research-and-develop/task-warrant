@@ -13,7 +13,7 @@ function setUp() {
   const asked: string[] = [];
   const signals: AbortSignal[] = [];
   const agentSide = (client: string) => ({ scripts: () => { asked.push(client); return Promise.resolve({ status: 'locked' }); }, status: (_: unknown, signal: AbortSignal) => { signals.push(signal); return new Promise(() => {}); } }) as unknown as AgentSide;
-  const operator = { summary: assert.fail, servers: assert.fail, lock: () => { asked.push('lock'); return Promise.resolve({ status: 'locked', unconfirmed: 0 } as const); } };
+  const operator = { summary: assert.fail, servers: () => assert.fail(), lock: () => { asked.push('lock'); return Promise.resolve({ status: 'locked', unconfirmed: 0 } as const); } };
   const desks: { isSignedIn: boolean; closed(): void; isClosed: boolean }[] = [];
   const desk = () => {
     const made = { isSignedIn: false, isClosed: false, closed() { made.isClosed = true; } };

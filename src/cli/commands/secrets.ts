@@ -28,7 +28,7 @@ export const secrets: CliCommand = {
       if (action === 'set' && !isWanted(call, name)) terminal.say(`No trusted script asks for ${name} so far. Is that how the script writes it?`);
       const value = action === 'set' ? await newValue(terminal, name, all) : null;
       const { status } = await desk.ask('server', { do: 'secret', name, value, servers: all });
-      if (status === 'too_many') throw new Stopped(`a server can have ${MAX_SECRETS} secrets, and one of these has that many. ${LEFT}`);
+      if (status === 'too_many') throw new Stopped(`there is no room for it: a server can have ${MAX_SECRETS} secrets, and all servers together 4 MiB. ${LEFT}`);
       if (status !== 'done') throw stopped(status);
       const where = all.join(', ');
       return action === 'remove' ? `${name} is removed from ${where}.` : `${name} is set for ${where}.${signed.session === 'open' ? ' Your agents\' scripts get it from now on.' : ''}`;

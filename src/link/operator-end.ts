@@ -1,5 +1,6 @@
 import type { Clock } from '../core/jobs/waiting.ts';
 import type { Answers, Asked, DeskCall } from '../core/operator/desk.ts';
+import { MAX_SERVERS, type ServerFacts } from '../core/servers/server.ts';
 import type { Schema } from '../kit/schema/index.ts';
 import { type Connect, Conversation, type NotConnected } from './conversation.ts';
 import { deskAnswers } from './desk-words.ts';
@@ -15,7 +16,20 @@ const LOCK_AGAIN_MS = 100;
 
 export const askSummary = (connect: Connect, clock: Clock): Promise<Answered<Summary>> => askOnce(connect, clock, 'summary', SUMMARY_MS, summaryAnswer);
 
-export const askServers = (connect: Connect, clock: Clock): Promise<Answered<ServersAnswer>> => askOnce(connect, clock, 'servers', SUMMARY_MS, serversAnswer);
+/** All of them. Many don't fit into one answer. */
+export async function askServers(connect: Connect, clock: Clock): Promise<Answered<Pick<ServersAnswer, 'status'> & { readonly servers: readonly ServerFacts[] }>> {
+  const all: ServerFacts[] = [];
+  let after: string | null = null;
+  for (let asked = 0; asked < MAX_SERVERS; asked++) {
+    const answered: Answered<ServersAnswer> = await askOnce(connect, clock, 'servers', SUMMARY_MS, serversAnswer, { after });
+    if (!answered.ok) return answered;
+    if (answered.answer.status === 'locked') return { ok: true, answer: { status: 'locked', servers: [] } };
+    all.push(...answered.answer.servers);
+    after = answered.answer.next;
+    if (after === null) return { ok: true, answer: { status: 'open', servers: all } };
+  }
+  return { ok: false, reason: 'no_answer' };
+}
 
 /** Asks again when the answer was lost: locking twice does no harm, and wrongly believing in a lock does. */
 export async function askLock(connect: Connect, clock: Clock, keepTryingMs: number): Promise<Answered<LockAnswer>> {
@@ -28,10 +42,10 @@ export async function askLock(connect: Connect, clock: Clock, keepTryingMs: numb
   return answered;
 }
 
-async function askOnce<T>(connect: Connect, clock: Clock, call: string, ms: number, schema: Schema<T>): Promise<Answered<T>> {
+async function askOnce<T>(connect: Connect, clock: Clock, call: string, ms: number, schema: Schema<T>, input: object = {}): Promise<Answered<T>> {
   const talk = await Conversation.open(connect, clock);
   if (typeof talk === 'string') return { ok: false, reason: talk };
-  const answer = await talk.ask(call, {}, { ms });
+  const answer = await talk.ask(call, input, { ms });
   talk.close();
   const checked = schema.parse(answer);
   return checked.ok ? { ok: true, answer: checked.value } : { ok: false, reason: 'no_answer' };

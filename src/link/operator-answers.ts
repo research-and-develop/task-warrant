@@ -1,7 +1,8 @@
 /** What the service tells the operator's commands. No names: an agent with a shell can ask for it too. */
+import { targetSchema } from '../core/policy/request.ts';
 import { MAX_SERVERS, type ServerFacts } from '../core/servers/server.ts';
 import { serverFacts } from './server-words.ts';
-import { choice, integer, list, literal, object, oneOf, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
+import { choice, integer, list, literal, object, oneOf, orNull, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
 
 /**
  * Never changes, except that fields may be added: a newer command has to
@@ -37,10 +38,12 @@ export interface LockAnswer {
   readonly unconfirmed: number;
 }
 
-/** The servers while a session is open: agents see most of it too. While it is locked nobody can read them. */
-export type ServersAnswer = { readonly status: 'locked' } | { readonly status: 'open'; readonly servers: readonly ServerFacts[] };
+/** The servers while a session is open: agents see most of it too. While it is locked nobody can read them. `next`: there are more after this name. */
+export type ServersAnswer = { readonly status: 'locked' } | { readonly status: 'open'; readonly servers: readonly ServerFacts[]; readonly next: string | null };
 
-export const serversAnswer: Schema<ServersAnswer> = choice<ServersAnswer>('status', { locked: object({ status: literal('locked') }), open: object({ status: literal('open'), servers: list(serverFacts, { maxItems: MAX_SERVERS }) }) });
+/** `after`: the last name of the part before. */
+export const serversInput = object({ after: orNull(targetSchema) });
+export const serversAnswer: Schema<ServersAnswer> = choice<ServersAnswer>('status', { locked: object({ status: literal('locked') }), open: object({ status: literal('open'), servers: list(serverFacts, { maxItems: MAX_SERVERS }), next: orNull(targetSchema) }) });
 
 const count = integer({ min: 0 });
 const about = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off'), app: oneOf('on', 'off'), page: oneOf('on', 'off', 'unknown') };

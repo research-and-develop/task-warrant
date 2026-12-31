@@ -1,11 +1,11 @@
 /** The service's end of one connection: reads calls, passes them on and sends the answers. */
 import type { AgentSide, NotReached, NotReachedReason } from '../core/jobs/agent-side.ts';
 import type { DeskCall, OperatorDesk } from '../core/operator/desk.ts';
-import type { TypeOf } from '../kit/schema/index.ts';
+import type { Schema, TypeOf } from '../kit/schema/index.ts';
 import { deskInputs } from './desk-words.ts';
 import { FORMAT, greeting, request, withdrawal } from './format.ts';
 import { type Bytes, type BytesEvents, Lines } from './lines.ts';
-import type { LockAnswer, ServersAnswer, Summary } from './operator-answers.ts';
+import { type LockAnswer, type ServersAnswer, serversInput, type Summary } from './operator-answers.ts';
 import type { Quota } from './quota.ts';
 
 type Call = (input: unknown, signal: AbortSignal) => Promise<object>;
@@ -25,7 +25,8 @@ export interface Caller {
 export interface OperatorCalls {
   summary(): Summary;
   lock(): Promise<LockAnswer>;
-  servers(): ServersAnswer;
+  /** Those after this name, or from the first. */
+  servers(after: string | null): ServersAnswer;
 }
 
 /** An agent can reach these five calls and nothing else, because nothing else is in this list. */
@@ -43,18 +44,22 @@ export const serveOperator = (bytes: Bytes, caller: Caller, operator: OperatorCa
   new ServiceEnd(bytes, caller, false, new Map<string, Call>([
     ['summary', async () => operator.summary()],
     ['lock', () => operator.lock()],
-    ['servers', async () => operator.servers()],
+    ['servers', async (input) => operator.servers(checked(serversInput, input).after)],
     ...atDesk(desk),
   ]));
+
+/** Our own commands never send anything else. It ends the connection. */
+function checked<T>(schema: Schema<T>, input: unknown): T {
+  const asked = schema.parse(input);
+  if (!asked.ok) throw new Error('not an input');
+  return asked.value;
+}
 
 function atDesk(desk: OperatorDesk): readonly (readonly [string, Call])[] {
   const call = <C extends DeskCall>(name: C): readonly [string, Call] => [
     name,
     async (input) => {
-      const asked = deskInputs[name].parse(input);
-      // Our own commands never send such a thing. It ends the connection.
-      if (!asked.ok) throw new Error('not an input');
-      return desk[name](asked.value);
+      return desk[name](checked(deskInputs[name], input));
     },
   ];
   return [call('sign_in'), call('offer'), call('open'), call('set_up'), call('new_factor'), call('confirm_app'), call('confirm_recovery'), call('factor_off'), call('password'), call('page'), call('page_result'), call('passkey'), call('passkey_result'), call('factors'), call('remove_factor'), call('script'), call('trust'), call('untrust'), call('server')];

@@ -175,7 +175,7 @@ describe('the operator', () => {
   it('can always lock, however often the status was asked for', async () => {
     const quota = new Quota({ pace: { burst: 2, perSecond: 1 }, callsInProgress: 1 }, () => 0);
     const { asked } = operator();
-    const calls: OperatorCalls = { servers: assert.fail, summary: () => SUMMARY, lock: () => { asked.push('lock'); return Promise.resolve({ status: 'locked', unconfirmed: 0 }); } };
+    const calls: OperatorCalls = { servers: () => assert.fail(), summary: () => SUMMARY, lock: () => { asked.push('lock'); return Promise.resolve({ status: 'locked', unconfirmed: 0 }); } };
     const { connect } = inMemory((bytes) => serveOperator(bytes, { quota, isWelcome: () => true }, calls, noDesk));
     for (let count = 0; count < 5; count++) await askSummary(connect, systemClock);
     assert.deepEqual(await askSummary(connect, systemClock), { ok: false, reason: 'no_answer' });
@@ -185,7 +185,7 @@ describe('the operator', () => {
 
   it('gives back no place in the quota that a lock never took', async () => {
     const quota = new Quota({ pace: { burst: 100, perSecond: 1 }, callsInProgress: 1 }, () => 0);
-    const { connect } = inMemory((bytes) => serveOperator(bytes, { quota, isWelcome: () => true }, { servers: assert.fail, summary: () => SUMMARY, lock: () => Promise.resolve({ status: 'locked', unconfirmed: 0 }) }, noDesk));
+    const { connect } = inMemory((bytes) => serveOperator(bytes, { quota, isWelcome: () => true }, { servers: () => assert.fail(), summary: () => SUMMARY, lock: () => Promise.resolve({ status: 'locked', unconfirmed: 0 }) }, noDesk));
     for (let count = 0; count < 3; count++) await askLock(connect, systemClock, 0);
     assert.deepEqual([quota.enter(), quota.enter()], [true, false]);
   });

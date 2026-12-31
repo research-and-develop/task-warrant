@@ -13,7 +13,7 @@ const CALLS = Object.keys(deskInputs) as DeskCall[];
 function served(answer: (call: string, input: unknown) => unknown, burst = 99) {
   const desk = Object.fromEntries(CALLS.map((call) => [call, async (input: unknown) => answer(call, input)])) as unknown as OperatorDesk;
   const quota = new Quota({ pace: { burst, perSecond: 1 }, callsInProgress: 9 }, () => 0);
-  return inMemory((bytes) => serveOperator(bytes, { quota, isWelcome: () => true }, { summary: assert.fail, lock: assert.fail, servers: assert.fail }, desk)).connect;
+  return inMemory((bytes) => serveOperator(bytes, { quota, isWelcome: () => true }, { summary: assert.fail, lock: assert.fail, servers: () => assert.fail() }, desk)).connect;
 }
 
 const open = async (connect: ReturnType<typeof served>) => {
