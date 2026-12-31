@@ -601,6 +601,8 @@ What a script gets, and when it ends, is in the [contract](../contracts/v1/scrip
 - **Ending everything takes the help of the system,** because a program that was started outlives the one that started it. On
   Windows a helper in PowerShell puts itself and the script into a job object, which Windows ends with it. On Linux
   everything carries a mark in its environment, and a guard beside the script ends all that has it.
+- **The helper uses no command of a PowerShell module.** For the first one PowerShell searches all modules of the computer, in each run again,
+  because its list of them lies in the profile. With many modules that took minutes.
 - **What Linux can't promise.** The guard has to find each process, and no more than that is possible without rights of its own. One that hides its
   environment, as `ssh-agent` does, is told but not ended, because it may be the operator's. One that ends and starts itself again without a pause can be missed. A
   namespace or a control group would hold them all, but not every computer lets a user make one. That is for phase 5.

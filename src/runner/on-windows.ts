@@ -15,6 +15,10 @@ import type { Running } from './running.ts';
  * The script goes by its name alone, in the folder it is run in: PowerShell leaves a path without spaces as it
  * is, and Git Bash then takes a "'" or "{" in it for its own.
  *
+ * It uses the language alone, and no command of a module. PowerShell would search all modules of the computer for the
+ * first one, in each run again, because its list of them lies in the profile. On the computers of GitHub that took
+ * minutes (2026-12-31).
+ *
  * The helper is in the job itself, and holds the only handle. When it ends, for
  * whatever reason, Windows ends all the others. It also ends when the service
  * does. 9, 144, 16 and 0x2000: JobObjectExtendedLimitInformation, its size, where its
@@ -22,8 +26,12 @@ import type { Running } from './running.ts';
  */
 const HELPER = `
 $ErrorActionPreference = 'Stop'
+$PSModuleAutoloadingPreference = 'None'
 try {
-Add-Type -TypeDefinition @'
+$options = [System.CodeDom.Compiler.CompilerParameters]::new()
+$options.GenerateInMemory = $true
+$null = $options.ReferencedAssemblies.Add('System.dll')
+$made = [Microsoft.CSharp.CSharpCodeProvider]::new().CompileAssemblyFromSource($options, @'
 using System; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading;
 public static class Job {
   [DllImport("kernel32.dll")] static extern IntPtr CreateJobObjectW(IntPtr attributes, IntPtr name);
@@ -45,14 +53,12 @@ public static class Job {
     return true;
   }
 }
-'@
-if (-not [Job]::Enter([int]$env:TWARRANT_PARENT)) { exit 1 }
+'@)
+if ($made.Errors.HasErrors -or -not $made.CompiledAssembly.GetType('Job')::Enter([int]$env:TWARRANT_PARENT)) { exit 1 }
 $ready = $env:TWARRANT_READY; $program = $env:TWARRANT_PROGRAM; $file = $env:TWARRANT_FILE
-# It begins elsewhere when the name of the folder has brackets.
-Set-Location -LiteralPath $env:TWARRANT_FOLDER
+$null = $ExecutionContext.SessionState.Path.SetLocation([WildcardPattern]::Escape($env:TWARRANT_FOLDER))
 $env:USERPROFILE = $env:TWARRANT_PROFILE
-Remove-Item Env:TWARRANT_FOLDER, Env:TWARRANT_PROFILE, Env:TWARRANT_PARENT, Env:TWARRANT_READY, Env:TWARRANT_PROGRAM, Env:TWARRANT_FILE
-Remove-Item Env:PSModulePath, Env:PSExecutionPolicyPreference -ErrorAction SilentlyContinue
+foreach ($name in 'TWARRANT_FOLDER', 'TWARRANT_PROFILE', 'TWARRANT_PARENT', 'TWARRANT_READY', 'TWARRANT_PROGRAM', 'TWARRANT_FILE', 'PSModulePath', 'PSExecutionPolicyPreference') { [Environment]::SetEnvironmentVariable($name, $null) }
 [IO.File]::WriteAllText($ready, '')
 } catch { exit 1 }
 try { & $program $file } catch { [IO.File]::Delete($ready); exit 1 }

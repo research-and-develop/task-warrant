@@ -73,7 +73,7 @@ const WHY: Readonly<Record<NotStarted, string>> = {
   no_secret: 'there is no value for one of its secrets',
   no_program: 'the program that its first line names is not installed, or not in PATH. For bash and sh on Windows that is Git for Windows',
   no_folder: 'the folder for it can\'t be written. Is the disk full?',
-  no_stop: 'this computer doesn\'t let TaskWarrant stop everything that a script starts, so none is started. On Windows it needs PowerShell with Add-Type, on Linux /proc. macOS doesn\'t work yet',
+  no_stop: 'this computer doesn\'t let TaskWarrant stop everything that a script starts, so none is started. On Windows it needs a PowerShell that may load code, on Linux /proc. macOS doesn\'t work yet',
 };
 
 /** What the script printed goes where its own would go, and what we say about it beside it. */

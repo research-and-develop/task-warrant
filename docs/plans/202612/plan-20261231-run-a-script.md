@@ -157,5 +157,7 @@ the output; and any program under your account. The script itself was read and t
   Windows. Some names were not reserved, and a folder closed to writing stayed. All fixed, except for two that are limits
   now: on Linux a process that starts itself again without a pause, and packages of Node from a folder above.
 - **Removed checks:** 50, one at a time; 40 were noticed, two make no difference, and the other eight have tests now.
+- **Found by GitHub's Windows computer:** every run hung there. PowerShell searched its thousands of modules for `Add-Type`, in each run again. The helper
+  does without modules now, which also halves its time here. The test program names what hangs from now on.
 - **Not tried yet:** a computer whose policy forbids the helper, and MSYS2 instead of Git for Windows.
 - **Verdict:** ready; the owner confirmed the six decisions on 2026-12-31
