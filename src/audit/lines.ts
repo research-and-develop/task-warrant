@@ -1,7 +1,8 @@
 /** What the log says to the outside. Public: contracts/v1/audit.md. */
+import type { ScriptFacts } from '../core/journal/events.ts';
 import type { Factor } from '../core/operator/desk.ts';
 import { parseJson } from '../kit/json/index.ts';
-import { anything, choice, integer, list, literal, object, oneOf, type Schema, string } from '../kit/schema/index.ts';
+import { anything, choice, integer, list, literal, object, oneOf, orNull, type Schema, string } from '../kit/schema/index.ts';
 import { checked } from './tables.ts';
 
 /** Times are written as contracts/v1/audit.md says: UTC with three decimals. */
@@ -40,6 +41,7 @@ export type EventLine = { readonly kind: 'event'; readonly at: string } & (
   | { readonly event: 'service_started' | 'service_stopped' }
   | { readonly event: 'session_opened'; readonly until: string; readonly warrants: readonly string[]; readonly agents: readonly string[] | null; readonly factor: Factor | null }
   | { readonly event: 'sign_in_changed'; readonly what: string }
+  | { readonly event: 'scripts_changed'; readonly what: 'trusted' | 'untrusted' | 'not_saved'; readonly scripts: readonly ScriptFacts[] }
   /** Counted per hour. `at` is the last one. */
   | { readonly event: 'sign_in_failed'; readonly reason: 'wrong_password' | 'wrong_code' | 'wrong_passkey'; readonly count: number; readonly first: string }
   | { readonly event: 'session_closed'; readonly why: 'locked' | 'ended' }
@@ -52,11 +54,6 @@ export type AuditLine = JobLine | RefusalLine | EventLine;
 export const time = integer({ min: 0, max: 8_640_000_000_000_000 });
 const number = integer({ min: 0 });
 const text = string({ maxLength: 200, pattern: '^', description: 'a text' });
-
-const orNull = <T>(schema: Schema<T>): Schema<T | null> => ({
-  jsonSchema: { anyOf: [schema.jsonSchema, { type: 'null' }] },
-  parse: (value, path) => (value === null ? literal(null).parse(value, path) : schema.parse(value, path)),
-});
 
 export const utc = (at: number): string => new Date(at).toISOString();
 const utcOrNull = (at: number | null): string | null => (at === null ? null : utc(at));
@@ -102,6 +99,7 @@ type Said =
   | { readonly event: 'service-started' | 'service-stopped' }
   | { readonly event: 'session-opened'; readonly detail: { readonly end: number | 'never'; readonly warrants: readonly string[]; readonly agents: readonly string[] | null; readonly factor: Factor | null } }
   | { readonly event: 'sign-in-changed'; readonly detail: { readonly what: string } }
+  | { readonly event: 'scripts-changed'; readonly detail: { readonly what: 'trusted' | 'untrusted' | 'not-saved'; readonly scripts: readonly ScriptFacts[] } }
   | { readonly event: 'session-closed'; readonly detail: { readonly why: 'locked' | 'ended' } }
   | { readonly event: 'entries-lost'; readonly detail: { readonly count: number } };
 
@@ -115,13 +113,14 @@ const said = choice<Said>('event', {
   'service-stopped': object({ event: literal('service-stopped'), detail: anything() }),
   'session-opened': object({ event: literal('session-opened'), detail: opened }),
   'sign-in-changed': object({ event: literal('sign-in-changed'), detail: object({ what: oneOf('set-up', 'password', 'second-factor-new', 'second-factor-off', 'passkey-added', 'passkey-removed', 'app-removed', 'not-saved') }) }),
+  'scripts-changed': object({ event: literal('scripts-changed'), detail: object({ what: oneOf('trusted', 'untrusted', 'not-saved'), scripts: list(object({ name: text, checksum: text }), { maxItems: 1_000 }) }) }),
   'session-closed': object({ event: literal('session-closed'), detail: object({ why: oneOf('locked', 'ended') }) }),
   'entries-lost': object({ event: literal('entries-lost'), detail: object({ count: number }) }),
 });
 
 export function eventLine(row: unknown): Numbered<EventLine> {
   const { seq, at, event, detail } = checked(eventRow, row);
-  const json = parseJson(detail, { maxLength: MAX_DETAIL, maxDepth: 3 });
+  const json = parseJson(detail, { maxLength: MAX_DETAIL, maxDepth: 4 });
   const it = checked(said, { event, detail: json.ok ? json.value : null });
   const start = { kind: 'event', at: utc(at) } as const;
   switch (it.event) {
@@ -133,6 +132,8 @@ export function eventLine(row: unknown): Numbered<EventLine> {
       return { seq, line: { ...start, event: 'session_opened', until: it.detail.end === 'never' ? 'never' : utc(it.detail.end), warrants: it.detail.warrants, agents: it.detail.agents, factor: it.detail.factor } };
     case 'sign-in-changed':
       return { seq, line: { ...start, event: 'sign_in_changed', what: word(it.detail.what) } };
+    case 'scripts-changed':
+      return { seq, line: { ...start, event: 'scripts_changed', what: it.detail.what === 'not-saved' ? 'not_saved' : it.detail.what, scripts: it.detail.scripts } };
     case 'session-closed':
       return { seq, line: { ...start, event: 'session_closed', why: it.detail.why } };
     case 'entries-lost':

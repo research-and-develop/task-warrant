@@ -26,6 +26,10 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/broker': { layers: ['src/core', 'src/kit'], builtins: [] },
   // Password, codes and their file. Gets the bytes of it, so it knows no folder.
   'src/sign-in': { layers: ['src/core', 'src/kit'], builtins: ['node:crypto'] },
+  // Which scripts are trusted, and their copies as bytes. Gets a place to keep them, so it knows no folder.
+  'src/scripts': { layers: ['src/core', 'src/kit'], builtins: ['node:crypto'] },
+  // Scripts in a repository. It can read any file, so it is apart from everything that keeps or trusts one.
+  'src/script-files': { layers: ['src/core', 'src/kit'], builtins: ['node:fs', 'node:path'] },
   // The log on the disk. Gets the path of its file, so it knows no folder and no key.
   'src/audit': { layers: ['src/core', 'src/kit'], builtins: ['node:sqlite'] },
   // What a person should hear of. Told by whoever is handed in, so it knows no channel and no folder.
@@ -50,10 +54,10 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   // The only place that can start another program, and it starts the browser.
   'src/opener': { layers: [], builtins: ['node:child_process'] },
   'src/cli': {
-    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener'],
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files'],
     builtins: ['node:fs', 'node:util'],
   },
-  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/demo', 'src/cli'], builtins: [] },
+  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/demo', 'src/cli'], builtins: [] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],

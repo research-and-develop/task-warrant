@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 import { MAX_PASSKEYS, PASSKEY_NAME } from '../core/operator/desk.ts';
 import { parseJson } from '../kit/json/index.ts';
-import { integer, list, literal, object, oneOf, record, type Schema, string, type TypeOf } from '../kit/schema/index.ts';
+import { integer, list, literal, object, oneOf, orNull, record, type Schema, string, type TypeOf } from '../kit/schema/index.ts';
 import { passkeyId } from './passkey.ts';
 import { HARDEST } from './password.ts';
 
@@ -47,23 +47,31 @@ const second = object({
   wrong_passkeys: count,
   ...sealed,
 });
-export type SealedFile = TypeOf<typeof first> | TypeOf<typeof second>;
-type OpenPart = Omit<TypeOf<typeof first>, 'nonce' | 'sealed'> | Omit<TypeOf<typeof second>, 'nonce' | 'sealed'>;
+const checksum = string({ maxLength: 64, pattern: '^[0-9a-f]{64}$', description: 'a checksum' });
+/** Only once a script is trusted. The checksum is that of the list of all of them: readable for everybody, and changed only with the password. */
+const third = object({
+  version: literal(3),
+  ...hard,
+  app: onOff,
+  passkeys: list(passkeyId, { maxItems: MAX_PASSKEYS }),
+  scripts: checksum,
+  ...wrong,
+  wrong_passkeys: count,
+  ...sealed,
+});
+export type SealedFile = TypeOf<typeof first> | TypeOf<typeof second> | TypeOf<typeof third>;
+type OpenPart = Omit<TypeOf<typeof first>, 'nonce' | 'sealed'> | Omit<TypeOf<typeof second>, 'nonce' | 'sealed'> | Omit<TypeOf<typeof third>, 'nonce' | 'sealed'>;
 
 const versionOf = (value: unknown): unknown => {
   const parsed = record().parse(value);
   return parsed.ok ? parsed.value['version'] : undefined;
 };
-const fileSchema: Schema<SealedFile> = { jsonSchema: {}, parse: (value, path) => (versionOf(value) === 2 ? second : first).parse(value, path) };
+const schemaOf = (version: unknown): Schema<SealedFile> => (version === 3 ? third : version === 2 ? second : first);
+const fileSchema: Schema<SealedFile> = { jsonSchema: {}, parse: (value, path) => schemaOf(versionOf(value)).parse(value, path) };
 
-const wholeSchema = object({ file: fileSchema, checksum: string({ maxLength: 64, pattern: '^[0-9a-f]{64}$', description: 'a checksum' }) });
+const wholeSchema = object({ file: fileSchema, checksum });
 
 const name = string({ maxLength: 100, pattern: '^[a-z0-9-]+$', description: 'an agent' });
-
-const orNull = <T>(schema: Schema<T>): Schema<T | null> => ({
-  jsonSchema: { anyOf: [schema.jsonSchema, { type: 'null' }] },
-  parse: (value, path) => (value === null ? literal(null).parse(value, path) : schema.parse(value, path)),
-});
 
 const passkey = object({
   id: passkeyId,
@@ -88,32 +96,36 @@ const contentSchema = object({
   known: list(name, { maxItems: 1_000 }),
   /** Version 1 has no such field. */
   passkeys: list(passkey, { maxItems: MAX_PASSKEYS }),
+  /** Null: no script was ever trusted, as in versions 1 and 2. */
+  scripts: orNull(checksum),
 });
 export type Content = TypeOf<typeof contentSchema>;
 
 type Counts = Pick<TypeOf<typeof second>, 'wrong_codes' | 'paused_until' | 'wrong_passkeys'>;
 export const NONE_WRONG: Counts = { wrong_codes: 0, paused_until: 0, wrong_passkeys: 0 };
-export const countsOf = (file: SealedFile): Counts => ({ wrong_codes: file.wrong_codes, paused_until: file.paused_until, wrong_passkeys: file.version === 2 ? file.wrong_passkeys : 0 });
+export const countsOf = (file: SealedFile): Counts => ({ wrong_codes: file.wrong_codes, paused_until: file.paused_until, wrong_passkeys: file.version === 1 ? 0 : file.wrong_passkeys });
 
 /** What stands outside the seal: always what the content says. */
-export function openPart({ memory_kib, passes, lanes, salt }: Pick<SealedFile, keyof typeof hard>, { secret, passkeys }: Content, { wrong_codes, paused_until, wrong_passkeys }: Counts): OpenPart {
+export function openPart({ memory_kib, passes, lanes, salt }: Pick<SealedFile, keyof typeof hard>, { secret, passkeys, scripts }: Content, { wrong_codes, paused_until, wrong_passkeys }: Counts): OpenPart {
   const app = secret === null ? 'off' : 'on';
+  const ids = passkeys.map(({ id }) => id);
+  if (scripts !== null) return { version: 3, memory_kib, passes, lanes, salt, app, passkeys: ids, scripts, wrong_codes, paused_until, wrong_passkeys };
   if (passkeys.length === 0) return { version: 1, memory_kib, passes, lanes, salt, second_factor: app, wrong_codes, paused_until };
-  return { version: 2, memory_kib, passes, lanes, salt, app, passkeys: passkeys.map(({ id }) => id), wrong_codes, paused_until, wrong_passkeys };
+  return { version: 2, memory_kib, passes, lanes, salt, app, passkeys: ids, wrong_codes, paused_until, wrong_passkeys };
 }
 
 /** Always the same bytes for the same values. */
 function openBytes(open: OpenPart): Uint8Array {
   const { version, memory_kib, passes, lanes, salt, wrong_codes, paused_until } = open;
-  const rest = open.version === 1 ? [open.second_factor, wrong_codes, paused_until] : [open.app, open.passkeys, wrong_codes, paused_until, open.wrong_passkeys];
+  const rest = open.version === 1 ? [open.second_factor, wrong_codes, paused_until] : [open.app, open.passkeys, wrong_codes, paused_until, open.wrong_passkeys, ...(open.version === 3 ? [open.scripts] : [])];
   return Buffer.from(JSON.stringify([version, memory_kib, passes, lanes, salt, ...rest]));
 }
 
 /** A new nonce every time, so the key can stay the same until the password changes. */
-export function seal(open: OpenPart, { passkeys, ...content }: Content, key: Uint8Array): SealedFile {
+export function seal(open: OpenPart, { passkeys, scripts, ...content }: Content, key: Uint8Array): SealedFile {
   const nonce = randomBytes(NONCE_BYTES);
   const cipher = createCipheriv(CIPHER, key, nonce, { authTagLength: TAG_BYTES }).setAAD(openBytes(open));
-  const text = JSON.stringify(open.version === 1 ? content : { ...content, passkeys });
+  const text = JSON.stringify({ ...content, ...(open.version === 1 ? {} : { passkeys }), ...(open.version === 3 ? { scripts } : {}) });
   const bytes = Buffer.concat([cipher.update(text, 'utf8'), cipher.final(), cipher.getAuthTag()]);
   return { ...open, nonce: nonce.toString('base64'), sealed: bytes.toString('base64') };
 }
@@ -126,7 +138,8 @@ export function unseal(file: SealedFile, key: Uint8Array): Content | null {
   try {
     const text = Buffer.concat([decipher.update(bytes.subarray(0, -TAG_BYTES)), decipher.final()]).toString('utf8');
     const json = record().parse(parsed(text));
-    const content = contentSchema.parse(json.ok && file.version === 1 ? { ...json.value, passkeys: [] } : json.ok ? json.value : null);
+    const missing = { ...(file.version === 1 ? { passkeys: [] } : {}), ...(file.version === 3 ? {} : { scripts: null }) };
+    const content = contentSchema.parse(json.ok ? { ...json.value, ...missing } : null);
     return content.ok ? content.value : null;
   } catch {
     return null;
@@ -153,5 +166,20 @@ export function fileOf(bytes: Uint8Array): SealedFile | null {
 export function isNewer(bytes: Uint8Array): boolean {
   const whole = record().parse(parsed(Buffer.from(bytes).toString('utf8')));
   const version = whole.ok ? versionOf(whole.value['file']) : undefined;
-  return typeof version === 'number' && version > 2;
+  return typeof version === 'number' && version > 3;
+}
+
+export interface State {
+  readonly is: 'none' | 'damaged' | 'ready';
+  readonly app: boolean;
+  readonly passkeys: readonly string[];
+  /** The checksum of the list of the trusted scripts. */
+  readonly scripts: string | null;
+}
+
+/** What anybody can read who has the file. Only a sign-in proves it. */
+export function stateOf(file: SealedFile | 'none' | 'damaged'): State {
+  if (typeof file === 'string') return { is: file, app: false, passkeys: [], scripts: null };
+  if (file.version === 1) return { is: 'ready', app: file.second_factor === 'on', passkeys: [], scripts: null };
+  return { is: 'ready', app: file.app === 'on', passkeys: file.passkeys, scripts: file.version === 3 ? file.scripts : null };
 }

@@ -28,7 +28,7 @@ export const HTML = page(`<p id="about" class="about">Sign in for a terminal on 
 <p id="words" class="words"></p>
 <p class="hint">Not the words in your terminal? Close this page.</p>
 </div>
-<p id="danger" class="compare danger" hidden>Your terminal shows no words? Close this page: a program wants to change how you sign in.</p>
+<p id="danger" class="compare danger" hidden>Your terminal shows no words? Close this page: a program wants to do this in your name.</p>
 <form id="sign-in">
 <div id="typed-row" class="row" hidden>
 <label for="typed">Words</label>

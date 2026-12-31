@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { JournalEntry } from '../core/journal/events.ts';
 import { integer, object, string } from '../kit/schema/index.ts';
 import { AuditProblem, MOVE_IT } from './problem.ts';
-import { all, guarded, hasSignIns, inTransaction, kindOf, makeTables, one, upgrade, WITH_PASSKEYS } from './tables.ts';
+import { all, guarded, hasSignIns, inTransaction, kindOf, makeTables, one, upgrade, WITH_PASSKEYS, WITH_SCRIPTS } from './tables.ts';
 
 export interface AuditLimits {
   /** Per client. The oldest makes room once it is old enough; until then the client starts no more. */
@@ -36,6 +36,9 @@ const isAboutPasskeys = (entry: JournalEntry): boolean =>
   (entry.type === 'session-opened' && entry.factor === 'passkey') || (entry.type === 'sign-in-failed' && entry.reason === 'wrong-passkey') ||
   (entry.type === 'sign-in-changed' && ['passkey-added', 'passkey-removed', 'app-removed'].includes(entry.what));
 
+/** The version that is needed to read this entry, or 0. */
+const needed = (entry: JournalEntry): number => (entry.type === 'scripts-changed' ? WITH_SCRIPTS : isAboutPasskeys(entry) ? WITH_PASSKEYS : 0);
+
 /** Fulfils the service's port for a journal. Only the process that has claimed the folder may open it. */
 export class AuditLog {
   readonly #database: DatabaseSync;
@@ -46,10 +49,12 @@ export class AuditLog {
   #day: number;
   /** The date of the last entry, in days since 1970. */
   #date: number;
+  #version: number;
 
   constructor(database: DatabaseSync, limits: AuditLimits) {
     this.#database = database;
     this.#limits = limits;
+    this.#version = one(database, count, 'SELECT user_version AS n FROM pragma_user_version').n;
     const share = object({ client: string({ maxLength: 100, pattern: '^', description: 'a client' }), n: number });
     this.#jobs = new Map(all(database, share, 'SELECT client, count(*) AS n FROM jobs GROUP BY client').map(({ client, n }) => [client, n]));
     this.#seq = one(database, count, 'SELECT max(ifnull((SELECT max(seq) FROM jobs), 0), ifnull((SELECT max(seq) FROM refusals), 0), ifnull((SELECT max(seq) FROM events), 0), ifnull((SELECT max(seq) FROM sign_ins), 0)) AS n').n;
@@ -70,10 +75,12 @@ export class AuditLog {
       if (day !== this.#day) this.#run('INSERT INTO days (day, date) VALUES (?, ?)', day, date);
       if (makesRoom) this.#run('DELETE FROM jobs WHERE seq = (SELECT min(seq) FROM jobs WHERE client = ?)', entry.client);
       this.#removeOld(day - this.#limits.days);
-      if (isAboutPasskeys(entry)) this.#database.exec(`PRAGMA user_version = ${WITH_PASSKEYS}`);
+      // Never back: what is in there stays.
+      if (needed(entry) > this.#version) this.#database.exec(`PRAGMA user_version = ${needed(entry)}`);
       this.#insert(entry, seq, day);
     });
     [this.#seq, this.#day, this.#date] = [seq, day, date];
+    this.#version = Math.max(this.#version, needed(entry));
     if (entry.type === 'job-started' && !makesRoom) this.#jobs.set(entry.client, (this.#jobs.get(entry.client) ?? 0) + 1);
     return 'kept';
   }
@@ -124,6 +131,9 @@ export class AuditLog {
         return;
       case 'sign-in-changed':
         this.#event(entry, seq, day, { what: entry.what });
+        return;
+      case 'scripts-changed':
+        this.#event(entry, seq, day, { what: entry.what, scripts: entry.scripts });
         return;
       case 'sign-in-failed':
         this.#run(

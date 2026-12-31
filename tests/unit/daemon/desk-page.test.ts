@@ -8,6 +8,7 @@ import { Desk } from '../../../src/daemon/desk.ts';
 import { createDemo } from '../../../src/demo/index.ts';
 import { Authenticator } from '../sign-in/authenticator.ts';
 import { atPage } from '../sign-in/page.support.ts';
+import { Shelf } from '../scripts/shelf.ts';
 import { finished, PASSWORD } from '../sign-in/support.ts';
 
 const OVER = { status: 'over' };
@@ -17,7 +18,7 @@ async function setUp() {
   const entries: JournalEntry[] = [];
   const demo = createDemo(all.runtime, { record: (entry) => { entries.push(entry); return 'kept'; } });
   const site = { address: 'http://localhost:27613', signIn: all.page, label: (name: string) => `here (${name})` };
-  const desk = (page: typeof site | null = site) => new Desk({ signIn: all.signIn, demo, page, keys: () => ['claude'] });
+  const desk = (page: typeof site | null = site) => new Desk({ signIn: all.signIn, demo, page, scripts: new Shelf(), keys: () => ['claude'] });
   const begins = async (at: Desk, purpose: PagePurpose = 'unlock') => {
     const begun = await at.page({ purpose });
     if (begun.status !== 'page') assert.fail(begun.status);

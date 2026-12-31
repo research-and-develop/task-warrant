@@ -15,7 +15,7 @@ The files in the folder are not part of the contract; what `--json` prints is.
   counted without these two. After a power cut, the last moments can be missing.
 - **When the service** started and stopped, and when a session opened and closed, for whom and
   with which factor. A lock never waits until it is recorded.
-- **Every change of the sign-in, before it is done,** and wrong attempts, counted per hour.
+- **Every change of the sign-in and of the [trusted scripts](scripts.md), before it is done,** and wrong attempts, counted per hour.
 - **How much is missing:** entries that couldn't be written are counted per hour.
 - **Never** arguments, results, passwords, codes, other secrets or the text of an error.
 
@@ -82,4 +82,5 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 | `session_closed` | `why`: `locked` or `ended` |
 | `entries_lost` | `count` |
 | `sign_in_changed` | `what`: `set_up`, `password`, `second_factor_new`, `second_factor_off`, `passkey_added`, `passkey_removed`, `app_removed`, or `not_saved` when the change before it was not kept after all |
+| `scripts_changed` | `what`: `trusted`, `untrusted`, or `not_saved` when the change before it was not kept after all; `scripts`, a list of `name` and `checksum` |
 | `sign_in_failed` | `reason`: `wrong_password`, or `wrong_code` or `wrong_passkey`, each with the right password; `count`, `first`. `at` is the last one |

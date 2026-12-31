@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Trust a script
-status: active
+status: complete
 created: 2026-12-31
 updated: 2026-12-31
 scope: [scripts, trust, cli, sign-in, security]
@@ -109,31 +109,31 @@ your account.
 
 ## Tasks
 
-- [ ] **1. What a script says:** read the first lines, strictly
+- [x] **1. What a script says:** read the first lines, strictly
   - Files: `src/core/scripts/`, `contracts/v1/scripts.md`, `tests/fixtures/v1/scripts.json`
   - Proof: fixtures for each line, right and wrong; random bytes never throw; no value that an argument allows means
     anything to Bash, tried in Bash itself
-- [ ] **2. The checksum and the copy:** each script under its checksum, one list, and its checksum in the seal
+- [x] **2. The checksum and the copy:** each script under its checksum, one list, and its checksum in the seal
   - Files: `src/scripts/`, `src/local/`, `src/sign-in/sealed-file.ts` (version 3, only once something is trusted)
   - Do: first the copies, then the list, then the sign-in. What nothing points to is removed at the start
   - Proof: stopped after each step the old state or the new one counts; a changed copy, list or file of the sign-in
-    is noticed; whoever trusts nothing can go back to an older TaskWarrant
-- [ ] **3. What changed:** lines that came and went, with some around them
+    is noticed; whoever never trusted one can go back to an older TaskWarrant
+- [x] **3. What changed:** lines that came and went, with some around them
   - Files: `src/kit/diff/`
   - Proof: random texts: the old one and the changes give the new one; the largest script takes less than a second
-- [ ] **4. The service's side:** a sign-in for `trust`, take scripts in, take them away
+- [x] **4. The service's side:** a sign-in for `trust`, take scripts in, take them away
   - Files: `src/core/operator/desk.ts`, `src/link/desk-words.ts`, `src/daemon/desk.ts`, `src/page/browser/page.ts`
   - Proof: nothing without the sign-in for it; a lock in between keeps nothing; the service reads the first lines
     itself and believes nothing that the command says about them
-- [ ] **5. The commands:** `twarrant trust <file or folder>…`, `twarrant untrust <name>…`, `twarrant scripts [folder] [--json]`
+- [x] **5. The commands:** `twarrant trust <file or folder>…`, `twarrant untrust <name>…`, `twarrant scripts [folder] [--json]`
   - Files: `src/cli/commands/`, `contracts/v1/cli.md`
   - Do: `scripts` needs no sign-in. With a folder it says of each whether it is trusted, changed, new or wrong
   - Proof: a real terminal: new, unchanged, changed, skipped, stopped; the same through the page
-- [ ] **6. Log and notices:** which script was trusted or taken away, with its checksum. It is important, so it rings
+- [x] **6. Log and notices:** which script was trusted or taken away, with its checksum. It is important, so it rings
   - Files: `src/core/journal/events.ts`, `src/audit/`, `src/notices/`
   - Proof: an older log goes on; a script that can't be recorded isn't trusted
-- [ ] **Docs:** contract, design, threat model with the table above, README with an example
-- [ ] **Roadmap review**
+- [x] **Docs:** contract, design, threat model with the table above, README with an example
+- [x] **Roadmap review**
 
 ## Not in this plan
 
@@ -146,6 +146,15 @@ your account.
 
 ## Changes while building
 
+- **What a script may do stands below its lines, not above them,** because the question comes right after it, and the
+  beginning of a long script is out of sight by then.
+- **`//` counts only in JavaScript.** To Bash it is the name of a program, and a script would have tried to start it.
+- **The copies and the pointer to the list are in our folder, and nothing believes them.** The command needs to find the
+  list before anybody signs in. The service compares what it was told with the seal, and puts the pointer right at its start.
+- **The log has one entry for all scripts of one sign-in,** so that fifty of them don't push out what else matters.
+- **The largest message** was checked against the largest script: 100 KiB stay below 256 KiB also when every
+  character has to be escaped.
+
 ## Review notes
 
 - **Round 1, all angles, mine:** the list was first a file of its own, which any program could write: now its checksum is
@@ -154,5 +163,13 @@ your account.
   back code from an agent. Windows line ends would have asked for trust after each clone.
 - **Round 2, over the changes:** the command could have sent a description that differs from the script: the service reads it
   itself. Secrets named `PATH` or `ARG_…` could have collided with ours. A name twice in one folder was undecided.
+- **Round 3, over the finished code, by a reviewer who had not written it:** no way to trust a script without the sign-in. Ten
+  findings, all fixed. In Node a hidden line end turned a comment into code; empty lines could push a harmful one out of
+  what a terminal keeps; a script whose copy was deleted looked like the trusted one; some characters could
+  not be seen; wide letters could imitate a row; trusting one script after the list was damaged silently dropped the others;
+  a hundred thousand spaces held the command up; `changes: nothing, it says` looked like `nothing`; more names
+  belong to the shell. And we had promised too much: a `name` with dots can be an address, and `-1` an option. Both are refused now, and the
+  contract says what a name can still be.
+- **Removed checks:** 43, one at a time; 39 were noticed, and the other four have tests now.
 - **Not tried yet:** how it feels to read twenty scripts one after the other.
 - **Verdict:** ready; the owner confirmed the five decisions on 2026-12-31

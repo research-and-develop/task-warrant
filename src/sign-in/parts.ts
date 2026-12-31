@@ -24,6 +24,10 @@ export interface Grant {
   readonly purpose: PagePurpose | 'set-up';
 }
 
+const MINUTE = 60_000;
+/** A new phone takes time. */
+export const LASTS: Readonly<Record<Grant['purpose'], number>> = { unlock: 2 * MINUTE, password: 10 * MINUTE, 'second-factor': 10 * MINUTE, passkey: 10 * MINUTE, trust: 10 * MINUTE, 'set-up': 10 * MINUTE };
+
 export interface Wrong {
   readonly passwords: number;
   readonly codes: number;

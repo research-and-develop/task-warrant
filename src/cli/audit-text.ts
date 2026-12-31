@@ -16,6 +16,8 @@ export const CHANGED: Readonly<Record<string, string>> = {
   not_saved: 'the change of the sign-in before this was not kept',
 };
 
+export const SCRIPTS = { trusted: 'trusted', untrusted: 'no longer trusted', not_saved: 'the change before this was not kept' } as const;
+
 export const words = (text: string): string => text.replaceAll('_', ' ');
 
 export function auditText(line: AuditLine): string {
@@ -47,6 +49,8 @@ function event(line: Kind<'event'>): string {
       return `session opened for ${(line.agents ?? line.warrants).join(', ') || 'nobody'}, ${line.until === 'never' ? 'without an end' : `until ${line.until}`}${line.factor === null ? '' : `, ${FACTOR[line.factor]}`}`;
     case 'sign_in_changed':
       return CHANGED[line.what] ?? `sign-in changed: ${words(line.what)}`;
+    case 'scripts_changed':
+      return `scripts ${SCRIPTS[line.what]}: ${line.scripts.map(({ name, checksum }) => `${name} (${checksum.slice(0, 12)})`).join(', ')}`;
     case 'sign_in_failed':
       return `sign-in refused: ${FAILED[line.reason]}${line.count === 1 ? '' : `, ${line.count} times since ${line.first}`}`;
     case 'session_closed':

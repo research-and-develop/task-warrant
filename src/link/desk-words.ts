@@ -1,6 +1,7 @@
 /** The operator's calls after a sign-in, checked at both ends. Internal, like the rest of the link: both come in one package. */
 import { type Answers, type Asked, type DeskCall, MAX_AGENTS, MAX_MINUTES, MAX_PASSKEYS } from '../core/operator/desk.ts';
-import { choice, integer, list, literal, object, oneOf, type Schema, string } from '../kit/schema/index.ts';
+import { MAX_SCRIPT_BYTES } from '../core/scripts/script.ts';
+import { choice, integer, list, literal, object, oneOf, orNull, type Schema, string } from '../kit/schema/index.ts';
 
 const text = (maxLength: number) => string({ maxLength, pattern: '^[^]*$', description: 'a text' });
 const [secretText, codeText] = [text(1_024), text(100)];
@@ -8,6 +9,9 @@ const names = (maxItems: number) => list(string({ maxLength: 32, pattern: '^[a-z
 const word = text(100);
 const count = integer({ min: 0 });
 const nothing = object({});
+const scriptText = text(MAX_SCRIPT_BYTES);
+const checksum = string({ maxLength: 64, pattern: '^[0-9a-f]{64}$', description: 'a checksum' });
+const MAX_SCRIPT_NAMES = 500;
 const orElse = <T, const W extends string>(schema: Schema<T>, words: Schema<W>): Schema<T | W> => ({
   jsonSchema: { anyOf: [schema.jsonSchema, words.jsonSchema] },
   parse: (value, path) => (typeof value === 'string' ? words.parse(value, path) : schema.parse(value, path)),
@@ -18,7 +22,7 @@ const minutes: Schema<number | null> = {
 };
 
 export const deskInputs: { readonly [C in DeskCall]: Schema<Asked[C]> } = {
-  sign_in: object({ purpose: oneOf('unlock', 'password', 'second-factor'), password: secretText, code: codeText }),
+  sign_in: object({ purpose: oneOf('unlock', 'password', 'second-factor', 'trust'), password: secretText, code: codeText }),
   offer: object({ who: orElse(names(MAX_AGENTS), oneOf('last', 'all')), minutes }),
   open: nothing,
   set_up: object({ password: secretText }),
@@ -27,12 +31,15 @@ export const deskInputs: { readonly [C in DeskCall]: Schema<Asked[C]> } = {
   confirm_recovery: object({ code: codeText }),
   factor_off: nothing,
   password: object({ password: secretText }),
-  page: object({ purpose: oneOf('unlock', 'password', 'second-factor', 'passkey') }),
+  page: object({ purpose: oneOf('unlock', 'password', 'second-factor', 'trust', 'passkey') }),
   page_result: nothing,
   passkey: object({ name: word }),
   passkey_result: nothing,
   factors: nothing,
   remove_factor: object({ name: word }),
+  script: object({ anew: { jsonSchema: {}, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) }, was: orNull(checksum), text: scriptText, files: list(object({ path: text(200), text: scriptText }), { maxItems: 20 }) }),
+  trust: nothing,
+  untrust: object({ names: list(word, { maxItems: MAX_SCRIPT_NAMES }) }),
 };
 
 /** One schema for each of these words, for answers that say nothing else. */
@@ -82,4 +89,7 @@ export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
     ...only('over'),
   }),
   remove_factor: choice<Answers['remove_factor']>('status', only('done', 'unknown', 'last', 'no_recovery', 'over', 'not_recorded', 'not_saved')),
+  script: choice<Answers['script']>('status', only('taken', 'bad_script', 'other_version', 'list_damaged', 'too_many', 'over')),
+  trust: choice<Answers['trust']>('status', only('done', 'nothing', 'over', 'not_recorded', 'not_saved')),
+  untrust: choice<Answers['untrust']>('status', only('done', 'unknown', 'over', 'not_recorded', 'not_saved')),
 };

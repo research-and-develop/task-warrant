@@ -59,6 +59,22 @@ passkey once:
 node dist/cli/index.js second-factor add laptop
 ```
 
+**Scripts of your agents.** TaskWarrant will run only scripts that you have read and trusted. That part is being
+built: today you can already write, check and trust them, and the next version runs them. A script says in its
+first lines what it needs ([the standard](contracts/v1/scripts.md)):
+
+```sh
+#!/usr/bin/env bash
+# twarrant: disk-report
+# about: Which disks of a server are nearly full
+# changes: nothing
+```
+
+```sh
+node dist/cli/index.js scripts <folder>
+node dist/cli/index.js trust <folder>
+```
+
 Now ask an agent for the disk usage of
 `web-01`. The other servers are `slow-01`, which never answers, and `broken-01`, which
 fails. All of it is synthetic. Meanwhile, from any terminal:

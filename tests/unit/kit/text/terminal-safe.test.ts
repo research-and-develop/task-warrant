@@ -13,6 +13,8 @@ const cases: readonly (readonly [why: string, input: string, expected: string])[
   ['zero-width characters', 'web\u200b-01\ufeff', 'web\\u{200b}-01\\u{feff}'],
   ['Unicode line and paragraph separators', '\u2028\u2029', '\\u{2028}\\u{2029}'],
   ['invisible tag characters', '\u{e0041}', '\\u{e0041}'],
+  ['letters that show nothing', 'a\u{3164}\u{34f}\u{fe01}b', 'a\\u{3164}\\u{34f}\\u{fe01}b'],
+  ['spaces that are none', 'a\u{a0}\u{2003}\u{2800}b c', 'a\\u{a0}\\u{2003}\\u{2800}b c'],
   ['a lone surrogate', '\ud800x', '\\u{d800}x'],
 ];
 

@@ -94,6 +94,21 @@ TaskWarrant.
 | Go around TaskWarrant with credentials lying elsewhere, such as an SSH key in the home folder | **Not stopped** | **Never:** we can only guard what is given to us. Take such keys away from the agent's machine |
 | Read tokens that a client leaves in our environment (Claude Code 2.1.358 does) | We [never pass them on](../tests/integration/mcp.process.test.ts), but they are in our process | Whoever can read our environment can read the client's too |
 
+### By a script, or whoever can change one
+
+No script runs yet. What counts so far is which ones are trusted.
+
+| Attack | Today | What is left |
+| --- | --- | --- |
+| Change a script that is trusted | **Stopped:** its [checksum](../tests/unit/core/scripts/script.test.ts) is another one then, also when only a file that it uses was changed | |
+| Change it while you read it | **Stopped:** what was [shown](../tests/integration/scripts.contract.test.ts) is what is kept | |
+| Trust one without you, or put an old list back | **Stopped:** it takes a [sign-in for exactly that](../tests/unit/daemon/script-desk.test.ts), and the checksum of the list is [in its seal](../tests/unit/sign-in/sealed-file.test.ts) | An old file of the sign-in revives the list of its time too, see [below](#by-a-neighbour-under-the-same-account) |
+| Change our copy | **Stopped:** [every byte](../tests/unit/scripts/library.test.ts) is noticed, and it has to be read again | |
+| Make a change look small, with a false version to compare with | **Stopped:** the service [refuses](../tests/unit/daemon/trust.test.ts) if another one counts | |
+| Hide something from the reader | **Stopped:** [long lines are broken, not cut](../tests/unit/cli/script-text.test.ts), empty ones are counted, what can't be seen is shown, long scripts [stop on the way](../tests/unit/daemon/trust.test.ts), and [line ends and encodings](../tests/unit/core/scripts/script.test.ts) that a language reads differently are refused | **Not stopped:** something harmful in plain sight. Your reading is the protection |
+| Reach files outside, by `..` or a link | **Stopped:** only [below its folder](../tests/unit/script-files/find.test.ts), and no links | |
+| Pass code, an option or a path as an argument | **Stopped:** a script can only allow numbers, words and names that [mean nothing to Bash](../tests/unit/core/scripts/header.test.ts) | A name can be that of a command, a variable or a computer nearby. A script that runs one, or sends something there, gives the agent that choice |
+
 ### By a web page
 
 | Attack | Today | What is left |

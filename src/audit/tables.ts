@@ -13,6 +13,8 @@ const VERSION = 2;
  * whoever never has a passkey can go back.
  */
 export const WITH_PASSKEYS = 3;
+/** The same for scripts: it begins with the first one that is trusted. */
+export const WITH_SCRIPTS = 4;
 
 /**
  * `seq` is one running number over all tables: the order, whatever the clock says.
@@ -79,7 +81,7 @@ export function kindOf(database: DatabaseSync): 'empty' | number {
   const { n: application } = one(database, counted, 'SELECT application_id AS n FROM pragma_application_id');
   if (application !== APPLICATION) throw new AuditProblem(`the file of the log is something else. ${MOVE_IT}`);
   const { n: version } = one(database, counted, 'SELECT user_version AS n FROM pragma_user_version');
-  if (version < 1 || version > WITH_PASSKEYS) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${WITH_PASSKEYS})`);
+  if (version < 1 || version > WITH_SCRIPTS) throw new AuditProblem(`the log was written by another version of TaskWarrant (${version}, this one knows ${WITH_SCRIPTS})`);
   return version;
 }
 

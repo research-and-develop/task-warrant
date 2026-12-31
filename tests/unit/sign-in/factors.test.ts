@@ -61,7 +61,7 @@ it('without the app the password alone opens nothing, and no code does', async (
   const { keys: [key], signsIn, phone, remove, signIn, again } = await withKeys('laptop');
   assert.ok(key);
   assert.equal(await remove('app', await phone.nextCode()), 'done');
-  assert.deepEqual(signIn.state, { is: 'ready', app: false, passkeys: [key.id] });
+  assert.deepEqual(signIn.state, { is: 'ready', app: false, passkeys: [key.id], scripts: null });
   for (const code of ['', '000000', await phone.nextCode()]) assert.equal((await signsIn(code)).status, 'wrong', code);
   assert.equal((await signsIn(phone.recovery[1] ?? '')).status, 'signed_in');
   const later = await signsIn(proof(key), { by: again().signIn });
@@ -128,7 +128,7 @@ it('can only be added after a sign-in for it, under a new name, and not without 
 const salt = Buffer.alloc(16, 7);
 const key = await keyOf('the password', salt, CHEAP);
 const hard = { memory_kib: 128, passes: 1, lanes: 1, salt: salt.toString('base64') };
-const content: Content = { secret: null, recovery: ['ABCDEFGHIJKLMN22'], last_step: 0, agents: [], known: [], passkeys: [{ ...new Authenticator().stored, name: 'laptop', added: 9 }] };
+const content: Content = { secret: null, recovery: ['ABCDEFGHIJKLMN22'], last_step: 0, agents: [], known: [], passkeys: [{ ...new Authenticator().stored, name: 'laptop', added: 9 }], scripts: null };
 
 it('there are at most twenty', () => {
   const many = (count: number) => ({ ...content, passkeys: Array.from({ length: count }, (_, at) => ({ ...new Authenticator('Ed25519').stored, name: `key-${at}`, added: 9 })) });
@@ -155,7 +155,7 @@ it('whoever changes its open part gets a file that no password opens', () => {
 
 it('a file of a later version is neither damaged nor ours', () => {
   const newer = (version: unknown) => Buffer.from(JSON.stringify({ file: { version, anything: [1] }, checksum: 'x' }));
-  assert.deepEqual([3, 4, 2, 1, '3', null].map((version) => isNewer(newer(version))), [true, true, false, false, false, false]);
+  assert.deepEqual([4, 5, 3, 1, '4', null].map((version) => isNewer(newer(version))), [true, true, false, false, false, false]);
   assert.equal(isNewer(Buffer.from('half a file')), false);
-  assert.equal(signInOf({ bytes: newer(3), store: async () => true } as never, { time: 0, elapsed: () => 0 } as never).signIn.state.is, 'damaged', 'whoever forgets to ask opens nothing');
+  assert.equal(signInOf({ bytes: newer(4), store: async () => true } as never, { time: 0, elapsed: () => 0 } as never).signIn.state.is, 'damaged', 'whoever forgets to ask opens nothing');
 });

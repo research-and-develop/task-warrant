@@ -9,7 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| active | [Trust a script](plans/202612/plan-20261231-trust-a-script.md) | scripts, trust, cli, sign-in, security | 2026-12-31 |
+| complete | [Trust a script](plans/202612/plan-20261231-trust-a-script.md) | scripts, trust, cli, sign-in, security | 2026-12-31 |
 | complete | [Notices](plans/202612/plan-20261230-notices.md) | notices, audit, cli, security | 2026-12-30 |
 | complete | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
 | complete | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md) | sign-in, page, service, cli, security | 2026-12-31 |
@@ -48,4 +48,5 @@ Work in progress comes first. How documents are named and labelled is in the
 | [Jobs, contract v1](../contracts/v1/jobs.md) |
 | [MCP server, contract v1](../contracts/v1/mcp.md) |
 | [Notices, contract v1](../contracts/v1/notices.md) |
+| [Scripts, contract v1](../contracts/v1/scripts.md) |
 | [The service, contract v1](../contracts/v1/service.md) |

@@ -3,12 +3,13 @@ import { systemClock } from '../cli/clock.ts';
 import type { CliIo } from '../cli/io.ts';
 import { waitingSide } from '../core/jobs/waiting.ts';
 import { createDemo } from '../demo/index.ts';
-import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn } from '../local/index.ts';
+import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, scriptStore } from '../local/index.ts';
 import { systemRuntime } from '../service/index.ts';
 import { isNewer, SignIn } from '../sign-in/index.ts';
 import { Desk } from './desk.ts';
 import { operatorCalls } from './operator.ts';
 import { type PageHost, startPage } from './page.ts';
+import { tidy } from './script-desk.ts';
 import { Visitors } from './visitors.ts';
 
 interface Outside {
@@ -41,12 +42,14 @@ export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted
       clock,
       onWrong: (reason) => void demo.operator.record({ type: 'sign-in-failed', reason }),
     });
+    const scripts = scriptStore(folder);
+    await tidy(scripts, signIn.state);
     const started = wanted === null ? null : await startPage(wanted, signIn, clock);
     const site = started !== null && 'page' in started ? started : null;
     const visitors: Visitors = new Visitors({
       agentSide: (client) => waitingSide(demo.forClient(client), systemClock),
       operator: operatorCalls(demo.operator, signIn, () => visitors.agents, site !== null),
-      desk: () => new Desk({ signIn, demo, page: site?.desk ?? null, keys: () => listClients(folder) }),
+      desk: () => new Desk({ signIn, demo, page: site?.desk ?? null, scripts, keys: () => listClients(folder) }),
       now: () => systemClock.now(),
     });
     let listener: Listener | null = null;

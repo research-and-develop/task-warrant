@@ -26,7 +26,7 @@ describe('the setup', () => {
     assert.equal(await signIn.confirmRecovery(grant, 'ABCDEFGHIJKLMN22', yes), 'wrong');
     assert.deepEqual([disk.writes, signIn.state.is], [0, 'none']);
     assert.equal(await signIn.confirmRecovery(grant, String(codes[7]), yes), 'done');
-    assert.deepEqual([disk.writes, signIn.state], [1, { is: 'ready', app: true, passkeys: [] }]);
+    assert.deepEqual([disk.writes, signIn.state], [1, { is: 'ready', app: true, passkeys: [], scripts: null }]);
     assert.equal(await signIn.confirmRecovery(grant, String(codes[7]), yes), 'over', 'once');
   });
 
@@ -91,7 +91,7 @@ describe('a change', () => {
   it('that turns the second factor off: then the password is enough, and turning it on again works', async () => {
     const { signIn, attempt, phone, again, runtime } = await ready();
     assert.equal(await signIn.turnFactorOff(granted(await attempt(await phone.nextCode(), { purpose: 'second-factor' })), yes), 'done');
-    assert.deepEqual(again().signIn.state, { is: 'ready', app: false, passkeys: [] });
+    assert.deepEqual(again().signIn.state, { is: 'ready', app: false, passkeys: [], scripts: null });
     assert.equal((await attempt('', { password: NEW })).status, 'wrong');
     const signed = await attempt('', { purpose: 'second-factor' });
     assert.equal(signed.status === 'signed_in' && signed.factor, 'none');

@@ -37,6 +37,7 @@ fields may come.
 | `session_opened` | no | `until`, a time or `never`; `agents` and `factor` as in the log, or null |
 | `session_closed` | no | `why`: `locked` or `ended` |
 | `sign_in_changed` | yes | `what`, as in the log |
+| `scripts_changed` | yes | `what`, as in the log; `scripts`, their names |
 | `sign_in_failed` | with the right password | `reason`, `count`, `first` |
 | `service_killed` | yes | nothing. `at` is when it started again |
 | `entries_lost` | yes | `count`, `first` |

@@ -2,13 +2,17 @@ import type { JournalEvent } from '../core/journal/events.ts';
 import { type Answers, APP, type Asked, type Factor, MAX_AGENTS, type Offer, type OperatorDesk, type PagePurpose, type SignedIn } from '../core/operator/desk.ts';
 import { type End, isRunning } from '../core/policy/end.ts';
 import type { Demo } from '../demo/index.ts';
+import type { ScriptStore } from '../local/index.ts';
 import { base32, type Changed, type Grant, isGoodPassword, type PageAttempt, type PageSignIn, type SignedInAttempt, type SignIn, whyNotAdd } from '../sign-in/index.ts';
+import { ScriptDesk } from './script-desk.ts';
 
 export interface DeskParts {
   readonly signIn: SignIn;
   readonly demo: Demo;
   /** Null: this service has no page. `label` is what a new passkey is called in the place that keeps it. */
   readonly page: { readonly address: string; readonly signIn: PageSignIn; label(name: string): string } | null;
+  /** Where the copies of trusted scripts are. */
+  readonly scripts: ScriptStore;
   /** The names of all agents that have a key now. */
   keys(): readonly string[];
 }
@@ -27,6 +31,7 @@ export class Desk implements OperatorDesk {
   #isAsking = false;
   #grant: Grant | null = null;
   #factor: Factor = 'none';
+  #scripts: ScriptDesk | null = null;
   #attempt: PageAttempt | null = null;
   #offered: { readonly agents: readonly string[]; readonly end: End } | null = null;
 
@@ -181,6 +186,18 @@ export class Desk implements OperatorDesk {
     return mine === null ? OVER : this.#ended(await this.#parts.signIn.changePassword(mine, password, this.#recording('password')));
   }
 
+  async script(input: Asked['script']): Promise<Answers['script']> {
+    return this.#scripts?.take(input) ?? OVER;
+  }
+
+  async trust(): Promise<Answers['trust']> {
+    return this.#scripts?.trust() ?? OVER;
+  }
+
+  async untrust(input: Asked['untrust']): Promise<Answers['untrust']> {
+    return this.#scripts?.untrust(input) ?? OVER;
+  }
+
   #now(): Pick<SignedIn, 'session' | 'running'> {
     const { session, jobs } = this.#parts.demo.operator.view();
     return { session: session.state, running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length };
@@ -199,6 +216,8 @@ export class Desk implements OperatorDesk {
   #enter({ grant, factor }: SignedInAttempt): void {
     this.#take(grant);
     [this.#factor, this.#offered] = [factor, null];
+    const { signIn, scripts: store, demo: { operator } } = this.#parts;
+    this.#scripts = grant.purpose === 'trust' ? new ScriptDesk({ signIn, store, now: () => operator.now(), record: (event) => operator.record(event) }, grant) : null;
   }
 
   #welcome({ factor, recoveryLeft, wrong }: SignedInAttempt): SignedIn {

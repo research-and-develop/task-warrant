@@ -6,6 +6,7 @@ import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { Purpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
 import { createDemo } from '../../../src/demo/index.ts';
+import { Shelf } from '../scripts/shelf.ts';
 import { finished, MINUTE, PASSWORD, ready, signInOf } from '../sign-in/support.ts';
 
 const OVER = { status: 'over' };
@@ -20,7 +21,7 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
     return 'kept' as const;
   };
   const demo = createDemo(all.runtime, { record });
-  const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, keys: () => keys });
+  const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, scripts: new Shelf(), keys: () => keys });
   const signsIn = async (at: Desk, purpose: Purpose = 'unlock') => {
     const code = await all.phone.nextCode();
     const answer = await finished(at.sign_in({ purpose, password: PASSWORD, code }), all.runtime);

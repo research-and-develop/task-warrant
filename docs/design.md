@@ -30,6 +30,8 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/core` | `src/kit` | none | Decisions are pure functions over plain data, so a test can replay each one and another implementation can copy them |
 | `src/wire` | nothing | none | Lines, a queue for a slow reader, and a pace: what both sides of a connection need. Apart from the kit, which has to do without `TextDecoder` |
 | `src/service` | `src/core`, `src/kit` | `node:crypto` | Sessions and [jobs](#jobs). Knows the broker only as a port |
+| `src/scripts` | `src/core`, `src/kit` | `node:crypto` | Which [scripts](#scripts-and-server-notes) are trusted: the list, the checksums, and the copies as bytes. Is handed a place to keep them, so it knows no folder |
+| `src/script-files` | `src/core`, `src/kit` | `node:fs`, `node:path` | Finds and reads scripts in a repository. It can read any file, so it is apart from all that keeps or trusts one |
 | `src/audit` | `src/core`, `src/kit` | `node:sqlite` | The [audit log](#the-audit-log) in its file: a writer, which fulfils the service's port, and a reader. Gets a path, so it knows no folder and no key |
 | `src/notices` | `src/core`, `src/kit`, `src/audit` | none | [Notices](#notices): what of the log a person should hear, and when. Tells it to whoever is handed in, so it knows no channel |
 | `src/sign-in` | `src/core`, `src/kit` | `node:crypto` | The [sign-in](#sign-in): password, codes, passkeys, and the sealed file as bytes. Knows no folder and no connection |
@@ -43,7 +45,7 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
 | `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket but the page, and only on this machine |
 | `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
-| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/page`, `src/kit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
+| `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/scripts`, `src/page`, `src/kit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
 `tests/lib` holds what unit and integration tests share about the contracts. It
@@ -83,7 +85,7 @@ run code beside the credentials.
 it, its shape is a guess.
 
 `src/kit` holds what knows nothing about warrants: `json` (strict parsing),
-`schema` (checks and JSON Schema), `text` (safe terminal output), `time` and `qr`. Others use a
+`schema` (checks and JSON Schema), `text` (safe terminal output), `diff` (what changed between two texts), `time` and `qr`. Others use a
 module only through its `index.ts`. They become packages of their own when a
 second project needs one. Guard: `layering`.
 
@@ -552,7 +554,8 @@ operation, and a growing set of operations of our own.
 - **What runs is our own copy,** the one that was trusted, never the file in the repository.
 - **One script, many servers.** It names a secret such as `DB_PASSWORD`, and gets the one of the target it runs on.
 - **Arguments can't be free text.** The script declares what each may be, and that is checked before it
-  starts. So nobody can pass it code, another address or an option.
+  starts. So nobody can pass it code, a path or an option. A name can still be that of a command or a computer nearby, so a
+  script must not run one or send something there.
 
 The scripts live in a **repository of their own**, as the
 [brief](project-brief.md#2-scope-and-decisions) also asks: server statistics,
@@ -576,6 +579,19 @@ The operator gives an agent a **level per target** (owner, 2026-12-28). Both wor
 | operate | also trusted scripts that change something | where agents manage a server alone |
 
 A third one, **full**, for any command on new and test servers, is no longer planned. It can come if it is missed.
+
+How a script says all that is the [contract](../contracts/v1/scripts.md). Behind it, since 2026-12-31:
+
+- **The seal of the sign-in holds the checksum of the list, the list those of the scripts.** So whoever trusts a
+  script needs the password and the second factor, and an old list that is put back counts for nothing.
+- **Each copy lies under its checksum,** and is compared with it when it is read. First the copies are written, then the
+  list, then the seal: whenever it stops, the state before or the one after counts.
+- **First somebody reads, then they sign in.** A sign-in ends after ten minutes, and reading must not be in a hurry. The
+  service is told which version was compared, and refuses if another one counts.
+- **The service reads a script itself,** and believes nothing that the command says about it.
+- **What it may do stands right above the question,** because the beginning of a long script is out of sight there.
+- **Line ends of Windows count as ours.** Git for Windows makes them at a clone, and Bash on Linux fails on them.
+- **A sign-in file gets version 3, and the log version 4, with the first script that is trusted,** so whoever never trusted one can go back.
 
 **What it can't do.** There is no guarantee that a secret never leaks:
 

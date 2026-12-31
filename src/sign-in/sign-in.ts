@@ -3,9 +3,9 @@ import { readCode } from './codes.ts';
 import { withoutFactor, withPasskey } from './factors.ts';
 import { judge, type Proof } from './judge.ts';
 import { NewFactor } from './new-factor.ts';
-import type { Attempt, Changed, Grant, SignInParts } from './parts.ts';
+import { type Attempt, type Changed, type Grant, LASTS, type SignInParts } from './parts.ts';
 import { HARD, type HardSettings, isGoodPassword, keyOf, newSalt } from './password.ts';
-import { bytesOf, type Content, countsOf, fileOf, NONE_WRONG, openPart, type Passkey, seal, type SealedFile, unseal } from './sealed-file.ts';
+import { bytesOf, type Content, countsOf, fileOf, NONE_WRONG, openPart, type Passkey, seal, type SealedFile, type State, stateOf, unseal } from './sealed-file.ts';
 import { waitUntil } from './timed.ts';
 import { Turns } from './turns.ts';
 import { Wrongs } from './wrongs.ts';
@@ -23,12 +23,9 @@ interface Current {
   factor: NewFactor | null;
 }
 
-const MINUTE = 60_000;
-/** A new phone takes time. */
-const LASTS: Readonly<Record<Grant['purpose'], number>> = { unlock: 2 * MINUTE, password: 10 * MINUTE, 'second-factor': 10 * MINUTE, passkey: 10 * MINUTE, 'set-up': 10 * MINUTE };
 /** Every wrong answer comes after the same time, whatever was wrong. */
 const WRONG_MS = 1_000;
-const NOBODY: Content = { secret: null, recovery: [], last_step: 0, agents: [], known: [], passkeys: [] };
+const NOBODY: Content = { secret: null, recovery: [], last_step: 0, agents: [], known: [], passkeys: [], scripts: null };
 
 /** Password and second factor. At most one person is signed in, and one attempt is looked at at a time. */
 export class SignIn {
@@ -51,10 +48,8 @@ export class SignIn {
   }
 
   /** What anybody may know. The ids of the passkeys are random, and a browser needs them. */
-  get state(): { readonly is: 'none' | 'damaged' | 'ready'; readonly app: boolean; readonly passkeys: readonly string[] } {
-    const file = this.#file;
-    if (typeof file === 'string') return { is: file, app: false, passkeys: [] };
-    return file.version === 1 ? { is: 'ready', app: file.second_factor === 'on', passkeys: [] } : { is: 'ready', app: file.app === 'on', passkeys: file.passkeys };
+  get state(): State {
+    return stateOf(this.#file);
   }
 
   /** `isWanted`: false once whoever asked is gone, so that a flood leaves no queue behind. */
@@ -157,6 +152,12 @@ export class SignIn {
     if (current?.grant.purpose !== 'passkey') return 'over';
     const content = withPasskey(current.content, { ...passkey, added: this.#parts.clock.wall() });
     return content === null ? 'over' : this.#change(grant, content, null, record);
+  }
+
+  /** `list`: the checksum of the list of all that are trusted from now on. */
+  async trust(grant: Grant, list: string, record: () => boolean): Promise<Changed> {
+    const current = this.#of(grant);
+    return current?.grant.purpose === 'trust' ? this.#change(grant, { ...current.content, scripts: list }, null, record) : 'over';
   }
 
   /** `name`: of a passkey, or `app`. */

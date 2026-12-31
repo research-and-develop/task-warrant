@@ -3,12 +3,12 @@ import { createHash } from 'node:crypto';
 import { it } from 'node:test';
 
 import { keyOf } from '../../../src/sign-in/password.ts';
-import { bytesOf, type Content, fileOf, seal, type SealedFile, unseal } from '../../../src/sign-in/sealed-file.ts';
+import { bytesOf, type Content, fileOf, NONE_WRONG, openPart, seal, type SealedFile, stateOf, unseal } from '../../../src/sign-in/sealed-file.ts';
 import { CHEAP } from './support.ts';
 
 const salt = Buffer.alloc(16, 7);
 const open = { version: 1, memory_kib: 128, passes: 1, lanes: 1, salt: salt.toString('base64'), second_factor: 'on', wrong_codes: 0, paused_until: 0 } as const;
-const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'], passkeys: [] };
+const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'], passkeys: [], scripts: null };
 const key = await keyOf('the password', salt, CHEAP);
 
 it('comes back whole, with the right password only', async () => {
@@ -56,4 +56,14 @@ it('settings that could bring the service down, and anything unknown, are damage
   for (const change of [{ memory_kib: 2 ** 31 }, { memory_kib: 1024 * 1024 + 1 }, { memory_kib: 0 }, { passes: 1_000_000 }, { passes: 0 }, { lanes: 10_000 }, { lanes: 0 }, { version: 2 }, { wrong_codes: -1 }, { extra: 1 }]) {
     assert.equal(fileOf(forged({ ...file, ...change })), null, JSON.stringify(change));
   }
+});
+
+it('has version 3 only once a script was trusted, with the checksum of the list for everybody to read and nobody to change', () => {
+  const list = 'a'.repeat(64);
+  const with3: Content = { ...content, scripts: list };
+  const file = seal(openPart(open, with3, NONE_WRONG), with3, key);
+  assert.ok(file.version === 3);
+  assert.deepEqual([file.scripts, stateOf(file).scripts, unseal(fileOf(bytesOf(file)) ?? assert.fail('damaged'), key)], [list, list, with3]);
+  for (const change of [{ scripts: 'b'.repeat(64) }, { app: 'off' }, { wrong_passkeys: 1 }] as const) assert.equal(unseal({ ...file, ...change }, key), null, JSON.stringify(change));
+  assert.deepEqual([openPart(open, content, NONE_WRONG).version, stateOf(seal(open, content, key)).scripts], [1, null], 'whoever trusts none can go back');
 });

@@ -23,6 +23,7 @@ const ABOUT: Readonly<Record<string, string>> = {
   password: 'Sign in to change the password',
   'second-factor': 'Sign in to see or change the second factor',
   passkey: 'Sign in to add a passkey',
+  trust: 'Sign in to trust the scripts that you have read',
 };
 const BEFORE = about.textContent;
 const [noPasskey, finished, compare, wordsLine, danger, typedRow] = [element('no-passkey', HTMLElement), element('finished', HTMLElement), element('compare', HTMLElement), element('words', HTMLElement), element('danger', HTMLElement), element('typed-row', HTMLElement)];

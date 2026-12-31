@@ -19,7 +19,7 @@ and rules for [output](cli.md#output) are those of `twarrant`.
 - **One service per folder.** A second one exits with 1 and changes nothing. After a
   crash or a kill it can simply be started again.
 - **It starts locked** and stays so until somebody [unlocks](#unlocking) it.
-- **Only the [audit log](audit.md) and the [sign-in](#the-sign-in) survive a restart:** plans,
+- **Only the [audit log](audit.md), the [sign-in](#the-sign-in) and the [trusted scripts](scripts.md) survive a restart:** plans,
   jobs and the session are gone.
 - **The [page](#the-page)** is at `http://localhost:27613` as long as the service runs, in WSL at
   27614. `--page-port` takes another port from 1024 on, `0` any free one, `none` no page. If it
@@ -89,7 +89,7 @@ changed. While the service is at work it ends them too, and `twarrant status` sa
   codes with the right password cause a pause for codes of the app: a minute, and twice as
   long after each further one, up to a day. Recovery codes and passkeys still work. Wrong
   passwords and wrong passkeys cause no pause. The next sign-in tells how many there were.
-- **A change locks.** It counts once its last question is answered; before that,
+- **A change locks,** except that of the [trusted scripts](scripts.md#trusting). It counts once its last question is answered; before that,
   everything is as it was. What can't be recorded or written down doesn't happen.
 - **At most one is signed in,** for two minutes to unlock and ten for a change. A newer
   sign-in ends it, and so does a lock.
@@ -115,13 +115,13 @@ Where the service has a page, Enter alone at `Password:` leaves the sign-in to i
 shows a link and two words, opens the link in the browser, and waits.
 
 1. For an unlock the page shows the same two words. Others mean that somebody else began that
-   sign-in: close it. **For a change of the password or the second factor you type the words there,**
-   and the page doesn't show them. Wrong ones count as no attempt, and nothing else is looked at. The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
+   sign-in: close it. **For a change of the password or the second factor, and to
+   [trust scripts](scripts.md#trusting), you type the words there,** and the page doesn't show them. Wrong ones count as no attempt, and nothing else is looked at. The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
 2. The password goes there, with a code or a passkey. After three wrong answers it is over.
 3. The terminal that began it goes on as after a sign-in of its own. **The page itself opens and
    changes nothing:** what happens is shown and confirmed in that terminal. So a page that another
    program began for an unlock signs in that program, and it can then open sessions. It can't change
-   the password or the second factor: that needs words that your terminal doesn't show.
+   the password or the second factor, or trust a script: that needs words that your terminal doesn't show.
 
 - **One attempt at a time.** A newer one ends it, and so do two minutes, a lock, and the end of the
   command. Adding a passkey may take ten minutes more.

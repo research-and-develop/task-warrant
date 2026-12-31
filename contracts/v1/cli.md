@@ -18,6 +18,8 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant lock` | `locked`, once it is |
 | `twarrant notices` | what the operator should know of, from the audit log: [notices](notices.md) |
 | `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
+| `twarrant scripts [file or folder]` | which [scripts](scripts.md#checking) are trusted, or how those in a folder stand |
+| `twarrant trust <file or folder>...`, `untrust <script>...` | after some questions, which [scripts](scripts.md#trusting) are trusted now, or no longer |
 | `twarrant password`, `second-factor new`, `off`, `add <name>`, `remove <name>` | after some questions, that the [sign-in](service.md#the-sign-in) was changed |
 | `twarrant second-factor` | after some questions, which [factors](service.md#the-second-factor) there are |
 | `twarrant clients add <name>`, `remove <name>`, `list` | which agents have a [key](service.md#agents) |
@@ -44,8 +46,8 @@ left out, it is `.taskwarrant` in the user's home.
 - An error is one line that starts with `twarrant`. An unexpected failure says
   `INTERNAL` and never repeats the underlying error's text.
 - Text from outside (arguments, later also targets and scripts) is never printed
-  raw: every control, format and line-separator character appears as `\u{…}`
-  with its code point in hexadecimal.
+  raw: every control, format and line-separator character, and every other one that can't be seen or only looks
+  like a space, appears as `\u{…}` with its code point in hexadecimal.
 - If nobody reads the output any more, that is not an error: the exit code stays.
 - Wording may change within v1. Exit codes, the stream used and the output of
   `version` may not.

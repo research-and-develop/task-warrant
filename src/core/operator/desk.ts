@@ -1,9 +1,11 @@
+import type { ScriptFile } from '../scripts/script.ts';
+
 /**
  * What the operator can ask one connection to the service, and what comes back.
  * Here, because the command asks it and the service answers. Everything but
  * `set_up` needs `sign_in` on the same connection first.
  */
-export type Purpose = 'unlock' | 'password' | 'second-factor';
+export type Purpose = 'unlock' | 'password' | 'second-factor' | 'trust';
 
 /** To add a passkey takes a sign-in on the page: whoever hands one in has to be the one who typed the password. */
 export type PagePurpose = Purpose | 'passkey';
@@ -34,6 +36,11 @@ export interface Asked {
   readonly factors: Readonly<Record<never, never>>;
   /** The name of a passkey, or `app`. */
   readonly remove_factor: { readonly name: string };
+  /** One script that somebody has read. `was`: the checksum of the version that it was compared with, null for a new one. `anew`: they know that the list is damaged, and that this begins another one. */
+  readonly script: { readonly anew: boolean; readonly was: string | null; readonly text: string; readonly files: readonly ScriptFile[] };
+  /** All that were handed in, at once. */
+  readonly trust: Readonly<Record<never, never>>;
+  readonly untrust: { readonly names: readonly string[] };
 }
 
 /** `over`: nobody is signed in here any more. A lock, a newer sign-in or too much time came in between. */
@@ -102,6 +109,10 @@ export interface Answers {
   readonly passkey: Waiting | Over | { readonly status: 'bad_name' | 'name_taken' | 'too_many' | 'no_factor' };
   readonly passkey_result: Waiting | { readonly status: 'done' | 'not_usable' } | Over | NotKept;
   readonly factors: Factors | Over;
+  /** `other_version`: another one counts than the one it was compared with. */
+  readonly script: { readonly status: 'taken' | 'bad_script' | 'other_version' | 'list_damaged' | 'too_many' } | Over;
+  readonly trust: { readonly status: 'done' | 'nothing' } | Over | NotKept;
+  readonly untrust: { readonly status: 'done' | 'unknown' } | Over | NotKept;
   /** `last`: without it the password alone would be enough, and that is `factor_off`. `no_recovery`: the app can't go without a code left. */
   readonly remove_factor: { readonly status: 'done' | 'unknown' | 'last' | 'no_recovery' } | Over | NotKept;
 }

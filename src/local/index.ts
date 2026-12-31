@@ -6,4 +6,5 @@ export { computerName, createFolder, type DataFolder, findFolder, IN_WSL, isFull
 export { addKey, clientOf, ensureOperatorKey, identityOf, isClientName, listClients, OPERATOR, removeKey } from './keys.ts';
 export { listen, type Listener, type Visitor } from './listen.ts';
 export { LocalProblem } from './problem.ts';
+export { scriptStore, type ScriptStore } from './script-store.ts';
 export { keepSignIn, readSignIn } from './sign-in-file.ts';
