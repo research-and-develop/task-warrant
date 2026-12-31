@@ -1,6 +1,8 @@
 import type { CliProcess } from './command.ts';
 import { COMMANDS } from './commands/index.ts';
 import { EXIT, type ExitCode } from './exit-code.ts';
+import { guide } from './guide.ts';
+import { ownCommand } from './own-command.ts';
 import { runCommand } from './run-command.ts';
 import { printUsage } from './usage.ts';
 
@@ -13,6 +15,10 @@ export async function main(argv: readonly string[], host: CliProcess, commands =
   if (name === undefined) {
     io.err('twarrant: no command given. Run "twarrant --help".');
     return EXIT.usage;
+  }
+  if (name === 'help' && rest.length === 1 && rest[0] === 'scripts') {
+    for (const line of guide((args) => ownCommand({ script: host.script, options: {} }, args))) io.out(line);
+    return EXIT.ok;
   }
   if (HELP.has(name)) {
     if (rest.length > 0) {

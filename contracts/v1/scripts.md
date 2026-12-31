@@ -10,6 +10,8 @@ what it needs. The operator reads it once and trusts it. So far the operator can
 In the fixture `script` holds the lines of a file, each with a line end after it; `is` is what `twarrant scripts --json` says of it, and `wrong`
 the lines of its `problems`.
 
+`twarrant help scripts` prints the short form, for whoever writes a script in another repository. It works without this file.
+
 ## The first lines
 
 ```sh

@@ -110,7 +110,7 @@ What an attacker controls: every call of an agent, the files in the repository, 
 
 ## Tasks
 
-- [ ] **1. The guide,** first, because it depends on nothing else here and you can use it at once
+- [x] **1. The guide,** first, because it depends on nothing else here and you can use it at once
   - Files: `src/cli/guide.ts`, `src/cli/main.ts`, `src/cli/usage.ts`, `src/cli/commands/scripts.ts`, `contracts/v1/cli.md`
   - Do: look first what exists, the first lines with every key, a whole example, the rules that matter most, how to test it with
     made-up values, `twarrant scripts <folder>` to check it, and what the user has to do. At most 120 lines

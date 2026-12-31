@@ -5,6 +5,7 @@ import { counted } from '../count-text.ts';
 import { EXIT, type ExitCode } from '../exit-code.ts';
 import { jsonLine } from '../json-line.ts';
 import { dataFolder, dataOption, flag, UsageProblem } from '../options.ts';
+import { ownCommand } from '../own-command.ts';
 import { reviewed, trustedNow } from '../reviewed.ts';
 import { beginningOf, problemText } from '../script-text.ts';
 import { localTime } from '../time-text.ts';
@@ -42,7 +43,7 @@ function showTrusted({ io, options }: CommandCall, data: string | undefined): Ex
 
 const STATE = { new: 'NEW', changed: 'CHANGED', trusted: 'trusted', unreadable: 'UNREADABLE' } as const;
 
-function showThose({ io, options }: CommandCall, given: string, data: string | undefined): ExitCode {
+function showThose({ io, options, script }: CommandCall, given: string, data: string | undefined): ExitCode {
   const isJson = flag(options, 'json');
   const search = searched(given);
   if (typeof search === 'string') {
@@ -63,6 +64,7 @@ function showThose({ io, options }: CommandCall, given: string, data: string | u
     if (search.silent.length > 0) io.out(`${counted(search.silent.length, 'other program')} in there without a line "twarrant: <name>"`);
     if (good.length + wrong.length === 0) io.out('no script for TaskWarrant');
     if (good.length === 0) for (const line of ['', ...beginningOf(wrong[0]?.place)]) io.out(line);
+    if (good.length === 0 || wrong.length > 0) for (const line of ['', `How to write one: ${ownCommand({ script, options: {} }, 'help scripts')}`]) io.out(line);
   }
   return wrong.length > 0 ? EXIT.failed : EXIT.ok;
 }

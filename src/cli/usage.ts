@@ -13,6 +13,8 @@ export function printUsage(io: CliIo, commands: readonly CliCommand[]): void {
   for (const command of commands) io.out(`  ${command.name.padEnd(width)}  ${command.summary}`);
   io.out('');
   io.out(`  ${'--help'.padEnd(width)}  show this help, or the help of a command`);
+  io.out('');
+  io.out('For AI agents, and whoever writes a script for them: twarrant help scripts');
 }
 
 export function printCommandUsage(io: CliIo, title: string, command: CliCommand): void {

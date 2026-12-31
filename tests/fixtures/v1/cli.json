@@ -17,6 +17,20 @@
       "stderr": { "equals": "" }
     },
     {
+      "name": "help scripts tells an agent how to write one",
+      "args": ["help", "scripts"],
+      "exitCode": 0,
+      "stdout": { "matches": "#!/usr/bin/env bash\\n[^\\n]*# twarrant: [\\s\\S]*help scripts\\n$" },
+      "stderr": { "equals": "" }
+    },
+    {
+      "name": "help knows no other topic",
+      "args": ["help", "unlock"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant: unexpected argument \"unlock\"[^\\n]*\\n$" }
+    },
+    {
       "name": "version prints only the version",
       "args": ["version"],
       "exitCode": 0,

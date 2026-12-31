@@ -49,10 +49,10 @@ const WHOLE_NUMBER = /^(?:0|[1-9]\d{0,14})$/;
 const OURS: ReadonlySet<string> = new Set(['PATH', 'PATHEXT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP', 'TMPDIR', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'LANG', 'PWD', 'OLDPWD', 'SHELL', 'SHLVL', 'IFS', 'ENV', 'CDPATH', 'GLOBIGNORE', 'PERL5OPT', 'PERL5LIB', 'PERL5DB', 'RUBYOPT', 'RUBYLIB', 'SHELLOPTS', 'UID', 'EUID', 'PPID', 'GROUPS', 'PS1', 'PS2', 'PS3', 'PS4', 'PROMPT_COMMAND', 'RANDOM', 'SRANDOM', 'SECONDS', 'EPOCHSECONDS', 'EPOCHREALTIME', 'LINENO', 'HOSTNAME', 'HOSTTYPE', 'MACHTYPE', 'OSTYPE', 'OPTIND', 'OPTARG', 'OPTERR', 'REPLY', 'DIRSTACK', 'FUNCNAME', 'PIPESTATUS', 'MAPFILE', 'HISTFILE', 'INPUTRC', 'POSIXLY_CORRECT', 'TERM', 'USER', 'USERNAME', 'USERDOMAIN', 'LOGNAME', 'LOGONSERVER', 'APPDATA', 'LOCALAPPDATA', 'PSMODULEPATH', 'PSEXECUTIONPOLICYPREFERENCE', 'GIT_TERMINAL_PROMPT', 'GIT_ASKPASS', 'GIT_SSH', 'GIT_SSH_COMMAND', 'GCM_INTERACTIVE', 'SSH_ASKPASS', 'SSH_AUTH_SOCK']);
 const OUR_BEGINNINGS = ['ARG_', 'TWARRANT_', 'LC_', 'LD_', 'DYLD_', 'BASH', 'NODE_', 'PYTHON', 'MSYS', 'CYGWIN', 'GIT_CONFIG'];
 
-const MAX_MINUTES = 60;
-const MAX_EACH = 20;
-const MAX_WORDS = 50;
-const MAX_TEXT = 200;
+/** What a script can say about itself. */
+export const KEYS = ['twarrant', 'about', 'changes', 'minutes', 'secret', 'arg', 'file'] as const;
+/** `text` in characters, `each`: how many lines of the same key, `words` in one `one-of`. */
+export const LIMITS = { minutes: 60, each: 20, words: 50, text: 200 } as const;
 const MAX_PATH = 200;
 
 const FIRST_LINE = /^#! ?(?:\/usr\/bin\/env |(?:\/usr(?:\/local)?)?\/bin\/)(\S+)$/;
@@ -101,7 +101,7 @@ function commentsOf(lines: readonly string[]): readonly Said[] {
   return said;
 }
 
-const KEYS = 'one of twarrant, about, changes, minutes, secret, arg, file, as in "# about: What it is for". An empty line ends this part';
+const A_KEY = `one of ${KEYS.join(', ')}, as in "# about: What it is for". An empty line ends this part`;
 
 class Reading {
   readonly mistakes: Mistake[] = [];
@@ -137,11 +137,11 @@ class Reading {
       case 'twarrant':
         return this.#keep(key, value, SCRIPT_NAME.test(value), 'a name of small letters, digits and "-", at most 64');
       case 'about':
-        return this.#keep(key, value, isText(value), `what it is for, at most ${MAX_TEXT} characters, with single spaces`);
+        return this.#keep(key, value, isText(value), `what it is for, at most ${LIMITS.text} characters, with single spaces`);
       case 'changes':
-        return this.#keep(key, value.toLowerCase() === NOTHING ? NOTHING : value, isText(value), `"nothing", or what it changes, at most ${MAX_TEXT} characters, with single spaces`);
+        return this.#keep(key, value.toLowerCase() === NOTHING ? NOTHING : value, isText(value), `"nothing", or what it changes, at most ${LIMITS.text} characters, with single spaces`);
       case 'minutes':
-        return this.#keep(key, value, WHOLE_NUMBER.test(value) && Number(value) >= 1 && Number(value) <= MAX_MINUTES, `how many minutes it may take, from 1 to ${MAX_MINUTES}`);
+        return this.#keep(key, value, WHOLE_NUMBER.test(value) && Number(value) >= 1 && Number(value) <= LIMITS.minutes, `how many minutes it may take, from 1 to ${LIMITS.minutes}`);
       case 'secret':
         return add(this.#secrets, value, isSecretName(value), 'a variable of capital letters, digits and "_", such as DB_PASSWORD, and none that a shell or TaskWarrant uses itself');
       case 'arg':
@@ -149,7 +149,7 @@ class Reading {
       case 'file':
         return add(this.#files, value, isFilePath(value), 'the path of a file below this one, with "/", without spaces, ".." and links');
       default:
-        return KEYS;
+        return A_KEY;
     }
   }
 
@@ -163,7 +163,7 @@ class Reading {
     const [name = '', kind = '', ...rest] = value.split(' ');
     if (!ARGUMENT_NAME.test(name)) return 'first the name of the argument, of small letters, digits and "-", at most 32';
     if (this.#args.some((other) => other.name === name)) return 'each argument only once';
-    if (this.#args.length >= MAX_EACH) return `at most ${MAX_EACH} of these`;
+    if (this.#args.length >= LIMITS.each) return `at most ${LIMITS.each} of these`;
     const argument = argumentOf(name, kind, rest);
     if (typeof argument === 'string') return argument;
     this.#args.push(argument);
@@ -178,8 +178,8 @@ function argumentOf(name: string, kind: string, rest: readonly string[]): Argume
     case 'name':
       return rest.length === 0 ? { name, kind } : 'nothing after "name"';
     case 'one-of': {
-      const isGood = rest.length >= 2 && rest.length <= MAX_WORDS && rest.every((word) => WORD.test(word)) && new Set(rest).size === rest.length;
-      return isGood ? { name, kind, words: rest } : `after "one-of" 2 to ${MAX_WORDS} different words of letters, digits, ".", "_" and "-"`;
+      const isGood = rest.length >= 2 && rest.length <= LIMITS.words && rest.every((word) => WORD.test(word)) && new Set(rest).size === rest.length;
+      return isGood ? { name, kind, words: rest } : `after "one-of" 2 to ${LIMITS.words} different words of letters, digits, ".", "_" and "-"`;
     }
     case 'number': {
       const [min, max] = rest.map((text) => (WHOLE_NUMBER.test(text) ? Number(text) : Number.NaN));
@@ -194,13 +194,13 @@ function add(all: string[], value: string, fits: boolean, expected: string): str
   if (!fits) return expected;
   // Windows makes no difference between large and small letters.
   if (all.some((other) => other.toLowerCase() === value.toLowerCase())) return 'each only once';
-  if (all.length >= MAX_EACH) return `at most ${MAX_EACH} of these`;
+  if (all.length >= LIMITS.each) return `at most ${LIMITS.each} of these`;
   all.push(value);
   return null;
 }
 
 /** Words with one space between them, none longer than a row: so it can't look like a row of its own when it is shown. */
-const isText = (value: string): boolean => value.length <= MAX_TEXT && value.split(' ').every((word) => /^\S{1,60}$/.test(word));
+const isText = (value: string): boolean => value.length <= LIMITS.text && value.split(' ').every((word) => /^\S{1,60}$/.test(word));
 
 const isSecretName = (name: string): boolean => SECRET_NAME.test(name) && !OURS.has(name) && !OUR_BEGINNINGS.some((beginning) => name.startsWith(beginning));
 
