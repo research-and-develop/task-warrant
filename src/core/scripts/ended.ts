@@ -13,5 +13,5 @@ export type ScriptRun =
       readonly isRemoved: boolean;
     };
 
-/** `copy_damaged`: ours isn't the one that was trusted any more. `no_stop`: this computer doesn't let us end everything that it starts. */
-export type NotStarted = 'copy_damaged' | 'no_secret' | 'no_program' | 'no_folder' | 'no_stop';
+/** `no_login`: it wants to log in, and there is no way into this target. `copy_damaged`: ours isn't the one that was trusted any more. `no_stop`: this computer doesn't let us end everything that it starts. */
+export type NotStarted = 'copy_damaged' | 'no_secret' | 'no_login' | 'no_program' | 'no_folder' | 'no_stop';

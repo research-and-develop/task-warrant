@@ -121,7 +121,7 @@ export class Job {
     if (wasFinal) {
       if (isGone) this.#tools.recorder.note({ type: 'job-returned', ...this.facts });
     } else {
-      this.#end(outcome.ok ? endOf(outcome.run, this.#stop) : { ...lostEnd(this.#stop), may_still_run: !isGone }, outcome.ok ? null : outcome.problem);
+      this.#end(outcome.ok ? endOf(outcome.run, this.#stop, this.#permit.script.header.login !== null) : { ...lostEnd(this.#stop), may_still_run: !isGone }, outcome.ok ? null : outcome.problem);
     }
     this.#becomeQuiet();
   }

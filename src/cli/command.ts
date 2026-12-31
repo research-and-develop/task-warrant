@@ -17,7 +17,7 @@ export interface CliProcess {
   terminal(): Terminal | null;
   /** Opens the page of the service in the browser. False: the person has to. */
   browser(address: string): Promise<boolean>;
-  /** Runs a trusted script with made-up secrets. `folder` holds one folder for each run. */
+  /** Runs a trusted script. `folder` holds one folder for each run. */
   runScript(order: Order, folder: string, signal: AbortSignal): Promise<ScriptRun>;
   /** For a command that asks nothing: from now on somebody who wants out aborts this. */
   interrupted(): AbortSignal;

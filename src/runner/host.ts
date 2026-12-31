@@ -16,4 +16,6 @@ export interface Start {
   readonly env: Readonly<Record<string, string>>;
   /** A folder that the program isn't told of. */
   readonly control: string;
+  /** A file that needs the attribute "system" on Windows, or null. */
+  readonly marked: string | null;
 }

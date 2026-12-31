@@ -16,6 +16,8 @@ export interface Header {
   readonly about: string;
   /** Null: it says that it only reads. */
   readonly changes: string | null;
+  /** How it gets into the target. Null: it doesn't. */
+  readonly login: 'ssh' | null;
   readonly secrets: readonly string[];
   readonly args: readonly Argument[];
   readonly files: readonly string[];
@@ -62,7 +64,7 @@ const OURS: ReadonlySet<string> = new Set(['PATH', 'PATHEXT', 'HOME', 'USERPROFI
 const OUR_BEGINNINGS = ['ARG_', 'TWARRANT_', 'LC_', 'LD_', 'DYLD_', 'BASH', 'NODE_', 'PYTHON', 'MSYS', 'CYGWIN', 'GIT_CONFIG'];
 
 /** What a script can say about itself. */
-export const KEYS = ['twarrant', 'about', 'changes', 'minutes', 'secret', 'arg', 'file'] as const;
+export const KEYS = ['twarrant', 'about', 'changes', 'login', 'minutes', 'secret', 'arg', 'file'] as const;
 /** `text` in characters, `each`: how many lines of the same key, `words` in one `one-of`. */
 export const LIMITS = { minutes: 60, each: 20, words: 50, text: 200 } as const;
 const MAX_PATH = 200;
@@ -139,7 +141,7 @@ class Reading {
     const changes = this.#once.get('changes') ?? '';
     return {
       ok: true,
-      header: { language, name: this.#once.get('twarrant') ?? '', about: this.#once.get('about') ?? '', changes: changes === NOTHING ? null : changes, secrets: this.#secrets, args: this.#args, files: this.#files, minutes: Number(this.#once.get('minutes') ?? 1) },
+      header: { language, name: this.#once.get('twarrant') ?? '', about: this.#once.get('about') ?? '', changes: changes === NOTHING ? null : changes, login: this.#once.has('login') ? 'ssh' : null, secrets: this.#secrets, args: this.#args, files: this.#files, minutes: Number(this.#once.get('minutes') ?? 1) },
     };
   }
 
@@ -152,6 +154,8 @@ class Reading {
         return this.#keep(key, value, isText(value), `what it is for, at most ${LIMITS.text} characters, with single spaces`);
       case 'changes':
         return this.#keep(key, value.toLowerCase() === NOTHING ? NOTHING : value, isText(value), `"nothing", or what it changes, at most ${LIMITS.text} characters, with single spaces`);
+      case 'login':
+        return this.#keep(key, value, value === 'ssh', '"ssh", if it logs in to the target');
       case 'minutes':
         return this.#keep(key, value, WHOLE_NUMBER.test(value) && Number(value) >= 1 && Number(value) <= LIMITS.minutes, `how many minutes it may take, from 1 to ${LIMITS.minutes}`);
       case 'secret':

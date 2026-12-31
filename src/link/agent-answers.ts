@@ -11,7 +11,7 @@ const only = <const S extends string>(status: S) => object({ status: literal(sta
 
 /** As long as fifty words that an argument can be, or the names of all its arguments. */
 const long = string({ maxLength: 10_000, pattern: '^[^]*$', description: 'a text' });
-const offered: Schema<OfferedScript> = object({ script: text, version: text, about: text, changes: orNull(text), minutes: integer({ min: 0 }), secrets: texts, arguments: dictionary(long), targets: texts });
+const offered: Schema<OfferedScript> = object({ script: text, version: text, about: text, changes: orNull(text), login: orNull(literal('ssh')), minutes: integer({ min: 0 }), secrets: texts, arguments: dictionary(long), targets: texts });
 const problems = list(object({ path: text, expected: long }), { maxItems: 1_000 });
 
 const refused = {
@@ -23,7 +23,7 @@ const about = { job_id: text, script: text, version: text, target: text };
 const printed = string({ maxLength: 256 * 1024, pattern: '^[^]*$', description: 'a text' });
 const flag: Schema<boolean> = { jsonSchema: { type: 'boolean' }, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) };
 const left = { exit_code: orNull(integer({ min: Number.MIN_SAFE_INTEGER })), output: printed, errors: printed, may_still_run: flag };
-const code = oneOf('exit_code', 'timed_out', 'too_much_output', 'copy_damaged', 'no_secret', 'no_program', 'no_folder', 'no_stop', 'internal');
+const code = oneOf('exit_code', 'timed_out', 'too_much_output', 'copy_damaged', 'no_secret', 'no_login', 'no_program', 'no_folder', 'no_stop', 'internal');
 const job: Readonly<Record<JobView['status'], Schema<JobView>>> = {
   running: object({ status: literal('running'), ...about }),
   cancelling: object({ status: literal('cancelling'), ...about }),

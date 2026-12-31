@@ -35,7 +35,7 @@ it('runs what is trusted, and keeps what the script printed apart from what we s
   const { exitCode, out, err } = await tries(['a', 'limit=5', 'service=nginx', '--target', 'web-01']);
   assert.deepEqual([exitCode, out], [0, ['one', '    two']]);
   assert.match(err, /^a on web-01, with made-up secrets: DB_PASSWORD\. It has 5 minutes, and Ctrl\+C stops it\.\nwarning\na ended with exit code 0\. It took \d+\.\d s\.$/);
-  assert.deepEqual(orders.map(({ script, ...order }) => [script.header.name, order]), [['a', { target: 'web-01', args: { limit: 5, service: 'nginx' }, folder: path.join(folder.path, 'runs') }]]);
+  assert.deepEqual(orders.map(({ script, secretOf, loginTo, ...order }) => [script.header.name, secretOf('web-01', 'DB_PASSWORD')?.startsWith('made-up-DB_PASSWORD-'), loginTo('web-01'), order]), [['a', true, null, { target: 'web-01', args: { limit: 5, service: 'nginx' }, folder: path.join(folder.path, 'runs') }]]);
 });
 
 it('says how it ended, and only a good end is a good exit code', async (t) => {

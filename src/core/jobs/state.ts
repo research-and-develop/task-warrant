@@ -28,10 +28,13 @@ export const isFinal = (state: JobState): state is EndedJob => state.status !== 
 
 const NOTHING: Left = { exit_code: null, output: '', errors: '', may_still_run: false };
 
-/** `stop`: null when nobody told it to. Once somebody did, that is what counts, and the exit code says how far it came. */
-export function endOf(run: ScriptRun, stop: StopReason | null): EndedJob {
+/**
+ * `logsIn`: a command that it started on a server goes on there when the script is stopped here (tried on 2026-12-31).
+ * `stop`: null when nobody told it to. Once somebody did, that is what counts, and the exit code says how far it came.
+ */
+export function endOf(run: ScriptRun, stop: StopReason | null, logsIn: boolean): EndedJob {
   if (run.ended === 'not_started') return stop === null ? { status: 'failed', code: run.why, ...NOTHING } : { ...stopped(stop), ...NOTHING };
-  const left: Left = { exit_code: run.exitCode, output: run.output, errors: run.errors, may_still_run: !run.isAllGone };
+  const left: Left = { exit_code: run.exitCode, output: run.output, errors: run.errors, may_still_run: !run.isAllGone || (logsIn && run.ended !== 'by_itself') };
   if (stop !== null) return { ...stopped(stop), ...left };
   switch (run.ended) {
     case 'by_itself':

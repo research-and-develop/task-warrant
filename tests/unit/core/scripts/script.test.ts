@@ -64,10 +64,11 @@ it('has a size that somebody can read, counted in bytes and over all files', () 
 it('a new version is told by what it can do now', () => {
   const header = (more: readonly string[], changes = 'nothing') => good(scriptText({ more, changes })).header;
   const before = header(['# secret: A', '# arg: n number 1 5', '# arg: s name']);
-  assert.deepEqual(whatChanged(before, before), { secrets: [], changes: null, args: [], isLonger: false });
+  assert.deepEqual(whatChanged(before, before), { login: false, secrets: [], changes: null, args: [], isLonger: false });
   const now = whatChanged(before, header(['# secret: A', '# secret: B', '# arg: n number 1 500', '# arg: s name'], 'restarts nginx'));
   assert.deepEqual([now.secrets, now.changes, now.args.map(({ name }) => name)], [['B'], 'restarts nginx', ['n']]);
   assert.equal(whatChanged(header([], 'restarts nginx'), header([])).changes, null, 'less is no warning');
+  assert.deepEqual([whatChanged(before, header(['# login: ssh'])).login, whatChanged(header(['# login: ssh']), before).login], [true, false]);
   assert.deepEqual([whatChanged(before, header(['# minutes: 5'])).isLonger, whatChanged(header(['# minutes: 5']), header(['# minutes: 4'])).isLonger], [true, false]);
 });
 

@@ -58,14 +58,15 @@ if ($made.Errors.HasErrors -or -not $made.CompiledAssembly.GetType('Job')::Enter
 $ready = $env:TWARRANT_READY; $program = $env:TWARRANT_PROGRAM; $file = $env:TWARRANT_FILE
 $null = $ExecutionContext.SessionState.Path.SetLocation([WildcardPattern]::Escape($env:TWARRANT_FOLDER))
 $env:USERPROFILE = $env:TWARRANT_PROFILE
-foreach ($name in 'TWARRANT_FOLDER', 'TWARRANT_PROFILE', 'TWARRANT_PARENT', 'TWARRANT_READY', 'TWARRANT_PROGRAM', 'TWARRANT_FILE', 'PSModulePath', 'PSExecutionPolicyPreference') { [Environment]::SetEnvironmentVariable($name, $null) }
+if ($env:TWARRANT_MARKED) { [IO.File]::SetAttributes($env:TWARRANT_MARKED, [IO.FileAttributes]::System) }
+foreach ($name in 'TWARRANT_FOLDER', 'TWARRANT_PROFILE', 'TWARRANT_PARENT', 'TWARRANT_READY', 'TWARRANT_PROGRAM', 'TWARRANT_FILE', 'TWARRANT_MARKED', 'PSModulePath', 'PSExecutionPolicyPreference') { [Environment]::SetEnvironmentVariable($name, $null) }
 [IO.File]::WriteAllText($ready, '')
 } catch { exit 1 }
 try { & $program $file } catch { [IO.File]::Delete($ready); exit 1 }
 exit $LASTEXITCODE
 `;
 
-export function startOnWindows({ program, file, folder, env, control }: Start, host: Host): Promise<Running | null> {
+export function startOnWindows({ program, file, folder, env, control, marked }: Start, host: Host): Promise<Running | null> {
   const ready = path.join(control, 'ready');
   const powershell = path.join(env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const child = spawn(powershell, ['-NoProfile', '-NonInteractive', '-Command', HELPER], {
@@ -73,7 +74,7 @@ export function startOnWindows({ program, file, folder, env, control }: Start, h
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     // PowerShell makes folders in the profile, and the home of the script is to be empty.
-    env: { ...env, USERPROFILE: control, TWARRANT_FOLDER: folder, TWARRANT_PROFILE: env['USERPROFILE'] ?? folder, TWARRANT_PARENT: String(host.pid), TWARRANT_READY: ready, TWARRANT_PROGRAM: program, TWARRANT_FILE: path.basename(file) },
+    env: { ...env, USERPROFILE: control, TWARRANT_FOLDER: folder, TWARRANT_PROFILE: env['USERPROFILE'] ?? folder, TWARRANT_PARENT: String(host.pid), TWARRANT_READY: ready, TWARRANT_PROGRAM: program, TWARRANT_FILE: path.basename(file), TWARRANT_MARKED: marked ?? '' },
   });
   return Promise.resolve({
     child,

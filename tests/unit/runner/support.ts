@@ -6,6 +6,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type { ArgumentValues } from '../../../src/core/scripts/arguments.ts';
 import type { Language } from '../../../src/core/scripts/header.ts';
 import { readScript, type Script, type ScriptFile } from '../../../src/core/scripts/script.ts';
+import type { Login } from '../../../src/core/servers/login.ts';
 import { type Host, RUN_LIMITS, type RunLimits, runScript, type SecretSource } from '../../../src/runner/index.ts';
 import { scriptText } from '../core/scripts/support.ts';
 import { temporaryFolder, until } from '../local/support.ts';
@@ -21,6 +22,7 @@ export function scriptOf(body: string, { language = 'bash' as Language, more = [
 export interface Options {
   readonly args?: ArgumentValues;
   readonly secretOf?: SecretSource;
+  readonly login?: Login | null;
   readonly limits?: Partial<RunLimits>;
   readonly signal?: AbortSignal;
   readonly host?: Partial<Host>;
@@ -35,8 +37,8 @@ export function place(name = 'of the runs') {
   const outer = path.join(temporaryFolder().path, name);
   mkdirSync(outer);
   const base = path.join(outer, 'runs');
-  const run = (script: Script, { args = {}, secretOf = () => null, limits = {}, signal = new AbortController().signal, host = {} }: Options = {}) =>
-    runScript({ script, target: 'web-01', args }, { base, host: hostWith(host), secretOf, limits: { ...RUN_LIMITS, ...limits } }, signal);
+  const run = (script: Script, { args = {}, secretOf = () => null, login = null, limits = {}, signal = new AbortController().signal, host = {} }: Options = {}) =>
+    runScript({ script, target: 'web-01', args, secretOf, loginTo: () => login }, { base, host: hostWith(host), limits: { ...RUN_LIMITS, ...limits } }, signal);
   return { outer, base, run, left: () => (existsSync(base) ? readdirSync(base) : []) };
 }
 

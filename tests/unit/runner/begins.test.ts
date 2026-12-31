@@ -25,7 +25,7 @@ function program(folder: string, text: string) {
   mkdirSync(control, { recursive: true });
   const file = path.join(folder, 'a.js');
   writeFileSync(file, text);
-  return { program: process.execPath, file, folder, env: { SystemRoot: process.env['SystemRoot'] ?? '' }, control };
+  return { program: process.execPath, file, folder, env: { SystemRoot: process.env['SystemRoot'] ?? '' }, control, marked: null };
 }
 
 it('nor does one that is stopped while its guard is started', async () => {

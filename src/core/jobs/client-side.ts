@@ -25,6 +25,8 @@ export interface OfferedScript {
   readonly about: string;
   /** Null: it says that it only reads. */
   readonly changes: string | null;
+  /** How it gets into the target. Null: it doesn't. */
+  readonly login: 'ssh' | null;
   readonly minutes: number;
   readonly secrets: readonly string[];
   /** Each as the script says it, such as `number 1 100`. */

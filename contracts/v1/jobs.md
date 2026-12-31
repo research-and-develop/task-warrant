@@ -53,6 +53,7 @@ Every script that this client may run now, in the order of the names. It is alwa
 | `version` | the first 12 characters of its checksum, as `twarrant scripts` shows it |
 | `about`, `minutes`, `secrets` | as in its [first lines](scripts.md#the-first-lines). Of the secrets only the names |
 | `changes` | what it changes, or null: it says that it only reads |
+| `login` | `ssh` if it logs in to the target, or null |
 | `arguments` | an object with the kind of each argument, in the words of the script: `{ "limit": "number 1 100" }` |
 | `targets` | where it may run |
 
@@ -116,7 +117,7 @@ the second one did nothing. Then only the operator can find out. A client that c
 | --- | --- |
 | `exit_code` | that of the script, or null: it never began, or it was ended from outside |
 | `output`, `errors` | what it [printed](scripts.md#running), its secrets replaced by their names |
-| `may_still_run` | true: something that it started may still be at work. The operator sees that too |
+| `may_still_run` | true: something that it started may still be at work. The operator sees that too. Also true for one with a `login` that was stopped: what it started on the server may go on there |
 | `code` | only with `failed`: why |
 
 | `status` | Means | Can become |
@@ -132,7 +133,7 @@ the second one did nothing. Then only the operator can find out. A client that c
 | `exit_code` | it ended by itself with another exit code than 0 |
 | `timed_out` | its minutes were over |
 | `too_much_output` | it printed more than 1 MiB |
-| `no_secret`, `no_program`, `no_folder`, `no_stop`, `copy_damaged` | it never began: a secret is missing, its language isn't installed, there is no place for its files, nothing could end it for certain, or our copy is not the one that was trusted. For the operator |
+| `no_secret`, `no_login`, `no_program`, `no_folder`, `no_stop`, `copy_damaged` | it never began: a secret is missing or the way into the target, its language isn't installed, there is no place for its files, nothing could end it for certain, or our copy is not the one that was trusted. For the operator |
 | `internal` | a mistake of ours |
 
 - **A job ends when nothing of it runs any more.** One that is told to stop has five seconds for that. After that it has ended all the same,

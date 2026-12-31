@@ -15,6 +15,8 @@ export interface RunFolder {
   readonly home: string;
   readonly temp: string;
   readonly control: string;
+  /** What `ssh` needs to log in. */
+  readonly login: string;
   /** For programs that stand before those of the system. */
   readonly programs: string;
   /** False: something of it is left. */
@@ -33,13 +35,13 @@ const isUsable = (folder: string, { platform }: Host): boolean => (platform === 
 export function createRunFolder(base: string, { header, text, files }: Script, host: Host): RunFolder | null {
   const own = path.join(base, `${host.pid}-${randomBytes(8).toString('hex')}`);
   if (!isUsable(own, host)) return null;
-  const [script, home, temp, control] = [path.join(own, 'script'), path.join(own, 'home'), path.join(own, 'temp'), path.join(own, 'control')];
+  const [script, home, temp, control, login] = [path.join(own, 'script'), path.join(own, 'home'), path.join(own, 'temp'), path.join(own, 'control'), path.join(own, 'login')];
   // Whatever its files are called, it keeps a name of its own.
   const taken = files.map((file) => file.path.toLowerCase().split('/')[0] ?? '');
   const names = Array.from({ length: files.length + 1 }, (_, at) => `${header.name}${'_'.repeat(at)}.${ENDING[header.language]}`);
   const file = path.join(script, names.find((name) => !taken.includes(name)) ?? names[0] ?? 'script');
   try {
-    for (const folder of [script, home, temp, control]) mkdirSync(folder, { recursive: true, mode: 0o700 });
+    for (const folder of [script, home, temp, control, login]) mkdirSync(folder, { recursive: true, mode: 0o700 });
     writeFileSync(file, text, { flag: 'wx', mode: 0o600 });
     for (const one of files) {
       const place = path.join(script, ...one.path.split('/'));
@@ -52,7 +54,7 @@ export function createRunFolder(base: string, { header, text, files }: Script, h
     rmSync(own, { recursive: true, force: true });
     return null;
   }
-  return { script, file, home, temp, control, programs: path.join(own, 'programs'), remove: () => removed(own) };
+  return { script, file, home, temp, control, login, programs: path.join(own, 'programs'), remove: () => removed(own) };
 }
 
 /** What a run left behind whose service was killed. Those of a service that runs stay. */

@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 import { type ArgumentValues, argumentsOf } from '../../core/scripts/arguments.ts';
 import type { NotStarted, ScriptRun } from '../../core/scripts/ended.ts';
 import type { Header } from '../../core/scripts/header.ts';
 import type { Script } from '../../core/scripts/script.ts';
 import { targetSchema } from '../../core/policy/request.ts';
+import { madeUpSecrets } from '../../demo/index.ts';
 import { findFolder, runsIn } from '../../local/index.ts';
 import { systemClock } from '../clock.ts';
 import type { CliCommand, CommandCall } from '../command.ts';
@@ -32,7 +35,7 @@ export const tryScript: CliCommand = {
       io.err(`twarrant try: ${script}`);
       return EXIT.failed;
     }
-    const order = { script, target: target.value, args: valuesOf(script.header, given) };
+    const order = { script, target: target.value, args: valuesOf(script.header, given), secretOf: madeUpSecrets(randomUUID), loginTo: () => null };
     const { minutes, secrets } = script.header;
     io.err(`${name} on ${order.target}, with ${secrets.length === 0 ? 'no secrets' : `made-up secrets: ${secrets.join(', ')}`}. It has ${counted(minutes, 'minute')}, and Ctrl+C stops it.`);
     const folder = findFolder(data);
@@ -72,6 +75,7 @@ const taken = ({ args }: Header): string => (args.length === 0 ? 'no arguments' 
 const WHY: Readonly<Record<NotStarted, string>> = {
   copy_damaged: 'the copy that you trusted is gone or was changed. Trust it again: twarrant trust <file>',
   no_secret: 'there is no value for one of its secrets',
+  no_login: 'it logs in to a server, and here it gets only made-up values. An agent can run it: add the server with "twarrant servers add", and unlock',
   no_program: 'the program that its first line names is not installed, or not in PATH. For bash and sh on Windows that is Git for Windows',
   no_folder: 'the folder for it can\'t be made. Is the disk full? The path of the data folder must not be very long, nor have a ":" on Linux',
   no_stop: 'this computer doesn\'t let TaskWarrant stop everything that a script starts, so none is started. On Windows it needs a PowerShell that may load code, and a data folder without letters that are foreign to the language of Windows. On Linux it needs /proc. macOS doesn\'t work yet',

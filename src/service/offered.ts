@@ -26,6 +26,6 @@ export function offeredScripts(scripts: readonly TrustedScript[], grants: readon
 }
 
 function shown(script: TrustedScript, targets: readonly string[]): OfferedScript {
-  const { name, about, changes, minutes, secrets, args } = script.header;
-  return { script: name, version: versionOf(script), about, changes, minutes, secrets, arguments: Object.fromEntries(args.map((argument) => [argument.name, kindText(argument)])), targets };
+  const { name, about, changes, login, minutes, secrets, args } = script.header;
+  return { script: name, version: versionOf(script), about, changes, login, minutes, secrets, arguments: Object.fromEntries(args.map((argument) => [argument.name, kindText(argument)])), targets };
 }

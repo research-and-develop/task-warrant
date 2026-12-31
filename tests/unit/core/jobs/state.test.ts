@@ -24,16 +24,22 @@ describe('the end of a job', () => {
   it('follows the table, for every end and every reason to stop', () => {
     for (const [name, ended, expected] of TABLE) {
       const reasons: readonly (StopReason | null)[] = [null, 'asked', 'late'];
-      const said = reasons.map((stop) => endOf(ended, stop)).map((state) => (state.status === 'failed' ? `failed ${state.code}` : state.status));
+      const said = reasons.map((stop) => endOf(ended, stop, false)).map((state) => (state.status === 'failed' ? `failed ${state.code}` : state.status));
       assert.deepEqual(said, expected, name);
     }
   });
 
   it('keeps what was printed, the exit code, and whether something may still run', () => {
-    assert.deepEqual(endOf(run('by_itself', { exitCode: 0 }), null), { status: 'succeeded', ...left, exit_code: 0 });
-    assert.deepEqual(endOf(run('by_itself', { exitCode: 0 }), 'asked'), { status: 'cancelled', ...left, exit_code: 0 });
-    assert.deepEqual(endOf(run('stopped', { isAllGone: false }), 'late'), { status: 'failed', code: 'timed_out', ...left, may_still_run: true });
-    assert.deepEqual(endOf({ ended: 'not_started', why: 'copy_damaged' }, null), { status: 'failed', code: 'copy_damaged', ...nothing });
+    assert.deepEqual(endOf(run('by_itself', { exitCode: 0 }), null, false), { status: 'succeeded', ...left, exit_code: 0 });
+    assert.deepEqual(endOf(run('by_itself', { exitCode: 0 }), 'asked', false), { status: 'cancelled', ...left, exit_code: 0 });
+    assert.deepEqual(endOf(run('stopped', { isAllGone: false }), 'late', false), { status: 'failed', code: 'timed_out', ...left, may_still_run: true });
+    assert.deepEqual(endOf({ ended: 'not_started', why: 'copy_damaged' }, null, false), { status: 'failed', code: 'copy_damaged', ...nothing });
+  });
+
+  it('of one that logs in says that something may still run on the server, unless it ended by itself', () => {
+    const said = (ended: ScriptRun, stop: StopReason | null) => endOf(ended, stop, true).may_still_run;
+    assert.deepEqual([said(run('by_itself', { exitCode: 1 }), null), said(run('stopped'), 'asked'), said(run('timed_out'), null), said(run('too_much_output'), null)], [false, true, true, true]);
+    assert.equal(said({ ended: 'not_started', why: 'no_login' }, 'asked'), false);
   });
 
   it('that nobody knows says that something may still run', () => {

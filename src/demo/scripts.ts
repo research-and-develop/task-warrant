@@ -6,7 +6,7 @@ import type { TrustedScript } from '../core/scripts/trusted.ts';
 
 const script = (letter: string, header: Pick<Header, 'name' | 'about'> & Partial<Header>): TrustedScript => ({
   checksum: letter.repeat(64),
-  header: { language: 'bash', changes: null, minutes: 1, secrets: [], args: [], files: [], ...header },
+  header: { language: 'bash', changes: null, login: null, minutes: 1, secrets: [], args: [], files: [], ...header },
 });
 
 /** By their names. tests/fixtures/v1/scripts holds real ones that say the same. */

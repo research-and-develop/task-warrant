@@ -17,6 +17,8 @@ guard({
     'src/runner/running.ts': 'reads what a script prints, and gives it back',
     'src/runner/run-folder.ts': 'writes the files of a run',
     'src/runner/own-ssh.ts': 'writes the settings of ssh for a run',
+    'src/runner/login.ts': 'writes the settings of ssh for a run that logs in, and reads what ssh can do',
+    'src/ssh/key-service.ts': 'writes the file that leads ssh to the key service on Windows',
     'src/cli/io.ts': 'the seam: escapes every line and writes it',
     'src/cli/terminal.ts': 'the seam for questions: only on a terminal, and it escapes every line too',
     'src/local/keep-bytes.ts': 'writes the sign-in and the trusted scripts, through a descriptor that it has just opened',

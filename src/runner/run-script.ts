@@ -4,9 +4,11 @@ import type { ArgumentValues } from '../core/scripts/arguments.ts';
 import { shortened } from '../core/scripts/output.ts';
 import type { ScriptRun } from '../core/scripts/ended.ts';
 import type { Script } from '../core/scripts/script.ts';
+import type { Login } from '../core/servers/login.ts';
 import { hide, type Secret } from '../kit/hide/index.ts';
 import type { Host, Start } from './host.ts';
-import { writeOwnSsh } from './own-ssh.ts';
+import { openLogin, type OpenLogin } from './login.ts';
+import { settingsOfHome, writeOwnSsh } from './own-ssh.ts';
 import { type Program, programFor } from './programs.ts';
 import { createRunFolder, removeOld, type RunFolder } from './run-folder.ts';
 import { type Ran, run } from './running.ts';
@@ -14,19 +16,23 @@ import { type Ran, run } from './running.ts';
 /** Port: the value of a secret for one target. Null: there is none. */
 export type SecretSource = (target: string, name: string) => string | null;
 
+/** Port: the way into a target. Null: there is none. */
+export type LoginSource = (target: string) => Login | null;
+
 export interface Order {
   /** The copy that was checked. */
   readonly script: Script;
   readonly target: string;
   /** Checked with `argumentsOf`. */
   readonly args: ArgumentValues;
+  readonly secretOf: SecretSource;
+  readonly loginTo: LoginSource;
 }
 
 export interface RunnerParts {
   /** Holds one folder for each run. */
   readonly base: string;
   readonly host: Host;
-  readonly secretOf: SecretSource;
   readonly limits: RunLimits;
 }
 
@@ -41,13 +47,15 @@ export interface RunLimits {
 export const RUN_LIMITS: RunLimits = { minuteMs: 60_000, maxBytes: 1024 * 1024, maxOutput: 24 * 1024, maxErrors: 8 * 1024 };
 
 /** Settles once nothing of it runs any more, or nothing more can be done about it. */
-export async function runScript({ script, target, args }: Order, { base, host, secretOf, limits }: RunnerParts, signal: AbortSignal): Promise<ScriptRun> {
+export async function runScript({ script, target, args, secretOf, loginTo }: Order, { base, host, limits }: RunnerParts, signal: AbortSignal): Promise<ScriptRun> {
   const { header } = script;
   const secrets = header.secrets.flatMap((name): Secret[] => {
     const value = secretOf(target, name);
     return value === null ? [] : [{ name, value }];
   });
   if (secrets.length !== header.secrets.length) return { ended: 'not_started', why: 'no_secret' };
+  const login = header.login === null ? null : loginTo(target);
+  if (header.login !== null && login === null) return { ended: 'not_started', why: 'no_login' };
   const found = programFor(header.language, host);
   if (found === null) return { ended: 'not_started', why: 'no_program' };
   await removeOld(base, host);
@@ -56,10 +64,14 @@ export async function runScript({ script, target, args }: Order, { base, host, s
   const late = AbortSignal.timeout(header.minutes * limits.minuteMs);
   let ran: Ran | null = null;
   let isRemoved = false;
+  let open: OpenLogin | null = null;
   try {
-    const start = startOf(folder, found, { target, args, secrets }, host);
+    open = login === null ? null : await openLogin(folder, target, login, found, host);
+    if (login !== null && open === null) return { ended: 'not_started', why: 'no_folder' };
+    const start = startOf(folder, found, { target, args, secrets, open }, host);
     ran = await run(start, host, AbortSignal.any([signal, late]), limits.maxBytes);
   } finally {
+    open?.close();
     isRemoved = await folder.remove();
   }
   if (ran === null) return { ended: 'not_started', why: 'no_stop' };
@@ -74,10 +86,10 @@ export async function runScript({ script, target, args }: Order, { base, host, s
   };
 }
 
-function startOf(folder: RunFolder, { program, path, find }: Program, { target, args, secrets }: { readonly target: string; readonly args: ArgumentValues; readonly secrets: readonly Secret[] }, host: Host): Start {
+function startOf(folder: RunFolder, { program, path, find }: Program, { target, args, secrets, open }: { readonly target: string; readonly args: ArgumentValues; readonly secrets: readonly Secret[]; readonly open: OpenLogin | null }, host: Host): Start {
   const isWindows = host.platform === 'win32';
   // The one of Git for Windows believes HOME.
-  if (!isWindows) writeOwnSsh(folder.programs, folder.home, find);
+  if (!isWindows) writeOwnSsh(folder.programs, open?.settings ?? settingsOfHome(folder.home), find);
   const env = environmentOf({
     target,
     args,
@@ -87,5 +99,5 @@ function startOf(folder: RunFolder, { program, path, find }: Program, { target, 
     temp: folder.temp,
     systemRoot: isWindows ? (host.env['SystemRoot'] ?? 'C:\\Windows') : null,
   });
-  return { program, file: folder.file, folder: folder.script, env, control: folder.control };
+  return { program, file: folder.file, folder: folder.script, env, control: folder.control, marked: isWindows ? (open?.keys ?? null) : null };
 }

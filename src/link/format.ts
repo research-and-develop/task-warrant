@@ -8,7 +8,7 @@ import { parseJson } from '../kit/json/index.ts';
 import { anything, integer, object, record, string } from '../kit/schema/index.ts';
 
 /** Goes up when an agent's call or its answer changes. */
-export const FORMAT = 2;
+export const FORMAT = 3;
 
 export const MAX_LINE_BYTES = 256 * 1024;
 /**

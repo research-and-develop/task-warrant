@@ -53,8 +53,10 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/page/browser': { layers: [], builtins: [] },
   // Starts the browser, and nothing else.
   'src/opener': { layers: [], builtins: ['node:child_process'] },
+  // The keys for servers, and what `ssh` is told. It opens the way to a key for one run, and starts no program.
+  'src/ssh': { layers: ['src/core'], builtins: ['node:crypto', 'node:fs', 'node:net'] },
   // Runs scripts. The only other place that can start a program. Who may run one was decided before.
-  'src/runner': { layers: ['src/core', 'src/kit'], builtins: ['node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:fs/promises', 'node:path', 'node:stream'] },
+  'src/runner': { layers: ['src/core', 'src/kit', 'src/ssh'], builtins: ['node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:fs/promises', 'node:path', 'node:stream'] },
   'src/cli': {
     layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files', 'src/runner'],
     builtins: ['node:crypto', 'node:fs', 'node:util'],
@@ -67,7 +69,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
     builtins: ['node:assert/strict', 'node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:http', 'node:net', 'node:os', 'node:path', 'node:stream', 'node:test'],
   },
   // What unit and integration tests share about the contracts, so it sees no code either.
-  'tests/lib': { layers: [], builtins: ['node:assert/strict', 'node:fs'] },
+  'tests/lib': { layers: [], builtins: ['node:assert/strict', 'node:crypto', 'node:fs', 'node:net'] },
 };
 
 /** The deepest folder with an entry; a new folder stands for itself, and has none. */

@@ -40,6 +40,7 @@ function factRows(it: Reviewed): readonly string[] {
     row('Time', mark(more?.isLonger, `at most ${counted(header.minutes, 'minute')}`)),
     row('Script', `${header.name}, ${titleOf(it)}`),
     row('For', header.about),
+    ...(header.login === null ? [] : [row('Logs in', mark(more?.login, 'to the server, over SSH. It may do there what that user may'))]),
     ...list('Gets secrets', header.secrets.length === 0 ? ['none'] : header.secrets.map((name) => mark(more?.secrets.includes(name), name))),
     row('Changes', header.changes === null ? 'nothing, it says' : mark(more !== null && more.changes !== null, `YES: ${header.changes}`)),
   ];

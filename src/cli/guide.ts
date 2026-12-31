@@ -19,6 +19,7 @@ const ABOUT_KEYS: Readonly<Record<(typeof KEYS)[number], string>> = {
   twarrant: 'the name: small letters, digits and "-". Always the first of these lines',
   about: `what it is for, at most ${LIMITS.text} characters`,
   changes: '"nothing" if it only reads, otherwise what it changes. Be honest: the user decides by this line',
+  login: '"ssh", if it works on the target itself. Then: ssh "$TWARRANT_TARGET" <command>',
   minutes: `how long it may take, 1 to ${LIMITS.minutes}. Left out: one minute. After that it is stopped`,
   secret: `a variable that will hold a secret of the target, such as DB_PASSWORD. Up to ${LIMITS.each} lines`,
   arg: `something to choose at each run. Up to ${LIMITS.each} lines, each of one of these kinds:`,

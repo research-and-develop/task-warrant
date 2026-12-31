@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 import { AuditProblem, openAuditLog } from '../audit/index.ts';
 import { systemClock } from '../cli/clock.ts';
 import type { CliProcess } from '../cli/command.ts';
 import type { CliIo } from '../cli/io.ts';
 import { waitingSide } from '../core/jobs/waiting.ts';
-import { createDemo } from '../demo/index.ts';
+import { createDemo, madeUpSecrets } from '../demo/index.ts';
 import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, runsIn, scriptStore } from '../local/index.ts';
 import { Catalogue } from '../scripts/index.ts';
 import { systemRuntime } from '../service/index.ts';
@@ -41,7 +43,7 @@ export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted
     const store = scriptStore(folder);
     // An unlock proves what the file of the sign-in says, and before one nothing runs.
     const scripts: Catalogue = new Catalogue(store, () => signIn.state.scripts);
-    const demo = create({ scripts: () => scripts.scripts(), runner: scriptRunner(scripts, runsIn(folder), runScript), runtime: systemRuntime, journal: log });
+    const demo = create({ scripts: () => scripts.scripts(), runner: scriptRunner(scripts, { secretOf: madeUpSecrets(randomUUID), loginTo: () => null }, runsIn(folder), runScript), runtime: systemRuntime, journal: log });
     const clock = { wall: () => Date.now(), elapsed: () => systemClock.now(), after: (ms: number, run: () => void) => systemClock.after(ms, run) };
     const signIn: SignIn = new SignIn({
       stored,
