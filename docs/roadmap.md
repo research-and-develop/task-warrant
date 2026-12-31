@@ -54,13 +54,13 @@ will change them.
 | 4 | [Sign-in on a page](plans/202612/plan-20261229-sign-in-page.md), complete | the same on `localhost`, with a passkey as another second factor |
 | 5 | [Notices](plans/202612/plan-20261230-notices.md), complete | `twarrant notices`: what the operator should hear of, from the audit log; the port for channels, with the terminal as its first adapter |
 
-**Phase 3.** The first two are complete, the third is a proposal. An audit ends the phase:
+**Phase 3.** The first two are complete, the third is being built. An audit ends the phase:
 
 | # | Plan for phase 3 | Delivers |
 | ---: | --- | --- |
 | 1 | [Trust a script](plans/202612/plan-20261231-trust-a-script.md), complete | a script says what it needs; `twarrant trust` shows it or what changed; every later change is noticed |
 | 2 | [Run a script](plans/202612/plan-20261231-run-a-script.md), complete | an environment with only what it needs, made-up secrets that don't show up in the output, limits, and a stop that reaches everything it started, on Windows too |
-| 3 | Agents run them | scripts in warrants, by level; the tools for agents; the demo's disk report as a script; a try with real clients |
+| 3 | [Agents run them](plans/202612/plan-20261231-agents-run-scripts.md), active | an unlock opens every trusted script; the tools for agents, with output and errors; `twarrant help scripts`, which teaches an agent to write one; a try with real clients |
 
 ## Kept in mind
 
