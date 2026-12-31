@@ -7,7 +7,8 @@ import { UsageProblem } from './options.ts';
 import { printCommandUsage } from './usage.ts';
 
 /** Reads the arguments of one command and runs it. `title` is how a person calls it, and starts every error. */
-export async function runCommand(title: string, command: CliCommand, args: string[], { io, stdio, script, terminal, browser }: CliProcess): Promise<ExitCode> {
+export async function runCommand(title: string, command: CliCommand, args: string[], host: CliProcess): Promise<ExitCode> {
+  const { io } = host;
   try {
     const options = { ...command.options, help: { type: 'boolean', short: 'h' } } as const;
     const { values, positionals, tokens } = parseArgs({ args, options, strict: true, allowPositionals: command.takes !== undefined, tokens: true });
@@ -22,7 +23,7 @@ export async function runCommand(title: string, command: CliCommand, args: strin
       printCommandUsage(io, title, command);
       return EXIT.ok;
     }
-    return await command.run({ io, stdio, script, terminal, browser, options: values, args: positionals });
+    return await command.run({ ...host, options: values, args: positionals });
   } catch (error) {
     if (isArgumentError(error) || error instanceof UsageProblem) {
       io.err(`${title}: ${error.message}`);

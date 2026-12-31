@@ -37,14 +37,15 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/sign-in` | `src/core`, `src/kit` | `node:crypto` | The [sign-in](#sign-in): password, codes, passkeys, and the sealed file as bytes. Knows no folder and no connection |
 | `src/page` | `src/core`, `src/kit` | `node:http`, `node:fs` | [The page](#the-page): the listener, its rules for requests, HTML and style. It is handed what to call, so it knows no sign-in and no service |
 | `src/page/browser` | nothing | none | The script of the page. It runs in the browser, with a `tsconfig` of its own, and is the only code that may use `fetch` |
-| `src/opener` | nothing | `node:child_process` | Starts the browser with our address. The only place that can start a program, so that no command can |
+| `src/opener` | nothing | `node:child_process` | Starts the browser with our address. It can start nothing else |
+| `src/runner` | `src/core`, `src/kit` | `node:child_process`, `node:crypto`, `node:events`, those for files, and `node:stream` for a type | [Runs a script](#how-a-script-runs), and ends all that it started. With `src/opener` the only place that can start a program. Is told what to run, and never decides whether |
 | `src/broker` | `src/core`, `src/kit` | none | The gate in front of the targets. Never sees a session |
 | `src/demo` | all of the above | none | Connects the service to synthetic targets. For the quick try it opens its own session, so it must have no way to anything real |
 | `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
 | `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
 | `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket but the page, and only on this machine |
-| `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
+| `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:crypto`, `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
 | `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/scripts`, `src/page`, `src/kit`, `src/demo`, `src/cli` | none | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
@@ -85,7 +86,7 @@ run code beside the credentials.
 it, its shape is a guess.
 
 `src/kit` holds what knows nothing about warrants: `json` (strict parsing),
-`schema` (checks and JSON Schema), `text` (safe terminal output), `diff` (what changed between two texts), `time` and `qr`. Others use a
+`schema` (checks and JSON Schema), `text` (safe terminal output), `diff` (what changed between two texts), `hide` (secrets in a text), `time` and `qr`. Others use a
 module only through its `index.ts`. They become packages of their own when a
 second project needs one. Guard: `layering`.
 
@@ -592,6 +593,30 @@ How a script says all that is the [contract](../contracts/v1/scripts.md). Behind
 - **What it may do stands right above the question,** because the beginning of a long script is out of sight there.
 - **Line ends of Windows count as ours.** Git for Windows makes them at a clone, and Bash on Linux fails on them.
 - **A sign-in file gets version 3, and the log version 4, with the first script that is trusted,** so whoever never trusted one can go back.
+
+### How a script runs
+
+What a script gets, and when it ends, is in the [contract](../contracts/v1/scripts.md#running). Behind it, since 2026-12-31:
+
+- **Ending everything takes the help of the system,** because a program that was started outlives the one that started it. On
+  Windows a helper in PowerShell puts itself and the script into a job object, which Windows ends with it. On Linux
+  everything carries a mark in its environment, and a guard beside the script ends all that has it.
+- **What Linux can't promise.** The guard has to find each process, and no more than that is possible without rights of its own. One that hides its
+  environment, as `ssh-agent` does, is told but not ended, because it may be the operator's. One that ends and starts itself again without a pause can be missed. A
+  namespace or a control group would hold them all, but not every computer lets a user make one. That is for phase 5.
+- **Both also watch the service,** so a script ends when the service is killed.
+- **Without them nothing starts.** The guard proves first that it can find a mark, and the helper that it is in its job. A computer that forbids
+  PowerShell to load code can't run scripts, and neither can macOS yet.
+- **The environment is made from nothing.** Windows puts the folders of the operator back when they are missing, so they are set to those of the run.
+- **Node gets an empty `package.json` beside the script,** or it would take its settings from a folder above.
+- **`HOME` alone doesn't keep `ssh` from the operator's keys on Linux:** it asks the system for the home. So other programs with the same names
+  stand before it and give it settings of this run. Git for Windows keeps logins in Windows, so it is told to use no store.
+- **Secrets are found in the text as a reader would understand it,** with the codes of JSON and of web addresses resolved, instead of guessing
+  how each program writes them.
+- **Secrets are hidden before the output is shortened,** or half of one could stay at the cut. Where a script was stopped,
+  the beginning of a secret at the very end is hidden too, from 8 characters on: with fewer, whoever chooses what is printed could
+  try letter after letter, and see which one is hidden.
+- **A folder that a killed service left behind** is removed by the next run.
 
 **What it can't do.** There is no guarantee that a secret never leaks:
 

@@ -7,7 +7,7 @@ trusted service checks every call and keeps the credentials. TypeScript 7, Node
 
 **Now:** `twarrantd` decides, runs jobs and keeps sessions over a synthetic environment. It
 starts locked. Agents reach it with `twarrant mcp --client <name>`, which serves an MCP
-client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`, `scripts`, `trust`, `untrust`,
+client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`, `scripts`, `trust`, `untrust`, `try`,
 `clients`, `password` and `second-factor`, and signs in there or on a page at `localhost`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
@@ -46,7 +46,7 @@ session? No need to read it again.
 
 ```
 contracts/v1/   public behaviour, independent of the implementation
-src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text, diff, time, qr
+src/kit/        reusable modules that know nothing about TaskWarrant: json, schema, text, diff, hide, time, qr
 src/core/       pure logic: operations/, jobs/, journal/, operator/, scripts/, policy/ (decide.ts is the only place that says yes)
 src/wire/       lines, outbox and pace: for both sides of a connection
 src/service/    sessions, plans, jobs; the operator's side and one side per client
@@ -55,7 +55,8 @@ src/audit/      the audit log on the disk: its writer and its reader
 src/notices/    what of the log a person should hear, and when; knows no channel
 src/sign-in/    password, codes, passkeys and the sealed file; no folder and no connection
 src/page/       the page at localhost: listener, rules for requests, HTML; browser/ runs in the browser
-src/opener/     starts the browser, and is the only place that can start a program
+src/opener/     starts the browser, and nothing else
+src/runner/     runs a script and ends all that it started; the only other place that can start a program
 src/broker/     the gate in front of the targets, and the port for adapters
 src/demo/       synthetic targets, and the one place that connects them to the service
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools

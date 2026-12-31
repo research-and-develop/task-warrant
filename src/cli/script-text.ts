@@ -4,6 +4,7 @@ import type { Problem } from '../core/scripts/script.ts';
 import { whatChanged } from '../core/scripts/what-changed.ts';
 import { type Change, changesBetween, partsOf } from '../kit/diff/index.ts';
 import { piecesOf, terminalSafe } from '../kit/text/index.ts';
+import { counted } from './count-text.ts';
 import type { Reviewed } from './reviewed.ts';
 import { localTime } from './time-text.ts';
 
@@ -36,6 +37,7 @@ function factRows(it: Reviewed): readonly string[] {
     row('File', place),
     row('Last changed', localTime(modified.toISOString())),
     ...list('Agents choose', header.args.map((argument) => mark(more?.args.includes(argument), argumentText(argument)))),
+    row('Time', mark(more?.isLonger, `at most ${counted(header.minutes, 'minute')}`)),
     row('Script', `${header.name}, ${titleOf(it)}`),
     row('For', header.about),
     ...list('Gets secrets', header.secrets.length === 0 ? ['none'] : header.secrets.map((name) => mark(more?.secrets.includes(name), name))),

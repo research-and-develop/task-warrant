@@ -38,6 +38,9 @@ export function createFolder(given?: string): DataFolder {
 /** The folder, or null when there is none, and so no service and no key. */
 export const findFolder = (given?: string): DataFolder | null => checked(wantedFolder(given));
 
+/** Holds one folder for each script that runs. */
+export const runsIn = (folder: DataFolder): string => path.join(folder.path, 'runs');
+
 function checked(wanted: string): DataFolder | null {
   try {
     const stats = statSync(wanted);

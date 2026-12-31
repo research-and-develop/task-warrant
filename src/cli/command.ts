@@ -1,5 +1,6 @@
 import type { ParseArgsOptionsConfig } from 'node:util';
 
+import type { Order, ScriptRun } from '../runner/index.ts';
 import type { ExitCode } from './exit-code.ts';
 import type { CliIo } from './io.ts';
 import type { Stdio } from './stdio.ts';
@@ -15,6 +16,10 @@ export interface CliProcess {
   terminal(): Terminal | null;
   /** Opens the page of the service in the browser. False: the person has to. */
   browser(address: string): Promise<boolean>;
+  /** Runs a trusted script with made-up secrets. `folder` holds one folder for each run. */
+  runScript(order: Order, folder: string, signal: AbortSignal): Promise<ScriptRun>;
+  /** For a command that asks nothing: from now on somebody who wants out aborts this. */
+  interrupted(): AbortSignal;
 }
 
 export interface CommandCall extends CliProcess {

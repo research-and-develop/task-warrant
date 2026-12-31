@@ -1,10 +1,11 @@
 # Scripts, contract v1
 
 The standard for every script that TaskWarrant is to run: it says in its first lines what it is and
-what it needs. The operator reads it once and trusts it. **Running one comes with the next version of this
-contract;** so far it can be written, checked and trusted. Any implementation must pass
-[`tests/fixtures/v1/scripts.json`](../../tests/fixtures/v1/scripts.json) and
-[`tests/integration/scripts.contract.test.ts`](../../tests/integration/scripts.contract.test.ts).
+what it needs. The operator reads it once and trusts it. So far the operator can
+[try](#running) one, with made-up secrets; agents get them later. Any implementation must pass
+[`tests/fixtures/v1/scripts.json`](../../tests/fixtures/v1/scripts.json),
+[`scripts.contract.test.ts`](../../tests/integration/scripts.contract.test.ts) and
+[`try.contract.test.ts`](../../tests/integration/try.contract.test.ts).
 
 In the fixture `script` holds the lines of a file, each with a line end after it; `is` is what `twarrant scripts --json` says of it, and `wrong`
 the lines of its `problems`.
@@ -16,6 +17,7 @@ the lines of its `problems`.
 # twarrant: disk-report
 # about: Which disks of a server are nearly full
 # changes: nothing
+# minutes: 5
 # secret: DB_PASSWORD
 # arg: limit number 1 100
 # arg: kind one-of data logs
@@ -35,6 +37,7 @@ before any other comment.
 | `twarrant` | once, first | the name: 1 to 64 of `a`–`z`, `0`–`9` and `-`, which is not at an end. The name of the file doesn't matter |
 | `about` | once | what it is for, up to 200 characters, with single spaces and no word over 60 |
 | `changes` | once | `nothing` if it only reads, otherwise what it changes, written like `about` |
+| `minutes` | at most once | how long it may take, 1 to 60. Without it, one minute |
 | `secret` | up to 20 | a variable of the environment, `A`–`Z`, `0`–`9` and `_`. It will hold the value for the target. Not one that a shell, a language or TaskWarrant uses itself, such as `PATH`, `BASH_ENV` or `ARG_X` |
 | `arg` | up to 20 | what an agent has to choose: a name of `a`–`z`, `0`–`9` and `-`, and one of the kinds below. It will be in `ARG_` and that name in capital letters, with `_` for `-` |
 | `file` | up to 20 | another file that it uses, by its path from the folder of the script, with `/`. Only below that folder, and no link |
@@ -71,7 +74,7 @@ changes nothing. An agent uses it to see whether its script is right.
 
 | `state` | Means | Fields |
 | --- | --- | --- |
-| `trusted` | exactly this one is trusted | `name`, `checksum`, `language`, `about`, `changes` (null: nothing), `secrets`, `arguments`, `files`; with a place `place`, without one `trusted`, the time |
+| `trusted` | exactly this one is trusted | `name`, `checksum`, `language`, `about`, `changes` (null: nothing), `minutes`, `secrets`, `arguments`, `files`; with a place `place`, without one `trusted`, the time |
 | `new` | none of this name is trusted | the same |
 | `changed` | another version is trusted | the same |
 | `unreadable` | it is trusted, and the copy of the service is gone or was changed | the same; without a place only `name`, `checksum`, `trusted` |
@@ -88,7 +91,7 @@ What is trusted is known from the folder of the service, which every program of 
 | `twarrant untrust <script>...` | takes trust away from all of these, after a sign-in | one of them isn't trusted; then nothing has changed |
 
 - **What is shown:** a new one whole; of a changed one the lines that changed, with some around them. Then, right above the
-  question, what it is for, which secrets it gets and what it changes, with `(NEW)` at what the trusted version didn't have. Long lines are
+  question, what it is for, how long it may take, which secrets it gets and what it changes, with `(NEW)` at what the trusted version didn't have. Long lines are
   broken, what can't be seen is shown as its code, and after every 400 rows it asks before it goes on.
 - **For each** Enter trusts it, `s` skips it, and Ctrl+C ends all of it. Wrong ones are named and left out.
 - **All or none:** what was accepted counts once the sign-in is done, for up to 50 scripts at a time. A service trusts up to 500.
@@ -99,3 +102,63 @@ What is trusted is known from the folder of the service, which every program of 
 - **If the list of trusted scripts is damaged,** none is trusted. `trust` says so and asks before it begins a new one.
 - **Setting up the sign-in anew** takes trust away from all.
 - The [audit log](audit.md) and the [notices](notices.md) tell of both commands.
+
+## Running
+
+`twarrant try <script> [<argument>=<value>...] [--target <name>]` runs a script that is trusted, with made-up
+secrets, so that the operator sees what an agent will get. It needs no service and no sign-in. What the
+script printed goes to stdout, its errors and what `twarrant` says to stderr. Without `--target` the target is called `example`.
+The exit code is 0 when that of the script is 0, 2 when an argument is wrong or missing, and otherwise 1.
+
+| A script gets | |
+| --- | --- |
+| our copy of it | the one that was trusted, with the files it names, in a new folder. It runs in that folder |
+| `TWARRANT_TARGET` | the name of the target |
+| `ARG_…` | every argument, in capital letters, with `_` for `-` |
+| its secrets | under the names in its first lines. If one is missing, it isn't started |
+| `HOME` and `TMPDIR` | empty folders of this run, on Windows also under the names that are usual there. They are deleted afterwards |
+| `PATH` | that of whoever started `twarrantd` or `twarrant try`, without entries that depend on the current folder. On Windows the programs of Git for Windows come first |
+
+- **Nothing else of the operator's environment,** so `ssh`, `git` or `docker` don't find their logins by themselves. For that `ssh`, `scp`
+  and `sftp` get settings of their own on Linux, and `git` gets no store of passwords. It isn't a wall: a script that names the operator's folder can read
+  it, one that calls `/usr/bin/ssh` by its path gets their keys, and a program of Windows can use what Windows itself keeps for the account.
+- **No input.** A script that asks a question gets the end of the input as its answer.
+- **UTF-8** for Bash, Python and Node. A Node script may be of either kind of module.
+- **An argument that is the name of a secret** or of another argument of the script is refused.
+
+**It ends** by itself, after its minutes, when it is stopped, when it has printed more than 1 MiB, or when whoever started it is
+gone. Then everything that it started ends as well, at once and also in the middle of a change. If
+something may still run, or the folder couldn't be removed, that is said.
+
+**What it printed** is passed on, with every secret replaced by its name, such as `[DB_PASSWORD]`: as it is, in Base64, as in a web address, as
+in JSON and as `bash -x` shows it. Of one with several lines, such as a key, each longer line counts too, and so do 8 characters or more of its beginning at the
+very end, where a script may have been cut off. A secret that was changed in any other way, or a shorter part, is
+not recognised. Then it is shortened to the beginning and the end: 48 KiB of the output and 16 KiB of the errors.
+
+What follows for whoever writes one:
+
+- **It must be able to run again after it was cut off anywhere.** Change one thing at a time, look first what is already done, and
+  write files under another name before they take the place of the old one.
+- **Nothing may go on after it:** no `docker run -d`, no scheduled task and no service of the system that does its work later. TaskWarrant can't end those. On Linux
+  also no `sudo` for something that stays, and no `ssh-agent` without `ssh-agent -k`.
+- **Only what belongs to the language** or stands in its `file` lines. Other packages are not part of what was trusted, and nothing
+  checks whether one is used.
+- **Print what helps to repair it.** The agent sees the errors too.
+
+```sh
+#!/usr/bin/env bash
+# twarrant: rotate-notes
+# about: Keep the notes of the last days, and pack the older ones
+# changes: packs old notes in /srv/notes
+# minutes: 5
+# arg: days number 1 30
+
+set -euo pipefail
+find /srv/notes -name '*.txt' -mtime "+$ARG_DAYS" -print | while IFS= read -r note; do
+  # Under another name first: a pack that was cut off is made again.
+  gzip -c "$note" > "$note.gz.new"
+  mv "$note.gz.new" "$note.gz"
+  rm "$note"
+  echo "packed $note"
+done
+```

@@ -51,11 +51,13 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/page': { layers: ['src/core', 'src/kit'], builtins: ['node:http', 'node:fs'] },
   // Runs in the browser: no module can be loaded there but this one.
   'src/page/browser': { layers: [], builtins: [] },
-  // The only place that can start another program, and it starts the browser.
+  // Starts the browser, and nothing else.
   'src/opener': { layers: [], builtins: ['node:child_process'] },
+  // Runs scripts. The only other place that can start a program. Who may run one was decided before.
+  'src/runner': { layers: ['src/core', 'src/kit'], builtins: ['node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:fs/promises', 'node:path', 'node:stream'] },
   'src/cli': {
-    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files'],
-    builtins: ['node:fs', 'node:util'],
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files', 'src/runner'],
+    builtins: ['node:crypto', 'node:fs', 'node:util'],
   },
   'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/demo', 'src/cli'], builtins: [] },
   // Runs any implementation from the outside, so it never sees the code under test.
@@ -136,6 +138,9 @@ guard({
     { path: 'src/cli/sample.ts', text: "import { SignIn } from '../sign-in/index.ts';" },
     { path: 'src/demo/sample.ts', text: "import { SignIn } from '../sign-in/index.ts';" },
     { path: 'src/audit/sample.ts', text: "import { findFolder } from '../local/index.ts';" },
+    { path: 'src/mcp/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
+    { path: 'src/link/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
+    { path: 'src/runner/sample.ts', text: "import { findFolder } from '../local/index.ts';" },
     { path: 'src/page/sample.ts', text: "import type { SignIn } from '../sign-in/index.ts';" },
     { path: 'src/page/browser/sample.ts', text: "import { HTML } from '../html.ts';" },
     { path: 'src/daemon/sample.ts', text: "import { openInBrowser } from '../opener/index.ts';" },

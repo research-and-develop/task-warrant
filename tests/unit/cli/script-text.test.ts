@@ -21,7 +21,7 @@ it('shows a new one whole, and what it may do right before the question', () => 
   assert.deepEqual(rows.slice(rows.indexOf('File lib/x.sh')), [
     'File lib/x.sh', '', '      1  echo x', '',
     'File           /scripts/a.sh', 'Last changed   2026-12-31 10:12', 'Agents choose  limit, a number from 1 to 100', '               kind, one of a, b',
-    'Script         disk-report, NEW', 'For            Which disks are nearly full', 'Gets secrets   DB_PASSWORD', 'Changes        nothing, it says',
+    'Time           at most 1 minute', 'Script         disk-report, NEW', 'For            Which disks are nearly full', 'Gets secrets   DB_PASSWORD', 'Changes        nothing, it says',
   ]);
 });
 

@@ -8,6 +8,8 @@ export interface WhatChanged {
   readonly changes: string | null;
   /** New ones, and those that allow something else now. */
   readonly args: readonly Argument[];
+  /** It may take longer. */
+  readonly isLonger: boolean;
 }
 
 export function whatChanged(before: Header, now: Header): WhatChanged {
@@ -15,6 +17,7 @@ export function whatChanged(before: Header, now: Header): WhatChanged {
     secrets: now.secrets.filter((name) => !before.secrets.includes(name)),
     changes: now.changes === before.changes ? null : now.changes,
     args: now.args.filter((argument) => !before.args.some((other) => isSame(other, argument))),
+    isLonger: now.minutes > before.minutes,
   };
 }
 

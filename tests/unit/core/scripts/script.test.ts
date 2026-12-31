@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 
 import { canonical, MAX_SCRIPT_BYTES, readScript, type ScriptFile } from '../../../../src/core/scripts/script.ts';
@@ -60,8 +61,16 @@ it('has a size that somebody can read, counted in bytes and over all files', () 
 it('a new version is told by what it can do now', () => {
   const header = (more: readonly string[], changes = 'nothing') => good(scriptText({ more, changes })).header;
   const before = header(['# secret: A', '# arg: n number 1 5', '# arg: s name']);
-  assert.deepEqual(whatChanged(before, before), { secrets: [], changes: null, args: [] });
+  assert.deepEqual(whatChanged(before, before), { secrets: [], changes: null, args: [], isLonger: false });
   const now = whatChanged(before, header(['# secret: A', '# secret: B', '# arg: n number 1 500', '# arg: s name'], 'restarts nginx'));
   assert.deepEqual([now.secrets, now.changes, now.args.map(({ name }) => name)], [['B'], 'restarts nginx', ['n']]);
   assert.equal(whatChanged(header([], 'restarts nginx'), header([])).changes, null, 'less is no warning');
+  assert.deepEqual([whatChanged(before, header(['# minutes: 5'])).isLonger, whatChanged(header(['# minutes: 5']), header(['# minutes: 4'])).isLonger], [true, false]);
+});
+
+it('the examples of the contract are right themselves', () => {
+  const contract = readFileSync(new URL('../../../../contracts/v1/scripts.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const examples = [...contract.matchAll(/^```sh\n([^]*?)^```$/gm)].map(([, text = '']) => text);
+  assert.equal(examples.length, 2);
+  for (const text of examples) assert.deepEqual(problems(text, text.includes('# file: lib/format.sh') ? [{ path: 'lib/format.sh', text: '' }] : []), [], text);
 });

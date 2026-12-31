@@ -20,6 +20,7 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
 | `twarrant scripts [file or folder]` | which [scripts](scripts.md#checking) are trusted, or how those in a folder stand |
 | `twarrant trust <file or folder>...`, `untrust <script>...` | after some questions, which [scripts](scripts.md#trusting) are trusted now, or no longer |
+| `twarrant try <script> [<argument>=<value>...]` | what a trusted script [prints](scripts.md#running), with made-up secrets |
 | `twarrant password`, `second-factor new`, `off`, `add <name>`, `remove <name>` | after some questions, that the [sign-in](service.md#the-sign-in) was changed |
 | `twarrant second-factor` | after some questions, which [factors](service.md#the-second-factor) there are |
 | `twarrant clients add <name>`, `remove <name>`, `list` | which agents have a [key](service.md#agents) |

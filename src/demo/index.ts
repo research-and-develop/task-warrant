@@ -10,6 +10,8 @@ import type { Allowance, Warrant } from '../core/policy/warrant.ts';
 import { createService, DEFAULT_LIMITS, type Journal, MemoryJournal, type OperatorSide, type Runtime, systemRuntime } from '../service/index.ts';
 import { demoDiskUsage } from './disk-usage.ts';
 
+export { madeUpSecrets } from './made-up-secrets.ts';
+
 const ENVIRONMENT = 'demo';
 /** The one client when nobody says otherwise. */
 export const DEMO_CLIENT = 'agent-01';

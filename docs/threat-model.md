@@ -96,7 +96,7 @@ TaskWarrant.
 
 ### By a script, or whoever can change one
 
-No script runs yet. What counts so far is which ones are trusted.
+No agent can run one yet. The operator can [try](../contracts/v1/scripts.md#running) those that are trusted, with made-up secrets.
 
 | Attack | Today | What is left |
 | --- | --- | --- |
@@ -107,7 +107,11 @@ No script runs yet. What counts so far is which ones are trusted.
 | Make a change look small, with a false version to compare with | **Stopped:** the service [refuses](../tests/unit/daemon/trust.test.ts) if another one counts | |
 | Hide something from the reader | **Stopped:** [long lines are broken, not cut](../tests/unit/cli/script-text.test.ts), empty ones are counted, what can't be seen is shown, long scripts [stop on the way](../tests/unit/daemon/trust.test.ts), and [line ends and encodings](../tests/unit/core/scripts/script.test.ts) that a language reads differently are refused | **Not stopped:** something harmful in plain sight. Your reading is the protection |
 | Reach files outside, by `..` or a link | **Stopped:** only [below its folder](../tests/unit/script-files/find.test.ts), and no links | |
-| Pass code, an option or a path as an argument | **Stopped:** a script can only allow numbers, words and names that [mean nothing to Bash](../tests/unit/core/scripts/header.test.ts) | A name can be that of a command, a variable or a computer nearby. A script that runs one, or sends something there, gives the agent that choice |
+| Pass code, an option or a path as an argument | **Stopped:** a script can only allow numbers, words and names that [mean nothing to Bash](../tests/unit/core/scripts/header.test.ts) | A name can be that of a command, a variable or a computer nearby. A script that runs one, or sends something there, gives the agent that choice. The names of its secrets and arguments are [refused](../tests/unit/core/scripts/running.test.ts) |
+| Go on in the background after a stop, or after the service was killed | **Stopped:** [everything that it started ends](../tests/unit/runner/run.test.ts), on Windows and Linux. Where that isn't possible, nothing starts | What another program starts for it: `docker run -d`, a scheduled task, a service of the system. On Linux also a process that makes its own session and empties its environment, one that starts itself again without a pause, and one of another account, as with `sudo`. One that hides its environment, such as `ssh-agent`, goes on, but [that is told](../tests/unit/runner/run.test.ts) |
+| Read a secret in what a script printed | **Stopped:** [hidden](../tests/unit/kit/hide/hide.test.ts) as it is, in Base64, JSON, web addresses and `bash -x`, before anything is shortened | A secret that was changed in another way, such as printed backwards |
+| Get at the logins of the operator through a script | It gets [none of their variables and an empty home](../tests/unit/runner/gets.test.ts) | A script that names their folder or `/usr/bin/ssh` can use them, and so can a program of Windows with what Windows keeps for the account. Your reading is the protection |
+| Fill the memory with output | **Stopped:** [at 1 MiB](../tests/unit/runner/run.test.ts) | Memory, processor and disk that it uses itself have no limit |
 
 ### By a web page
 

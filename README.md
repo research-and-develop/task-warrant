@@ -60,7 +60,7 @@ node dist/cli/index.js second-factor add laptop
 ```
 
 **Scripts of your agents.** TaskWarrant will run only scripts that you have read and trusted. That part is being
-built: today you can already write, check and trust them, and the next version runs them. A script says in its
+built: today you can write, check, trust and try them, with made-up secrets, and the next version lets agents run them. A script says in its
 first lines what it needs ([the standard](contracts/v1/scripts.md)):
 
 ```sh
@@ -73,6 +73,7 @@ first lines what it needs ([the standard](contracts/v1/scripts.md)):
 ```sh
 node dist/cli/index.js scripts <folder>
 node dist/cli/index.js trust <folder>
+node dist/cli/index.js try disk-report
 ```
 
 Now ask an agent for the disk usage of

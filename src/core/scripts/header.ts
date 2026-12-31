@@ -19,6 +19,8 @@ export interface Header {
   readonly secrets: readonly string[];
   readonly args: readonly Argument[];
   readonly files: readonly string[];
+  /** So long it may take. */
+  readonly minutes: number;
 }
 
 /** Safe to show: it names what is expected, never what was found. */
@@ -44,9 +46,10 @@ const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
 const WHOLE_NUMBER = /^(?:0|[1-9]\d{0,14})$/;
 
 /** Those that we set, those that a shell sets or reads itself, and those that decide what a program loads. */
-const OURS: ReadonlySet<string> = new Set(['PATH', 'PATHEXT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP', 'TMPDIR', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'LANG', 'PWD', 'OLDPWD', 'SHELL', 'SHLVL', 'IFS', 'ENV', 'CDPATH', 'GLOBIGNORE', 'PERL5OPT', 'PERL5LIB', 'PERL5DB', 'RUBYOPT', 'RUBYLIB', 'SHELLOPTS', 'UID', 'EUID', 'PPID', 'GROUPS', 'PS1', 'PS2', 'PS3', 'PS4', 'PROMPT_COMMAND', 'RANDOM', 'SRANDOM', 'SECONDS', 'EPOCHSECONDS', 'EPOCHREALTIME', 'LINENO', 'HOSTNAME', 'HOSTTYPE', 'MACHTYPE', 'OSTYPE', 'OPTIND', 'OPTARG', 'OPTERR', 'REPLY', 'DIRSTACK', 'FUNCNAME', 'PIPESTATUS', 'MAPFILE', 'HISTFILE', 'INPUTRC', 'POSIXLY_CORRECT', 'TERM', 'USER', 'USERNAME', 'LOGNAME']);
-const OUR_BEGINNINGS = ['ARG_', 'TWARRANT_', 'LC_', 'LD_', 'DYLD_', 'BASH', 'NODE_', 'PYTHON', 'MSYS', 'CYGWIN'];
+const OURS: ReadonlySet<string> = new Set(['PATH', 'PATHEXT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP', 'TMPDIR', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'LANG', 'PWD', 'OLDPWD', 'SHELL', 'SHLVL', 'IFS', 'ENV', 'CDPATH', 'GLOBIGNORE', 'PERL5OPT', 'PERL5LIB', 'PERL5DB', 'RUBYOPT', 'RUBYLIB', 'SHELLOPTS', 'UID', 'EUID', 'PPID', 'GROUPS', 'PS1', 'PS2', 'PS3', 'PS4', 'PROMPT_COMMAND', 'RANDOM', 'SRANDOM', 'SECONDS', 'EPOCHSECONDS', 'EPOCHREALTIME', 'LINENO', 'HOSTNAME', 'HOSTTYPE', 'MACHTYPE', 'OSTYPE', 'OPTIND', 'OPTARG', 'OPTERR', 'REPLY', 'DIRSTACK', 'FUNCNAME', 'PIPESTATUS', 'MAPFILE', 'HISTFILE', 'INPUTRC', 'POSIXLY_CORRECT', 'TERM', 'USER', 'USERNAME', 'USERDOMAIN', 'LOGNAME', 'LOGONSERVER', 'APPDATA', 'LOCALAPPDATA', 'PSMODULEPATH', 'PSEXECUTIONPOLICYPREFERENCE', 'GIT_TERMINAL_PROMPT', 'GIT_ASKPASS', 'GIT_SSH', 'GIT_SSH_COMMAND', 'GCM_INTERACTIVE', 'SSH_ASKPASS', 'SSH_AUTH_SOCK']);
+const OUR_BEGINNINGS = ['ARG_', 'TWARRANT_', 'LC_', 'LD_', 'DYLD_', 'BASH', 'NODE_', 'PYTHON', 'MSYS', 'CYGWIN', 'GIT_CONFIG'];
 
+const MAX_MINUTES = 60;
 const MAX_EACH = 20;
 const MAX_WORDS = 50;
 const MAX_TEXT = 200;
@@ -98,7 +101,7 @@ function commentsOf(lines: readonly string[]): readonly Said[] {
   return said;
 }
 
-const KEYS = 'one of twarrant, about, changes, secret, arg, file, as in "# about: What it is for". An empty line ends this part';
+const KEYS = 'one of twarrant, about, changes, minutes, secret, arg, file, as in "# about: What it is for". An empty line ends this part';
 
 class Reading {
   readonly mistakes: Mistake[] = [];
@@ -124,7 +127,7 @@ class Reading {
     const changes = this.#once.get('changes') ?? '';
     return {
       ok: true,
-      header: { language, name: this.#once.get('twarrant') ?? '', about: this.#once.get('about') ?? '', changes: changes === NOTHING ? null : changes, secrets: this.#secrets, args: this.#args, files: this.#files },
+      header: { language, name: this.#once.get('twarrant') ?? '', about: this.#once.get('about') ?? '', changes: changes === NOTHING ? null : changes, secrets: this.#secrets, args: this.#args, files: this.#files, minutes: Number(this.#once.get('minutes') ?? 1) },
     };
   }
 
@@ -137,6 +140,8 @@ class Reading {
         return this.#keep(key, value, isText(value), `what it is for, at most ${MAX_TEXT} characters, with single spaces`);
       case 'changes':
         return this.#keep(key, value.toLowerCase() === NOTHING ? NOTHING : value, isText(value), `"nothing", or what it changes, at most ${MAX_TEXT} characters, with single spaces`);
+      case 'minutes':
+        return this.#keep(key, value, WHOLE_NUMBER.test(value) && Number(value) >= 1 && Number(value) <= MAX_MINUTES, `how many minutes it may take, from 1 to ${MAX_MINUTES}`);
       case 'secret':
         return add(this.#secrets, value, isSecretName(value), 'a variable of capital letters, digits and "_", such as DB_PASSWORD, and none that a shell or TaskWarrant uses itself');
       case 'arg':

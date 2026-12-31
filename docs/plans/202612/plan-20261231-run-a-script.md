@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Run a script
-status: active
+status: complete
 created: 2026-12-31
 updated: 2026-12-31
 scope: [scripts, running, secrets, security]
@@ -97,33 +97,33 @@ the output; and any program under your account. The script itself was read and t
 
 ## Tasks
 
-- [ ] **1. Start and stop,** the riskiest part first
+- [x] **1. Start and stop,** the riskiest part first
   - Files: `src/runner/`, guard `layering` (the second place that may start a program)
   - Do: helper and guard as tried, Bash, `sh`, Python and Node found by their full path
   - Proof, on Windows and Linux: nothing goes on after its own end, a stop, a time limit, too much output or a killed service,
     with children in the background and in their own session; a helper that can't start runs nothing
-- [ ] **2. What a script gets:** environment and folder
+- [x] **2. What a script gets:** environment and folder
   - Files: `src/core/scripts/`, `src/runner/`
   - Proof: a script prints its whole environment, and only what is listed is there; no folder is left over, also after a
     killed service; a `package.json` above changes nothing; values with quotes, `$`, `%` and umlauts arrive unchanged
-- [ ] **3. Hide secrets, then shorten**
+- [x] **3. Hide secrets, then shorten**
   - Files: `src/kit/hide/`
   - Proof: random secrets at random places, in each form and at each cut, never appear; 1 MiB with 20 secrets takes
     less than a second
-- [ ] **4. Arguments and time:** check values against the first lines, and the line `minutes`
+- [x] **4. Arguments and time:** check values against the first lines, and the line `minutes`
   - Files: `src/core/scripts/header.ts`, `src/cli/script-text.ts`, `contracts/v1/scripts.md`, `tests/fixtures/v1/scripts.json`
   - Proof: fixtures; scripts that are trusted already stay trusted
-- [ ] **5. Where secrets come from:** a port, with made-up values as its first adapter
+- [x] **5. Where secrets come from:** a port, with made-up values as its first adapter
   - Files: `src/scripts/`, `src/demo/`
   - Do: asked for a target and a name. If one is missing, the script doesn't start
   - Proof: each run gets new values, and none is in a log, an error or a file
-- [ ] **6. `twarrant try <script> [--target <name>] [<argument>=<value>…]`**
+- [x] **6. `twarrant try <script> [--target <name>] [<argument>=<value>…]`**
   - Files: `src/cli/commands/try.ts`, `contracts/v1/cli.md`
   - Do: shows the output as an agent will get it. Ctrl+C stops everything
   - Proof: a real terminal, on both systems: good, failed, stopped, too long, not trusted, damaged
-- [ ] **Docs:** the standard gets a section on running, with an example that cleans up after itself; design; threat model with the table above; README
-- [ ] **Review by somebody who hasn't written it,** as in plan 1
-- [ ] **Roadmap review**
+- [x] **Docs:** the standard gets a section on running, with an example that cleans up after itself; design; threat model with the table above; README
+- [x] **Review by somebody who hasn't written it,** as in plan 1
+- [x] **Roadmap review**
 
 ## Not in this plan
 
@@ -134,6 +134,15 @@ the output; and any program under your account. The script itself was read and t
 - **Phase 5:** scripts under an account of their own
 - Limits for memory, processor and disk; PowerShell scripts; input: with the first case that needs them
 
+## Changes while building
+
+- **One guard does it all on Linux.** It was to help only when the service is gone. Now it ends everything in each case, and proves before the start that it can.
+- **Secrets are searched in the text as it reads after decoding.** A list of ways to write one was always missing some.
+- **At a cut the beginning of a secret is hidden from 8 characters on,** not from 4: otherwise an agent could have guessed one letter by letter, by what is hidden.
+- **Only names of secrets and arguments are refused as values,** not `HOME` and the like, which hold no secret.
+- **`ssh` on Linux and `git` on Windows needed more than an empty home** to keep to decision 2.
+- **The result says when its folder couldn't be removed.**
+
 ## Review notes
 
 - **Round 1, all angles:** killing the service left scripts running: hence the helper that watches and the guard. Windows
@@ -142,5 +151,11 @@ the output; and any program under your account. The script itself was read and t
 - **Round 2, over the changes:** a Node script took settings from a folder above. The name of a file isn't in its checksum, so
   the copy gets a name that we choose. A missing helper must stop the run, not the protection.
 - **Round 3:** nothing new.
-- **Not tried yet:** Python on both systems, a computer whose policy forbids the helper, and Linux with Node 26 (GitHub runs that).
+- **Round 4, over the finished code, by a reviewer who had not written it:** twelve findings. On Windows the stop held in every try. On Linux `ssh` found the
+  operator's keys, `ssh-agent` went on without a word, a process with an empty environment outlived a killed service, and after a stop
+  the limit for output was gone. Three ways to write a secret in a web address were missed. Folders with `'` or `{a,b}` in their name broke Bash on
+  Windows. Some names were not reserved, and a folder closed to writing stayed. All fixed, except for two that are limits
+  now: on Linux a process that starts itself again without a pause, and packages of Node from a folder above.
+- **Removed checks:** 50, one at a time; 40 were noticed, two make no difference, and the other eight have tests now.
+- **Not tried yet:** a computer whose policy forbids the helper, and MSYS2 instead of Git for Windows.
 - **Verdict:** ready; the owner confirmed the six decisions on 2026-12-31

@@ -18,10 +18,13 @@ export interface Typing {
 const WINDOWS = process.platform === 'win32';
 const PATIENCE_MS = 20_000;
 
+/** The programs of Git for Windows, which are those of Linux. */
+const gitPrograms = (): string => path.resolve(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '..', '..', '..', 'usr', 'bin');
+
 /** Git for Windows brings one. On Linux `script` is part of the system. */
 function terminalCommand(command: Command): Command {
   if (!WINDOWS) return ['script', '-qec', command.map((part) => `'${part.replaceAll("'", `'\\''`)}'`).join(' '), '/dev/null'];
-  const winpty = path.resolve(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '..', '..', '..', 'usr', 'bin', 'winpty.exe');
+  const winpty = path.join(gitPrograms(), 'winpty.exe');
   assert.ok(existsSync(winpty), `these tests need ${winpty}, which Git for Windows installs`);
   return [winpty, '-Xallow-non-tty', '-Xplain', ...command];
 }
@@ -34,7 +37,7 @@ export function inTerminal([executable, ...first]: Command, args: readonly strin
   const codeFile = path.join(folder, 'code');
   const [program, ...rest] = terminalCommand([process.execPath, path.join(import.meta.dirname, 'exit-code.ts'), codeFile, executable, ...first, ...args]);
   // No test opens the browser of whoever runs it.
-  const child = spawn(program, rest, { cwd: tmpdir(), env: { ...emptyEnvironment(), BROWSER: 'none', PATH: WINDOWS ? '' : '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const child = spawn(program, rest, { cwd: tmpdir(), env: { ...emptyEnvironment(), BROWSER: 'none', PATH: WINDOWS ? gitPrograms() : '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   let [raw, from] = ['', 0];
   const waiting = new Set<() => void>();
   for (const stream of [child.stdout, child.stderr]) {

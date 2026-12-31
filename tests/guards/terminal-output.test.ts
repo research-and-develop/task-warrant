@@ -13,6 +13,10 @@ guard({
   files: ['src/**/*.ts'],
   find: (file) => named(file, OUTPUT),
   except: {
+    'src/runner/on-linux.ts': 'reads what the guard of a script says',
+    'src/runner/running.ts': 'reads what a script prints, and gives it back',
+    'src/runner/run-folder.ts': 'writes the files of a run',
+    'src/runner/own-ssh.ts': 'writes the settings of ssh for a run',
     'src/cli/io.ts': 'the seam: escapes every line and writes it',
     'src/cli/terminal.ts': 'the seam for questions: only on a terminal, and it escapes every line too',
     'src/local/keep-bytes.ts': 'writes the sign-in and the trusted scripts, through a descriptor that it has just opened',

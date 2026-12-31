@@ -77,4 +77,4 @@ function searched(given: string): ReturnType<typeof findScripts> | string {
   }
 }
 
-const said = ({ language, about, changes, secrets, args, files }: Header): object => ({ language, about, changes, secrets, arguments: args, files });
+const said = ({ language, about, changes, minutes, secrets, args, files }: Header): object => ({ language, about, changes, minutes, secrets, arguments: args, files });
