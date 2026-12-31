@@ -7,6 +7,8 @@ import { notices } from './notices.ts';
 import { password } from './password.ts';
 import { scripts } from './scripts.ts';
 import { secondFactor } from './second-factor.ts';
+import { secrets } from './secrets.ts';
+import { servers } from './servers.ts';
 import { setup } from './setup.ts';
 import { status } from './status.ts';
 import { trust } from './trust.ts';
@@ -16,4 +18,4 @@ import { untrust } from './untrust.ts';
 import { version } from './version.ts';
 
 /** Every command, in the order `twarrant --help` lists them. */
-export const COMMANDS: readonly CliCommand[] = [setup, unlock, lock, status, notices, audit, scripts, trust, untrust, tryScript, clients, password, secondFactor, mcp, version];
+export const COMMANDS: readonly CliCommand[] = [setup, unlock, lock, status, notices, audit, servers, secrets, scripts, trust, untrust, tryScript, clients, password, secondFactor, mcp, version];

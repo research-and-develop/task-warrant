@@ -1,5 +1,6 @@
 /** The only place that asks a person something. A command that has nobody in front of it gets no terminal, and asks nothing. */
 import { terminalSafe } from '../kit/text/index.ts';
+import { systemClock } from './clock.ts';
 import { TypedLine } from './typed-line.ts';
 import { wrapped } from './wrapped.ts';
 
@@ -7,8 +8,12 @@ export interface Terminal {
   readonly rows: number;
   readonly columns: number;
   say(line: string): void;
+  /** In one piece, however long it is: a break would be copied too. */
+  exactly(line: string): void;
   /** What was typed, or null when somebody wants to stop. Anything typed before the question is dropped. Hidden is a `*` for each character. */
   ask(question: string, how?: 'hidden'): Promise<string | null>;
+  /** Whether more came after the last answer, as when several lines are pasted. Waits a moment for it. */
+  hadMore(): Promise<boolean>;
   /** Somebody wants out while nothing is asked: Ctrl+C, or the system ends this program. During a question that is its answer. */
   readonly interrupted: Promise<void>;
   /** Shows a picture, black on white in every theme: phones can't read all codes the other way round. The text is for its right side. */
@@ -29,6 +34,8 @@ const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const;
 const MAX_WIDTH = 100;
 
 const ASIDE = '\u{1b}[?1049h\u{1b}[2J\u{1b}[H';
+/** A terminal may hand over what is pasted in parts. */
+const PASTE_MS = 100;
 const CTRL_C = '\u{3}';
 const BACK = '\u{1b}[?1049l';
 /** Of the 256 colours, because a theme may change the first sixteen. */
@@ -44,6 +51,7 @@ class HostTerminal implements Terminal {
   #question: { readonly onText: (text: string) => void; readonly onEnd: () => void } | null = null;
   #isAside = false;
   #isGone = false;
+  #hadMore = false;
   readonly #interrupt = Promise.withResolvers<void>();
 
   constructor(host: Host) {
@@ -70,7 +78,17 @@ class HostTerminal implements Terminal {
     for (const row of wrapped(terminalSafe(line), Math.min(this.columns || 80, MAX_WIDTH))) this.#write(`${row}\n`);
   }
 
+  exactly(line: string): void {
+    this.#write(`${terminalSafe(line)}\n`);
+  }
+
+  async hadMore(): Promise<boolean> {
+    await new Promise<void>((resolve) => void systemClock.after(PASTE_MS, resolve));
+    return this.#hadMore;
+  }
+
   ask(question: string, how?: 'hidden'): Promise<string | null> {
+    this.#hadMore = false;
     if (this.#isGone) return Promise.resolve(null);
     const { promise, resolve } = Promise.withResolvers<string | null>();
     const line = new TypedLine();
@@ -96,6 +114,7 @@ class HostTerminal implements Terminal {
         if (typed === 'more') return;
         // How long a password is, should not stay in what can be scrolled back to, or copied.
         if (how === 'hidden') show('');
+        this.#hadMore = line.hasMore;
         finish(typed === 'done' ? line.text : null);
       },
     };
@@ -142,6 +161,8 @@ class HostTerminal implements Terminal {
     const text = this.#decoder.decode(bytes, { stream: true });
     if (this.#question !== null) this.#question.onText(text);
     else if (text.includes(CTRL_C)) this.#end();
+    // The second half of an end of line is nothing by itself.
+    else if (text !== '\n') this.#hadMore = true;
   };
 
   readonly #end = (): void => {

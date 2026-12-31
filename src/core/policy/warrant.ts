@@ -19,8 +19,12 @@ export interface Allowance {
   readonly scripts: 'all' | readonly string[];
   /** False: only those that say that they only read. */
   readonly mayChange: boolean;
-  readonly targets: readonly string[];
+  /** `all`: every server that there is, also one that is added later. */
+  readonly targets: 'all' | readonly string[];
 }
+
+/** Which scripts an unlock opens. */
+export type Choice = Pick<Allowance, 'scripts' | 'mayChange'>;
 
 export interface Grant {
   readonly warrant: Warrant;
@@ -34,6 +38,8 @@ export const currentGrants = (warrants: readonly Warrant[], client: string, envi
     .flatMap((warrant) => warrant.allows.map((allowance) => ({ warrant, allowance })));
 
 export const coversName = ({ scripts }: Allowance, name: string): boolean => scripts === 'all' || scripts.some((one) => one === name);
+
+export const coversTarget = ({ targets }: Allowance, name: string): boolean => targets === 'all' || targets.some((one) => one === name);
 
 export const coversChange = ({ mayChange }: Allowance, { changes }: Pick<Header, 'changes'>): boolean => changes === null || mayChange === true;
 

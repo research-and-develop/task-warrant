@@ -30,8 +30,10 @@ export interface Place {
   at(other: string): (...args: string[]) => Outcome;
   service(): ServiceProcess;
   readonly person: Person;
-  /** A service that serves, with a session for these agents. The first time, the sign-in is set up too, and `SCRIPTS` are trusted. */
+  /** A service that serves, with a session for these agents. The first time, the sign-in is set up too, `SCRIPTS` are trusted, and there is `web-01`. */
   openFor(...clients: string[]): Promise<ServiceProcess>;
+  /** What the contract of the jobs begins with: `db-01` too, and a secret for both. */
+  completes(): Promise<void>;
   agent(client: string): McpProcess;
 }
 
@@ -65,13 +67,19 @@ export function placeWithPage(t: Pick<TestContext, 'after'>, pagePort: string, .
     service: serve,
     async openFor(...agents) {
       const service = serve();
-      assert.match(await service.ready, /serving the demo/);
+      assert.match(await service.ready, /serving, locked/);
       if (person.secret === '') {
         await person.setsUp();
         await person.trusts(SCRIPTS, readdirSync(SCRIPTS).length);
+        // Only a name: the scripts run on this computer.
+        await person.adds('web-01');
       }
       await person.unlocks(...agents);
       return service;
+    },
+    async completes() {
+      await person.adds('db-01');
+      await person.gives('DB_PASSWORD', 'synthetic-password', 'web-01', 'db-01');
     },
     agent(client) {
       const agent = startMcp({ args: ['--client', client, '--data', folder] });
@@ -83,7 +91,7 @@ export function placeWithPage(t: Pick<TestContext, 'after'>, pagePort: string, .
 
 function startService(folder: string, pagePort: string): ServiceProcess {
   const [executable, ...first] = serviceUnderTest();
-  const child = spawn(executable, [...first, '--environment', 'demo', '--page-port', pagePort, '--data', folder], { cwd: tmpdir(), env: emptyEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, [...first, '--page-port', pagePort, '--data', folder], { cwd: tmpdir(), env: emptyEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   const { promise: ready, resolve } = Promise.withResolvers<string>();
   for (const stream of [child.stdout, child.stderr]) {

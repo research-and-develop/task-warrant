@@ -33,15 +33,17 @@ export class Sessions {
   readonly #recorder: Recorder;
   readonly #now: () => number;
   readonly #after: Runtime['after'];
+  readonly #onClosed: () => void;
   #stopTimer = (): void => {};
   readonly jobs: JobHistory;
   #open: WorkSession | null = null;
 
-  constructor(limits: Limits, recorder: Recorder, now: () => number, after: Runtime['after']) {
+  constructor(limits: Limits, recorder: Recorder, now: () => number, after: Runtime['after'], onClosed = (): void => {}) {
     this.#limits = limits;
     this.#recorder = recorder;
     this.#now = now;
     this.#after = after;
+    this.#onClosed = onClosed;
     this.jobs = new JobHistory(limits.history);
   }
 
@@ -91,6 +93,10 @@ export class Sessions {
     for (const job of this.jobs.unreturned) if (names.includes(job.facts.script)) job.stop();
   }
 
+  stopOn(target: string): void {
+    for (const job of this.jobs.unreturned) if (job.facts.target === target) job.stop();
+  }
+
   noteStop(): void {
     this.#recorder.note({ type: 'service-stopped' });
   }
@@ -118,6 +124,7 @@ export class Sessions {
     if (closing === null) return;
     this.#open = null;
     this.#stopTimer();
+    this.#onClosed();
     closing.stopAll();
     this.#recorder.note({ type: 'session-closed', why });
   }

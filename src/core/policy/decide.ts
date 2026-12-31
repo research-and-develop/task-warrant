@@ -6,10 +6,11 @@
 import type { Problem } from '../../kit/schema/index.ts';
 import { argumentsOf, type ArgumentValues } from '../scripts/arguments.ts';
 import type { TrustedScript } from '../scripts/trusted.ts';
+import type { Place } from '../servers/server.ts';
 import { earlierEnd, type End, endsBefore } from './end.ts';
 import { type Request, requestSchema } from './request.ts';
 import { isOpen, type Session } from './session.ts';
-import { coversChange, coversName, currentGrants, type Warrant } from './warrant.ts';
+import { coversChange, coversName, coversTarget, currentGrants, type Warrant } from './warrant.ts';
 
 /** What the service knows by itself. Nothing in here may come from the request. */
 export interface Context {
@@ -22,6 +23,8 @@ export interface Context {
   readonly warrants: readonly Warrant[];
   /** Those that are trusted now. */
   readonly scripts: readonly TrustedScript[];
+  /** Those that there are now. */
+  readonly places: readonly Pick<Place, 'name'>[];
 }
 
 /** All that the client may be told about a refusal. */
@@ -107,7 +110,8 @@ function decideByWarrant(request: Request, context: Context, sessionEnd: End): D
   const args = argumentsOf(script.header).parse(request.arguments, 'arguments');
   if (!args.ok) return refuse({ status: 'invalid', problems: args.problems }, 'malformed-arguments', request);
 
-  const [first, ...others] = covering.filter(({ allowance }) => allowance.targets.some((target) => target === request.target)).map(({ warrant }) => warrant);
+  const isThere = context.places.some(({ name }) => name === request.target);
+  const [first, ...others] = covering.filter(({ allowance }) => isThere && coversTarget(allowance, request.target)).map(({ warrant }) => warrant);
   if (first === undefined) return refuse({ status: 'denied' }, 'target-not-covered', request);
   const longest = others.reduce((best, warrant) => (endsBefore(best.end, warrant.end) ? warrant : best), first);
   return { allowed: true, permit: new Permit(context, script, request.target, args.value, longest, earlierEnd(longest.end, sessionEnd)) };

@@ -5,7 +5,7 @@ import type { TypeOf } from '../kit/schema/index.ts';
 import { deskInputs } from './desk-words.ts';
 import { FORMAT, greeting, request, withdrawal } from './format.ts';
 import { type Bytes, type BytesEvents, Lines } from './lines.ts';
-import type { LockAnswer, Summary } from './operator-answers.ts';
+import type { LockAnswer, ServersAnswer, Summary } from './operator-answers.ts';
 import type { Quota } from './quota.ts';
 
 type Call = (input: unknown, signal: AbortSignal) => Promise<object>;
@@ -21,10 +21,11 @@ export interface Caller {
   readonly quota: Quota;
 }
 
-/** What the operator can ask without a sign-in. Anything that gives something away is at the desk, and waits for one. */
+/** What the operator can ask without a sign-in. Anything else that gives something away is at the desk, and waits for one. */
 export interface OperatorCalls {
   summary(): Summary;
   lock(): Promise<LockAnswer>;
+  servers(): ServersAnswer;
 }
 
 /** An agent can reach these five calls and nothing else, because nothing else is in this list. */
@@ -42,6 +43,7 @@ export const serveOperator = (bytes: Bytes, caller: Caller, operator: OperatorCa
   new ServiceEnd(bytes, caller, false, new Map<string, Call>([
     ['summary', async () => operator.summary()],
     ['lock', () => operator.lock()],
+    ['servers', async () => operator.servers()],
     ...atDesk(desk),
   ]));
 
@@ -55,7 +57,7 @@ function atDesk(desk: OperatorDesk): readonly (readonly [string, Call])[] {
       return desk[name](asked.value);
     },
   ];
-  return [call('sign_in'), call('offer'), call('open'), call('set_up'), call('new_factor'), call('confirm_app'), call('confirm_recovery'), call('factor_off'), call('password'), call('page'), call('page_result'), call('passkey'), call('passkey_result'), call('factors'), call('remove_factor'), call('script'), call('trust'), call('untrust')];
+  return [call('sign_in'), call('offer'), call('open'), call('set_up'), call('new_factor'), call('confirm_app'), call('confirm_recovery'), call('factor_off'), call('password'), call('page'), call('page_result'), call('passkey'), call('passkey_result'), call('factors'), call('remove_factor'), call('script'), call('trust'), call('untrust'), call('server')];
 }
 
 /** Says why and closes. */

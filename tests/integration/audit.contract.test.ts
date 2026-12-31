@@ -48,7 +48,7 @@ describe('audit contract v1', { concurrency: 4 }, () => {
     // Until it has ended.
     await a('status', { job_id: jobId });
     const [byPlan] = lines(here, planId);
-    assert.deepEqual([byPlan?.['job_id'], byPlan?.['client'], byPlan?.['target'], byPlan?.['environment']], [jobId, 'a', 'web-01', 'demo']);
+    assert.deepEqual([byPlan?.['job_id'], byPlan?.['client'], byPlan?.['target'], byPlan?.['environment']], [jobId, 'a', 'web-01', 'main']);
     assert.deepEqual(lines(here, jobId), [byPlan]);
     assert.deepEqual(lines(here, '--unconfirmed').map((line) => [line['job_id'], line['status']]), [[slow['job_id'], 'no_end_recorded']]);
     const [refusal] = lines(here, '--client', 'b').filter(({ kind }) => kind === 'refusal');
@@ -56,7 +56,7 @@ describe('audit contract v1', { concurrency: 4 }, () => {
 
     assert.equal(here.twarrant('lock').exitCode, 0);
     const all = lines(here);
-    assert.deepEqual(all.map((line) => line['event'] ?? line['client']), ['service_started', 'sign_in_changed', 'scripts_changed', 'session_opened', 'a', 'b', 'b', 'session_closed']);
+    assert.deepEqual(all.map((line) => line['event'] ?? line['client']), ['service_started', 'sign_in_changed', 'scripts_changed', 'servers_changed', 'session_opened', 'a', 'b', 'b', 'session_closed']);
     for (const line of all) {
       const fields = Object.keys(line);
       assert.deepEqual(fields.slice(0, FIELDS[String(line['kind'])]?.length), FIELDS[String(line['kind'])]);
@@ -85,7 +85,7 @@ describe('audit contract v1', { concurrency: 4 }, () => {
     await here.openFor();
     const [job] = lines(here, planId);
     assert.deepEqual([job?.['status'], job?.['ended'], job?.['returned']], ['no_end_recorded', null, null]);
-    assert.deepEqual(lines(here).map((line) => line['event'] ?? line['kind']), ['service_started', 'sign_in_changed', 'scripts_changed', 'session_opened', 'job', 'service_started', 'session_opened']);
+    assert.deepEqual(lines(here).map((line) => line['event'] ?? line['kind']), ['service_started', 'sign_in_changed', 'scripts_changed', 'servers_changed', 'session_opened', 'job', 'service_started', 'session_opened']);
   });
 
   it('a damaged log stops the service and is left alone; moved away whole, it can still be read', async (t) => {

@@ -41,7 +41,10 @@ export const commandUnderTest = (): Command => fromSetting('TWARRANT_TEST_COMMAN
 export const serviceUnderTest = (): Command => fromSetting('TWARRANTD_TEST_COMMAND');
 
 /** Almost empty, so nothing local can help. Windows adds PATH by itself, and on Linux it is that of a plain system. */
-export const emptyEnvironment = (): NodeJS.ProcessEnv => (process.platform === 'win32' ? { SystemRoot: process.env['SystemRoot'] } : { PATH: '/usr/bin:/bin' });
+/** Not there, so nothing of whoever runs the tests is read, such as the servers that their `ssh` knows. */
+const NO_HOME = path.join(tmpdir(), 'tw-nobody');
+
+export const emptyEnvironment = (): NodeJS.ProcessEnv => (process.platform === 'win32' ? { SystemRoot: process.env['SystemRoot'], USERPROFILE: NO_HOME } : { PATH: '/usr/bin:/bin', HOME: NO_HOME });
 
 /** Runs it once, outside the repository and with an almost empty environment, so nothing local can help it. */
 export function runOnce([executable, ...first]: Command, args: readonly string[]): Outcome {

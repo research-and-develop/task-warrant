@@ -12,7 +12,7 @@ import type { Typing } from './lib/terminal.ts';
 async function setUp(t: TestContext, passkeys = {}): Promise<Place & { readonly tab: Tab }> {
   const all = placeWithPage(t, '0', 'claude');
   const [said, tab] = await Promise.all([all.service().ready, openTab(t)]);
-  assert.match(said, /serving the demo/);
+  assert.match(said, /serving, locked/);
   await Promise.all([all.person.setsUp(), tab.withPasskeys(passkeys)]);
   return { ...all, tab };
 }

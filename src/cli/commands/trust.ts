@@ -1,3 +1,4 @@
+import type { Answers } from '../../core/operator/desk.ts';
 import type { FarDesk } from '../../link/index.ts';
 import { findScripts, NoScripts } from '../../script-files/index.ts';
 import { terminalSafe } from '../../kit/text/index.ts';
@@ -6,6 +7,7 @@ import { counted } from '../count-text.ts';
 import { dataFolder, dataOption, UsageProblem } from '../options.ts';
 import { answerTo, LEFT, QUESTIONS, Stopped, stopped, tooOften, withPerson } from '../person.ts';
 import { type Reviewed, reviewed, trustedNow } from '../reviewed.ts';
+import { missingText } from '../missing-text.ts';
 import { problemText, scriptRows } from '../script-text.ts';
 import { mustBeReady, signIn } from '../signing-in.ts';
 import type { Terminal } from '../terminal.ts';
@@ -37,8 +39,8 @@ export const trust: CliCommand = {
       terminal.say('');
       terminal.say(`Sign in to trust ${names}.`);
       const { desk } = await signIn(session, 'trust');
-      const openFor = await handIn(desk, accepted, isAnew);
-      return `Trusted: ${names}. ${openFor.length === 0 ? 'No agent can run that yet: "twarrant unlock" opens it.' : `Open right now for ${openFor.join(', ')}.`}`;
+      const { open_for: openFor, missing } = await handIn(desk, accepted, isAnew);
+      return [`Trusted: ${names}. ${openFor.length === 0 ? 'No agent can run that yet: "twarrant unlock" opens it.' : `Open right now for ${openFor.join(', ')}.`}`, ...missingText(call, missing)];
     });
   },
 };
@@ -102,15 +104,15 @@ async function isYes(terminal: Terminal, question: string): Promise<boolean> {
   throw tooOften();
 }
 
-/** All of them, or none. Returns the agents that can run one of them at once. */
-async function handIn(desk: FarDesk, accepted: readonly Reviewed[], anew: boolean): Promise<readonly string[]> {
+/** All of them, or none. */
+async function handIn(desk: FarDesk, accepted: readonly Reviewed[], anew: boolean): Promise<Extract<Answers['trust'], { readonly status: 'done' }>> {
   for (const { script, was } of accepted) {
     const { status } = await desk.ask('script', { was: was?.checksum ?? null, text: script.text, files: script.files, anew });
     if (status !== 'taken') throw WHY[status] === undefined ? stopped(status) : new Stopped(`${script.header.name}: ${WHY[status]}. ${LEFT}`);
   }
   const trusted = await desk.ask('trust', {});
   if (trusted.status !== 'done') throw stopped(trusted.status);
-  return trusted.open_for;
+  return trusted;
 }
 
 const WHY: Readonly<Record<string, string>> = {

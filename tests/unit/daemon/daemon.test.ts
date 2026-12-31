@@ -16,13 +16,13 @@ import { ON_WINDOWS, until } from '../local/support.ts';
 import { agentOf, DISK, madeUp, nobody, openFor, setUp, SLOW, start, twarrant } from './support.ts';
 
 const NOT_SET_UP = /^sign-in {8}not set up\. Run: node '.*index\.js' setup --data /;
-const unused = { open: () => assert.fail('nobody opens'), stopScripts: () => assert.fail('nobody stops'), warrants: () => [], record: () => assert.fail('nobody records'), now: () => Date.now() };
+const unused = { open: () => assert.fail('nobody opens'), stopScripts: () => assert.fail('nobody stops'), stopOn: () => assert.fail(), warrants: () => [], record: () => assert.fail('nobody records'), now: () => Date.now() };
 
 describe('its life', () => {
   it('says that it serves and what comes next, then nothing, and locks and says so when it is told to stop', async (t) => {
     const folder = setUp('a', 'b');
     const { io, process, exitCode } = await start(t, folder);
-    assert.match(io.stdout.join('\n'), /serving the demo environment, locked\n[^]*no sign-in yet[^]*\n {3}node '.*index\.js' setup --data .*\n$/);
+    assert.match(io.stdout.join('\n'), /serving, locked\n[^]*no sign-in yet[^]*\n {3}node '.*index\.js' setup --data .*\n$/);
     const agent = agentOf(t, folder, 'a');
     const plan = await agent.plan(SLOW);
     assert.equal((await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' })).status, 'running');
@@ -88,8 +88,8 @@ describe('its life', () => {
     assert.match(io.stderr.join(), /operator\.key is damaged/);
   });
 
-  it('wants to be told the environment', async () => {
-    for (const args of [[], ['--environment', 'prod'], ['--environment', ''], ['demo'], ['--environment', 'demo', '--data', 'relative']]) {
+  it('refuses what it doesn\'t know', async () => {
+    for (const args of [['--environment', 'demo'], ['demo'], ['--data', 'relative'], ['--page-port', 'x']]) {
       const io = bufferIo();
       assert.equal(await runCommand('twarrantd', daemonCommand(() => assert.fail('it started')), args, printing(io)), 2, args.join(' '));
       assert.match(io.stderr.join(), /^twarrantd: /);
@@ -139,7 +139,7 @@ describe('the commands', () => {
     ensureOperatorKey(folder);
     const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', app: 'off', page: 'off', format: FORMAT + 1 }) as const;
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
-    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail }, {} as OperatorDesk));
+    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail, servers: assert.fail }, {} as OperatorDesk));
     t.after(() => listener.close());
     assert.match((await twarrant(folder, 'status')).out.join('\n'), /differ: restart/);
   });

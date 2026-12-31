@@ -1,6 +1,7 @@
 /** The commands that need a person, against `twarrantd` in this process. */
 import assert from 'node:assert/strict';
 
+import type { CliProcess } from '../../../src/cli/command.ts';
 import { main } from '../../../src/cli/main.ts';
 import type { DataFolder } from '../../../src/local/index.ts';
 import { appCode, stepAt } from '../../../src/sign-in/index.ts';
@@ -21,6 +22,8 @@ export class Operator {
   readonly folder: DataFolder;
   password = PASSWORD;
   secret = new Uint8Array() as Uint8Array;
+  /** For commands that run a script of their own. */
+  runScript: CliProcess['runScript'] | null = null;
   recovery: string[] = [];
 
   constructor(folder: DataFolder) {
@@ -30,8 +33,8 @@ export class Operator {
   async runs(args: readonly string[], script: Script, size?: { readonly rows: number; readonly columns: number }) {
     const person = scriptedPerson(script, size);
     const io = bufferIo();
-    const exitCode = await main([...args, '--data', this.folder.path], { ...printing(io), terminal: person.open });
-    assert.deepEqual(person.state, { isOpen: false, isAside: false }, 'the terminal is given back');
+    const exitCode = await main([...args, '--data', this.folder.path], { ...printing(io), ...(this.runScript === null ? {} : { runScript: this.runScript }), terminal: person.open });
+    assert.deepEqual(person.state, { isOpen: false, isAside: false, hadMore: false }, 'the terminal is given back');
     return { exitCode, out: io.stdout.join('\n'), err: io.stderr.join('\n'), seen: person.seen.join('\n'), left: person.left.length };
   }
 

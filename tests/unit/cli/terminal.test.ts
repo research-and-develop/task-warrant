@@ -106,3 +106,22 @@ it('Ctrl+C and the end of the program are heard while nothing is asked, and duri
     assert.equal(await waiting.ask('B: '), null, act);
   }
 });
+
+it('says whether more came after the answer, as when several lines are pasted', async () => {
+  const { streams, types } = host();
+  const terminal = openTerminal(streams) ?? assert.fail('no terminal');
+  const asked = async (...chunks: string[]) => {
+    const answer = terminal.ask('Secret: ', 'hidden');
+    for (const chunk of chunks) types(chunk);
+    assert.equal(await answer, 'one');
+    return terminal.hadMore();
+  };
+  assert.deepEqual([await asked('one\r\n'), await asked('one\r', '\n'), await asked('one\ntwo\n'), await asked('one\r\n', 'two'), await asked('one\r')], [false, false, true, true, false]);
+});
+
+it('a line to be copied stays in one piece, and nothing in it moves the cursor', () => {
+  const { log, streams } = host();
+  const terminal = openTerminal(streams) ?? assert.fail('no terminal');
+  terminal.exactly(`   ${'x '.repeat(100)}\u{1b}[2J`);
+  assert.equal(log.at(-1), `   ${'x '.repeat(100)}\\u{1b}[2J\n`);
+});

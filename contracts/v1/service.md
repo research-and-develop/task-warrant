@@ -11,16 +11,15 @@ into a real terminal, and
 
 ## Running it
 
-`twarrantd --environment demo [--page-port <port>|none] [--data <folder>]` serves until Ctrl+C, a polite kill or
-the end of its terminal. Then it locks, waits for the jobs, and exits with code 0. `demo`
-is the only environment so far, and it must be named. The [exit codes](cli.md#exit-codes)
+`twarrantd [--page-port <port>|none] [--data <folder>]` serves until Ctrl+C, a polite kill or
+the end of its terminal. Then it locks, waits for the jobs, and exits with code 0. The [exit codes](cli.md#exit-codes)
 and rules for [output](cli.md#output) are those of `twarrant`.
 
 - **One service per folder.** A second one exits with 1 and changes nothing. After a
   crash or a kill it can simply be started again.
 - **It starts locked** and stays so until somebody [unlocks](#unlocking) it.
-- **Only the [audit log](audit.md), the [sign-in](#the-sign-in) and the [trusted scripts](scripts.md) survive a restart:** plans,
-  jobs and the session are gone.
+- **What survives a restart:** the [audit log](audit.md), the [sign-in](#the-sign-in), the [servers](#servers) with their secrets, and the
+  [trusted scripts](scripts.md). Plans, jobs and the session are gone.
 - **The [page](#the-page)** is at `http://localhost:27613` as long as the service runs, in WSL at
   27614. `--page-port` takes another port from 1024 on, `0` any free one, `none` no page. If it
   can't have the port, the service runs without a page and says why.
@@ -79,7 +78,7 @@ changed. While the service is at work it ends them too, and `twarrant status` sa
 | `twarrant second-factor off` | from then on the password is enough, and `twarrant status` says so. No passkeys, no codes |
 
 - **Password:** 15 to 256 characters, no other rule. Different ways to type the same
-  character are the same. Nobody can recover it.
+  character are the same. **Nobody can recover it, and without it the [secrets of the servers](#secrets) are lost too.** Keep the originals elsewhere.
 - **Code:** of an app that knows RFC 6238 with SHA-1, 6 digits and 30 seconds. The code before
   and the one after count too. Each works once, and then none before it.
 - **Recovery code:** works once instead of a code, never instead of the password. Small
@@ -89,12 +88,12 @@ changed. While the service is at work it ends them too, and `twarrant status` sa
   codes with the right password cause a pause for codes of the app: a minute, and twice as
   long after each further one, up to a day. Recovery codes and passkeys still work. Wrong
   passwords and wrong passkeys cause no pause. The next sign-in tells how many there were.
-- **A change locks,** except that of the [trusted scripts](scripts.md#trusting). It counts once its last question is answered; before that,
+- **A change locks,** except that of the [trusted scripts](scripts.md#trusting), the [servers](#servers) and their secrets. It counts once its last question is answered; before that,
   everything is as it was. What can't be recorded or written down doesn't happen.
 - **At most one is signed in,** for two minutes to unlock and ten for a change. A newer
   sign-in ends it, and so does a lock.
 - **Starting over:** stop the service, delete the file `sign-in` in its folder, start it, and run
-  `twarrant setup`. So can every program that runs under the same account.
+  `twarrant setup`. That begins without servers and secrets. So can every program that runs under the same account.
 
 ### The second factor
 
@@ -115,13 +114,13 @@ Where the service has a page, Enter alone at `Password:` leaves the sign-in to i
 shows a link and two words, opens the link in the browser, and waits.
 
 1. For an unlock the page shows the same two words. Others mean that somebody else began that
-   sign-in: close it. **For a change of the password or the second factor, and to
+   sign-in: close it. **For a change of the password or the second factor, for [servers](#servers) and their secrets, and to
    [trust scripts](scripts.md#trusting), you type the words there,** and the page doesn't show them. Wrong ones count as no attempt, and nothing else is looked at. The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
 2. The password goes there, with a code or a passkey. After three wrong answers it is over.
 3. The terminal that began it goes on as after a sign-in of its own. **The page itself opens and
    changes nothing:** what happens is shown and confirmed in that terminal. So a page that another
    program began for an unlock signs in that program, and it can then open sessions. It can't change
-   the password or the second factor, or trust a script: that needs words that your terminal doesn't show.
+   the password, the second factor or a server, or trust a script: that needs words that your terminal doesn't show.
 
 - **One attempt at a time.** A newer one ends it, and so do two minutes, a lock, and the end of the
   command. Adding a passkey may take ten minutes more.
@@ -142,7 +141,7 @@ exactly that when Enter is pressed.
   again. One unlock is for at most 100 agents.
 - **An agent that no unlock was for yet** is marked as new. Without its name or `--all` it
   stays closed. A key that is made later gets nothing.
-- **Which scripts:** every [trusted one](scripts.md#trusting), on every target. A script that is trusted later is open as well, and a new version
+- **Which scripts:** every [trusted one](scripts.md#trusting), on every [server](#servers) that has all it needs. A server or a secret that is added later counts at once. A script that is trusted later is open as well, and a new version
   counts at once, without another unlock. The offer says how many there are, and names those that can change something, up to twenty.
 - **Less than that,** for this unlock only. The next one without them opens everything again:
   - `--read-only`: only scripts that say that they change nothing. One whose new version begins to change something is closed from then on.
@@ -152,4 +151,44 @@ exactly that when Enter is pressed.
 - **Before the offer** it says when the last unlock was and with which factor, and how many
   [notices](notices.md) came since. An unlock that was somebody else's is seen there.
 - **An open session is replaced,** and its jobs are stopped. How many is said before.
-- **The targets** are `web-01` and `db-01`, [names only](jobs.md#demo-environment) so far.
+- **It says what is missing:** secrets that a script wants and that no server has, with the command for each.
+
+## Servers
+
+A server is a place where scripts can work. TaskWarrant keeps its address, a login of its own and its [secrets](#secrets), encrypted. They can be read only between an unlock and the next lock or the end of the session.
+
+| Command | Does |
+| --- | --- |
+| `twarrant servers` | lists them, with the names of their secrets. No sign-in, but exit code 1 while locked. `--json` prints one object per line: `name`, `login` (null, or `user`, `address`, `port`, `identity`, `is_old`) and `secrets`, their names |
+| `twarrant servers add <name> [<user>@<address>[:<port>]] [--new-user]` | adds one. Without an address it is only a name, for scripts that work on this computer or with a service on the internet |
+| `twarrant servers change <name> [<user>@<address>[:<port>]]` | another address or user, or a new identity after the server was installed again. Its key and its secrets stay |
+| `twarrant servers check <name>` | tries the login |
+| `twarrant servers remove <name>` | forgets it and its secrets, stops what runs there, and shows the line to take off the server |
+
+A name has 1 to 63 small letters, digits, `.` and `-`. An IPv6 address stands in brackets. There can be 200 servers, and the same one can be there twice, with
+different users.
+
+- **First a look, then the sign-in.** `add` and `change` ask the server who it is, and log in nowhere. They show its identity as
+  `ssh-keygen -l` does, and whether the `ssh` of the operator has the same one on record. If that has **another** one, Enter isn't enough:
+  `yes` has to be typed. What was confirmed is the only server that is ever talked to under that name.
+- **Each server gets a key of its own,** made by TaskWarrant. The command shows the line for `~/.ssh/authorized_keys`, ready to be pasted, and tries the login
+  until it works. The private half never leaves the service, and no key of the operator is used.
+- **`--new-user`** shows a block instead, to be pasted once by somebody with `sudo`. It makes that user without a password, with this key and with all
+  rights of `sudo`. Pasted twice, it changes nothing. For servers with `useradd`, such as Debian, Ubuntu and Fedora.
+- **The key exchange has to be hybrid,** classical and post-quantum, which OpenSSH can do from 8.9 on. An older server can be added after a
+  warning. It is marked `OLD ENCRYPTION`, and the first `check` after its upgrade ends the exception by itself.
+- **Exit code 1** when the login was not proved. The server is kept all the same, and `check` tries it again.
+- **It counts at once** when a session is open. None of these locks.
+- **If the file with the servers is damaged or gone,** nothing opens, and `unlock` says so. `servers add` asks before it begins a new one.
+
+### Secrets
+
+| Command | Does |
+| --- | --- |
+| `twarrant secrets set <NAME> <server>...` | asks for the value, hidden, and keeps it for all these servers |
+| `twarrant secrets remove <NAME> <server>...` | forgets it on all of them |
+
+- **The name** is what a script writes in its [`secret` line](scripts.md#the-first-lines). A script gets the value of the server it runs on.
+- **The value** is one line of 8 to 4,096 characters. A shorter one can't be hidden reliably in what a script prints. Of several pasted lines nothing is taken.
+- **It is never shown again,** by no command, in no log and in no error. A server can have 20.
+- **All or none:** when one of the servers doesn't exist, nothing changes, and the exit code is 1.

@@ -1,5 +1,5 @@
 /** What a person types into one question, key by key, while the terminal itself shows nothing. */
-const MAX = 1_024;
+const MAX = 8_192;
 const ESC = '\u{1b}';
 
 /** `stop`: Ctrl+C or Ctrl+D. */
@@ -9,6 +9,7 @@ export class TypedLine {
   #characters: string[] = [];
   /** What came of a key that sends several characters, such as an arrow, from its ESC on. */
   #sequence: string | null = null;
+  #hasMore = false;
 
   get text(): string {
     return this.#characters.join('');
@@ -19,11 +20,21 @@ export class TypedLine {
     return this.#characters.length;
   }
 
+  /** Whether something came after the end of the line, as when several lines are pasted. */
+  get hasMore(): boolean {
+    return this.#hasMore;
+  }
+
   /** One chunk as the terminal sends it. What follows the end of the line is dropped: it was typed before the next question. */
   push(chunk: string): Typed {
+    let at = 0;
     for (const character of chunk) {
+      at += character.length;
       const typed = this.#sequence === null ? this.#key(character) : this.#inSequence(this.#sequence + character);
-      if (typed !== 'more') return typed;
+      if (typed !== 'more') {
+        this.#hasMore = !/^\n?$/.test(chunk.slice(at));
+        return typed;
+      }
     }
     // The key ESC alone. The keys that send more send it at once.
     if (this.#sequence === ESC) this.#sequence = null;

@@ -1,6 +1,6 @@
 /** The one folder a service has: keys, its lock and, on Linux, its socket. Two folders are two services. */
 import { mkdirSync, realpathSync, type Stats, statSync } from 'node:fs';
-import { hostname, platform, release, userInfo } from 'node:os';
+import { homedir, hostname, platform, release, userInfo } from 'node:os';
 import path from 'node:path';
 
 import { codeOf, LocalProblem } from './problem.ts';
@@ -40,6 +40,9 @@ export const findFolder = (given?: string): DataFolder | null => checked(wantedF
 
 /** Holds one folder for each script that runs. */
 export const runsIn = (folder: DataFolder): string => path.join(folder.path, 'runs');
+
+/** Which servers the person's own `ssh` knows. Unlike ours, that program believes the environment. */
+export const ownKnownHosts = (): string => path.join(homedir(), '.ssh', 'known_hosts');
 
 function checked(wanted: string): DataFolder | null {
   try {

@@ -30,7 +30,7 @@ it('are read as they are, and a service brings them to its own version with all 
     const job = lines.at(-1);
     assert.deepEqual(job?.kind === 'job' && [job.checksum, job.exit_code], ['a'.repeat(64), 3]);
     const database = new DatabaseSync(file, { readOnly: true });
-    assert.equal(database.prepare('PRAGMA user_version').get()?.['user_version'], 5);
+    assert.equal(database.prepare('PRAGMA user_version').get()?.['user_version'], 6);
     database.close();
   }
 });

@@ -5,6 +5,10 @@ import { readScript, type Script } from '../core/scripts/script.ts';
 import type { ScriptStore } from '../local/index.ts';
 import { checksumOf, MAX_SCRIPTS, neededBy, prepare, type Trusted, trustedIn } from '../scripts/index.ts';
 import type { Changed, Grant, SignIn } from '../sign-in/index.ts';
+import { placesIn } from '../vault/index.ts';
+import type { DeskParts } from './desk.ts';
+import { missingIn, openFor } from './offer.ts';
+import { contentIn } from './server-desk.ts';
 
 export interface ScriptDeskParts {
   readonly signIn: SignIn;
@@ -12,6 +16,8 @@ export interface ScriptDeskParts {
   now(): number;
   /** False: it could not be written down. */
   record(event: JournalEvent): boolean;
+  /** Secrets that one of these wants and no server has. */
+  missing(scripts: readonly Script[]): readonly string[];
   /** The agents that can run one of these now. */
   openFor(names: readonly string[]): readonly string[];
   /** Ends every job that runs one of these. */
@@ -53,9 +59,11 @@ export class ScriptDesk {
     if (all === null) return { status: 'over' };
     const added = [...this.#taken.values()];
     if (added.length === 0) return { status: 'nothing' };
+    // Asked now, because the sign-in is used up by the change.
+    const missing = this.#parts.missing(added);
     const entries = added.map((script) => ({ name: script.header.name, checksum: checksumOf(script), since: this.#parts.now() }));
     const status = await this.#change('trusted', entries, [...all.filter(({ name }) => !this.#taken.has(name)), ...entries], added);
-    return status === 'done' ? { status, open_for: this.#parts.openFor(entries.map(({ name }) => name)) } : { status };
+    return status === 'done' ? { status, open_for: this.#parts.openFor(entries.map(({ name }) => name)), missing } : { status };
   }
 
   async untrust({ names }: Asked['untrust']): Promise<Answers['untrust']> {
@@ -100,6 +108,16 @@ export class ScriptDesk {
     return [...this.#taken.keys()].filter((name) => !all.some((one) => one.name === name)).length;
   }
 }
+
+export const scriptDeskFor = ({ signIn, scripts: store, environment, vaultStore }: DeskParts, grant: Grant): ScriptDesk => {
+  const { operator } = environment;
+  return new ScriptDesk({
+    ...{ signIn, store, now: () => operator.now(), record: (event) => operator.record(event) },
+    missing: (scripts) => missingIn(scripts, placesIn(contentIn(vaultStore, signIn.contentFor(grant)?.vault ?? null) ?? [])),
+    openFor: (names) => openFor(operator.warrants(), environment.scripts(), names),
+    stop: (names) => void operator.stopScripts(names),
+  }, grant);
+};
 
 /** At the start: what a crash left half done. A sign-in that was made anew, or put back, trusts what is in it and nothing else. */
 export async function tidy(store: ScriptStore, { is, scripts }: SignIn['state']): Promise<void> {

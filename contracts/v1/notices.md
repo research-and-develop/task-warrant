@@ -38,6 +38,7 @@ fields may come.
 | `session_closed` | no | `why`: `locked` or `ended` |
 | `sign_in_changed` | yes | `what`, as in the log |
 | `scripts_changed` | yes | `what`, as in the log; `scripts`, their names |
+| `servers_changed` | yes | `what`, `servers` and `secret`, as in the log |
 | `sign_in_failed` | with the right password | `reason`, `count`, `first` |
 | `service_killed` | yes | nothing. `at` is when it started again |
 | `entries_lost` | yes | `count`, `first` |

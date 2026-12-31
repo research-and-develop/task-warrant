@@ -3,29 +3,16 @@ import { readCode } from './codes.ts';
 import { withoutFactor, withPasskey } from './factors.ts';
 import { judge, type Proof } from './judge.ts';
 import { NewFactor } from './new-factor.ts';
-import { type Attempt, type Changed, type Grant, LASTS, type SignInParts } from './parts.ts';
+import { type Attempt, type Changed, type Current, type Grant, LASTS, type SignInParts } from './parts.ts';
 import { HARD, type HardSettings, isGoodPassword, keyOf, newSalt } from './password.ts';
 import { bytesOf, type Content, countsOf, fileOf, NONE_WRONG, openPart, type Passkey, seal, type SealedFile, type State, stateOf, unseal } from './sealed-file.ts';
 import { waitUntil } from './timed.ts';
 import { Turns } from './turns.ts';
 import { Wrongs } from './wrongs.ts';
 
-interface Current {
-  readonly grant: Grant;
-  /** By the time that passes, and by the clock: on Linux the first stands still while a laptop sleeps. */
-  readonly until: { readonly elapsed: number; readonly wall: number };
-  /** Stops the timer that forgets all this. */
-  forget(): void;
-  /** Null while there is no sign-in yet. */
-  readonly key: Uint8Array | null;
-  readonly content: Content;
-  readonly password: string;
-  factor: NewFactor | null;
-}
-
 /** Every wrong answer comes after the same time, whatever was wrong. */
 const WRONG_MS = 1_000;
-const NOBODY: Content = { secret: null, recovery: [], last_step: 0, agents: [], known: [], passkeys: [], scripts: null };
+const NOBODY: Content = { secret: null, recovery: [], last_step: 0, agents: [], known: [], passkeys: [], scripts: null, vault: null };
 
 /** Password and second factor. At most one person is signed in, and one attempt is looked at at a time. */
 export class SignIn {
@@ -158,6 +145,12 @@ export class SignIn {
   async trust(grant: Grant, list: string, record: () => boolean): Promise<Changed> {
     const current = this.#of(grant);
     return current?.grant.purpose === 'trust' ? this.#change(grant, { ...current.content, scripts: list }, null, record) : 'over';
+  }
+
+  /** `vault`: the one that counts from now on, with its key. */
+  async keepVault(grant: Grant, vault: NonNullable<Content['vault']>, record: () => boolean): Promise<Changed> {
+    const current = this.#of(grant);
+    return current?.grant.purpose === 'servers' ? this.#change(grant, { ...current.content, vault }, null, record) : 'over';
   }
 
   /** `name`: of a passkey, or `app`. */

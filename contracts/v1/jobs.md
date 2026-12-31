@@ -55,7 +55,7 @@ Every script that this client may run now, in the order of the names. It is alwa
 | `changes` | what it changes, or null: it says that it only reads |
 | `login` | `ssh` if it logs in to the target, or null |
 | `arguments` | an object with the kind of each argument, in the words of the script: `{ "limit": "number 1 100" }` |
-| `targets` | where it may run |
+| `targets` | the [servers](service.md#servers) where it may run now: those that have all its secrets, and a login if it wants one. Empty: the operator has to add something first |
 
 One answer has up to 50 scripts, and fewer when they say much of themselves. `next` is null at the end. Otherwise it is a name:
 `after` with that name gives what follows. Its code and its place are never in an answer.
@@ -145,11 +145,9 @@ the second one did nothing. Then only the operator can find out. A client that c
 
 ## Demo environment
 
-The targets `web-01` and `db-01`. Both are only names: a script really runs, on the computer of the service, with the name in `TWARRANT_TARGET` and with
-made-up secrets.
-
-The cases need the four scripts in [`tests/fixtures/v1/scripts`](../../tests/fixtures/v1/scripts/disk-report.sh), and an unlock for all of them.
-`twarrant mcp --environment demo` has made-up ones that say the same of themselves, and give the same answers without running anything.
+The cases need the servers `db-01` and `web-01`, both without an address and with some value for `DB_PASSWORD`; the four scripts in
+[`tests/fixtures/v1/scripts`](../../tests/fixtures/v1/scripts/disk-report.sh), trusted; and an unlock for all of them.
+`twarrant mcp --environment demo` has made-up scripts that say the same of themselves, and give the same answers without running anything.
 
 ## Fixture format
 

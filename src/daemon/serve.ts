@@ -1,20 +1,21 @@
-import { randomUUID } from 'node:crypto';
-
 import { AuditProblem, openAuditLog } from '../audit/index.ts';
 import { systemClock } from '../cli/clock.ts';
 import type { CliProcess } from '../cli/command.ts';
 import type { CliIo } from '../cli/io.ts';
 import { waitingSide } from '../core/jobs/waiting.ts';
-import { createDemo, madeUpSecrets } from '../demo/index.ts';
-import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, runsIn, scriptStore } from '../local/index.ts';
+import { createEnvironment } from '../environment/index.ts';
+import { auditFile, checksumStore, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, runsIn, scriptStore } from '../local/index.ts';
 import { Catalogue } from '../scripts/index.ts';
 import { systemRuntime } from '../service/index.ts';
 import { isNewer, SignIn } from '../sign-in/index.ts';
+import { MAX_VAULT_BYTES, Vault } from '../vault/index.ts';
 import { Desk } from './desk.ts';
 import { operatorCalls } from './operator.ts';
 import { type PageHost, startPage } from './page.ts';
+import { loginCheck } from './login-check.ts';
 import { tidy } from './script-desk.ts';
 import { scriptRunner } from './script-runner.ts';
+import { tidyVault } from './server-desk.ts';
 import { Visitors } from './visitors.ts';
 
 interface Outside {
@@ -26,12 +27,15 @@ interface Outside {
   readonly runScript: CliProcess['runScript'];
 }
 
+/** In the log beside each job. */
+const NAME = 'main';
+
 /**
- * Serves the demo, locked at first, until `stopped`. Then it locks again
+ * Serves the servers of the vault, locked at first, until `stopped`. Then it locks again
  * and closes after that. While it serves it writes nothing: a terminal that
  * doesn't take text would hold up everything, the lock included.
  */
-export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted, runScript }: Outside, stopped: Promise<void>, create = createDemo): Promise<void> {
+export async function serve(folder: DataFolder, { io, twarrant, page: wanted, runScript }: Outside, stopped: Promise<void>, create = createEnvironment): Promise<void> {
   const claim = await claimFolder(folder);
   if (claim === null) throw new LocalProblem(`a service already runs for ${folder.path}`);
   let log: ReturnType<typeof openLog> | null = null;
@@ -43,23 +47,30 @@ export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted
     const store = scriptStore(folder);
     // An unlock proves what the file of the sign-in says, and before one nothing runs.
     const scripts: Catalogue = new Catalogue(store, () => signIn.state.scripts);
-    const demo = create({ scripts: () => scripts.scripts(), runner: scriptRunner(scripts, { secretOf: madeUpSecrets(randomUUID), loginTo: () => null }, runsIn(folder), runScript), runtime: systemRuntime, journal: log });
+    const [vault, vaultStore] = [new Vault(), checksumStore(folder, 'vault', 2 * MAX_VAULT_BYTES)];
+    const access = { secretOf: (target: string, name: string) => vault.secretOf(target, name), loginTo: (target: string) => vault.loginTo(target) };
+    const environment = create({
+      ...{ name: NAME, runtime: systemRuntime, journal: log },
+      ...{ scripts: () => scripts.scripts(), places: () => vault.places, runner: scriptRunner(scripts, access, runsIn(folder), runScript), onClosed: () => { vault.close(); } },
+    });
+    const tryLogin = loginCheck((order, signal) => runScript(order, runsIn(folder), signal));
     const clock = { wall: () => Date.now(), elapsed: () => systemClock.now(), after: (ms: number, run: () => void) => systemClock.after(ms, run) };
     const signIn: SignIn = new SignIn({
       stored,
       store: (bytes) => keepSignIn(folder, bytes),
       clock,
-      onWrong: (reason) => void demo.operator.record({ type: 'sign-in-failed', reason }),
+      onWrong: (reason) => void environment.operator.record({ type: 'sign-in-failed', reason }),
     });
     await tidy(store, signIn.state);
+    tidyVault(vaultStore, signIn.state);
     // Now, and not when the first agent waits for it.
     scripts.scripts();
     const started = wanted === null ? null : await startPage(wanted, signIn, clock);
     const site = started !== null && 'page' in started ? started : null;
     const visitors: Visitors = new Visitors({
-      agentSide: (client) => waitingSide(demo.forClient(client), systemClock),
-      operator: operatorCalls(demo.operator, signIn, () => visitors.agents, site !== null),
-      desk: () => new Desk({ signIn, demo, page: site?.desk ?? null, scripts: store, keys: () => listClients(folder) }),
+      agentSide: (client) => waitingSide(environment.forClient(client), systemClock),
+      operator: operatorCalls(environment.operator, signIn, vault, () => visitors.agents, site !== null),
+      desk: () => new Desk({ signIn, environment, page: site?.desk ?? null, scripts: store, vaultStore, vault, tryLogin, keys: () => listClients(folder), after: (ms, run) => systemClock.after(ms, run) }),
       now: () => systemClock.now(),
     });
     let listener: Listener | null = null;
@@ -67,15 +78,15 @@ export async function serveDemo(folder: DataFolder, { io, twarrant, page: wanted
     try {
       listener = await listen(folder, (visitor) => visitors.admit(visitor));
       const [says, args] = NEXT[signIn.state.is];
-      const lines = ['twarrantd: serving the demo environment, locked', '', `   Folder  ${folder.path}`, ...pageLine(wanted, started), '   Stop    Ctrl+C', '', `${says} In another terminal:`, '', `   ${twarrant(args)}`, ''];
+      const lines = ['twarrantd: serving, locked', '', `   Folder  ${folder.path}`, ...pageLine(wanted, started), '   Stop    Ctrl+C', '', `${says} In another terminal:`, '', `   ${twarrant(args)}`, ''];
       for (const line of lines) io.out(line);
       await stopped;
     } finally {
       // Also when nobody could come in: the log must not look as if this had been killed.
       signIn.stop();
-      ({ unconfirmed } = await demo.operator.lock());
+      ({ unconfirmed } = await environment.operator.lock());
       await Promise.all([listener?.close(), site?.page.close()]);
-      demo.operator.noteStop();
+      environment.operator.noteStop();
     }
     io.out(`twarrantd: locked and stopped${unconfirmed === 0 ? '' : `; ${unconfirmed} jobs did not confirm that they stopped`}`);
   } finally {

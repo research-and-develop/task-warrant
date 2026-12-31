@@ -8,15 +8,11 @@ import { describe, it, type TestContext } from 'node:test';
 
 import type { Language } from '../../../src/core/scripts/header.ts';
 import type { Login } from '../../../src/core/servers/login.ts';
-import { programFor } from '../../../src/runner/programs.ts';
 import { keyOf, lineOf, newKey } from '../../../src/ssh/index.ts';
 import { type SshServerOptions, startSshServer } from '../../lib/ssh/server.ts';
 import { until } from '../local/support.ts';
-import { hostWith, ON_WINDOWS, place, scriptOf } from './support.ts';
-
-const SSH = programFor('bash', hostWith())?.find(ON_WINDOWS ? 'ssh.exe' : 'ssh') ?? 'ssh';
-/** Ubuntu 24.04 has an older one, which knows another hybrid exchange than our server for tests. */
-const KIND = execFileSync(SSH, ['-Q', 'kex'], { encoding: 'utf8' }).includes('mlkem768x25519-sha256') ? 'hybrid' : 'old';
+import { ON_WINDOWS, place, scriptOf } from './support.ts';
+import { KIND } from './ssh-here.ts';
 
 async function server(t: TestContext, options: SshServerOptions = {}, kind: 'hybrid' | 'old' = KIND) {
   const ssh = await startSshServer(kind, options);
@@ -128,15 +124,19 @@ if (SSHD !== undefined) {
     writeFileSync(path.join(folder, 'keys'), `${lineOf(key)}\n`, { mode: 0o600 });
     execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', path.join(folder, 'host')]);
     const port = 20_000 + (process.pid % 20_000);
-    writeFileSync(path.join(folder, 'config'), [`Port ${port}`, 'ListenAddress 127.0.0.1', `HostKey "${folder}/host"`, 'PidFile none', `AuthorizedKeysFile "${folder}/keys"`, 'StrictModes no', 'UsePAM no', 'PasswordAuthentication no', ''].join('\n'));
+    writeFileSync(path.join(folder, 'config'), [`Port ${port}`, 'ListenAddress 127.0.0.1', `HostKey "${folder}/host"`, 'PidFile none', `AuthorizedKeysFile "${folder}/keys"`, 'StrictModes no', 'UsePAM no', 'PasswordAuthentication no', 'Subsystem sftp internal-sftp', ''].join('\n'));
     const sshd = spawn(SSHD, ['-D', '-e', '-f', path.join(folder, 'config')], { stdio: ['ignore', 'ignore', 'pipe'] });
     t.after(() => sshd.kill());
     let said = '';
     sshd.stderr.on('data', (text) => { said += String(text); });
     await until(() => said.includes('Server listening')).catch(() => assert.fail(`it doesn't listen: ${said} ${sshd.exitCode}`));
     const [kind = '', blob = ''] = readFileSync(path.join(folder, 'host.pub'), 'utf8').split(' ');
-    const ran = await run(logsIn('ssh "$TWARRANT_TARGET" "echo in; exit 3"'), { login: { user: userInfo().username, address: '127.0.0.1', port, identity: `${kind} ${blob}`, isOld: false, key } });
+    const login = { user: userInfo().username, address: '127.0.0.1', port, identity: `${kind} ${blob}`, isOld: false, key };
+    const ran = await run(logsIn('ssh "$TWARRANT_TARGET" "echo in; exit 3"'), { login });
     assert.ok(ran.ended === 'by_itself' && ran.exitCode === 3 && ran.output === 'in\n', `${JSON.stringify(ran)} ${said}`);
+    const there = path.join(outer, 'there');
+    const copied = await run(logsIn(`echo over > here\nscp -q here "$TWARRANT_TARGET:${there}"\nprintf 'get "${there}" back\\n' | sftp -q -b - "$TWARRANT_TARGET" > /dev/null\ncat back`), { login });
+    assert.ok(copied.ended === 'by_itself' && copied.output === 'over\n', JSON.stringify(copied));
     assert.ok(readdirSync(outer).length > 0);
   });
 } else {

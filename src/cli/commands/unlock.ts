@@ -5,6 +5,7 @@ import { isClientName } from '../../local/index.ts';
 import type { CliCommand } from '../command.ts';
 import { counted } from '../count-text.ts';
 import { dataOption, durationOption, flag, textOption, UsageProblem } from '../options.ts';
+import { missingText } from '../missing-text.ts';
 import { answerTo, QUESTIONS, Stopped, stopped, tooOften, withPerson } from '../person.ts';
 import { signIn } from '../signing-in.ts';
 import { sayLastUnlock } from '../last-unlock.ts';
@@ -38,7 +39,7 @@ export const unlock: CliCommand = {
       const offer = await choose(session.terminal, desk, isAll ? 'all' : args.length > 0 ? args : 'last', rest);
       const opened = await desk.ask('open', {});
       if (opened.status !== 'open') throw stopped(opened.status);
-      return `open for ${offer.agents.join(', ')}, ${untilText(offer, minutes)}`;
+      return [`open for ${offer.agents.join(', ')}, ${untilText(offer, minutes)}`, ...missingText(call, offer.missing)];
     });
   },
 };
@@ -66,18 +67,18 @@ async function choose(terminal: Terminal, desk: FarDesk, first: Who, rest: Rest)
 }
 
 function show(terminal: Terminal, offer: Offer, minutes: number | null): void {
-  const { agents, added, closed, fresh, more, environment, targets, running } = offer;
+  const { agents, added, closed, fresh, more, targets, running } = offer;
   const mark = (name: string) => (added.includes(name) ? `${name} (NEW)` : name);
   if (agents.length + closed.length + fresh.length === 0) throw new Stopped('no agent has a key yet. Give it one: twarrant clients add <name>');
   const row = (label: string, text: string) => {
     terminal.say(`${label.padEnd(14)}${text}`);
   };
   terminal.say('');
-  row('Environment', environment);
-  row('Targets', targets.join(', '));
+  row('Servers', targets.length === 0 ? 'NONE YET, so nothing can run: twarrant servers add' : `all: ${targets.join(', ')}${offer.more_targets > 0 ? `, and ${offer.more_targets} more` : ''}`);
   row('Scripts', scriptsText(offer));
   if (offer.is_damaged) row('DAMAGED', 'trusted scripts that can\'t be read stay closed: twarrant scripts');
   if (offer.scripts > 0) row('Can change', changingText(offer));
+  if (offer.missing.length > 0) row('Missing', `${offer.missing.join(', ')}. No server has that, so scripts that want it can't run`);
   if (agents.length > 0) row('Opens for', agents.map(mark).join(', '));
   if (closed.length > 0) row('Stays closed', closed.join(', '));
   if (fresh.length > 0) row('New, closed', fresh.join(', '));

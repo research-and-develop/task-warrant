@@ -116,6 +116,25 @@ export class Person {
     return output;
   }
 
+  /** A server, or only a name for one. Gives what the command said at the end. */
+  async adds(name: string): Promise<string> {
+    const typing = this.runs('servers', 'add', name);
+    await this.signsIn(typing);
+    const { exitCode, output } = await typing.ended;
+    assert.equal(exitCode, 0, output);
+    return output;
+  }
+
+  async gives(secret: string, value: string, ...servers: string[]): Promise<string> {
+    const typing = this.runs('secrets', 'set', secret, ...servers);
+    await this.signsIn(typing);
+    await typing.shows(`${secret} for ${servers.join(', ')}:`);
+    typing.type(`${value}\r`);
+    const { exitCode, output } = await typing.ended;
+    assert.equal(exitCode, 0, output);
+    return output;
+  }
+
   /** Signs in and presses Enter. Gives what was shown before that. */
   async unlocks(...args: string[]): Promise<string> {
     const typing = this.runs('unlock', ...args);

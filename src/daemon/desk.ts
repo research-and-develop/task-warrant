@@ -1,27 +1,33 @@
 import type { JournalEvent } from '../core/journal/events.ts';
-import { type Answers, APP, type Asked, type Factor, MAX_AGENTS, type OperatorDesk, type PagePurpose, type SignedIn } from '../core/operator/desk.ts';
-import { type End, isRunning } from '../core/policy/end.ts';
-import type { Choice, Demo } from '../demo/index.ts';
-import type { ScriptStore } from '../local/index.ts';
-import { trustedIn } from '../scripts/index.ts';
+import { type Answers, APP, type Asked, type Factor, type OperatorDesk, type PagePurpose, type SignedIn } from '../core/operator/desk.ts';
+import { isRunning } from '../core/policy/end.ts';
+import type { Environment } from '../environment/index.ts';
+import type { ChecksumStore, ScriptStore } from '../local/index.ts';
 import { base32, type Changed, type Grant, isGoodPassword, type PageAttempt, type PageSignIn, type SignedInAttempt, type SignIn, whyNotAdd } from '../sign-in/index.ts';
-import { choiceOf, notTrusted, openFor, shownAgents, shownScripts } from './offer.ts';
-import { ScriptDesk } from './script-desk.ts';
+import type { Vault } from '../vault/index.ts';
+import type { TryLogin } from './login-check.ts';
+import { type Offered, offerFor } from './offer.ts';
+import { type ScriptDesk, scriptDeskFor } from './script-desk.ts';
+import { contentIn, type ServerDesk, serverDeskFor } from './server-desk.ts';
 
 export interface DeskParts {
   readonly signIn: SignIn;
-  readonly demo: Demo;
+  readonly environment: Environment;
   /** Null: this service has no page. `label` is what a new passkey is called in the place that keeps it. */
   readonly page: { readonly address: string; readonly signIn: PageSignIn; label(name: string): string } | null;
   /** Where the copies of trusted scripts are. */
   readonly scripts: ScriptStore;
+  /** Where the vault lies, and the one that is open while a session is. */
+  readonly vaultStore: ChecksumStore;
+  readonly vault: Vault;
+  readonly tryLogin: TryLogin;
   /** The names of all agents that have a key now. */
   keys(): readonly string[];
+  after(ms: number, run: () => void): () => void;
 }
 
 type What = Extract<JournalEvent, { readonly type: 'sign-in-changed' }>['what'];
 
-const MINUTE = 60_000;
 const OVER = { status: 'over' } as const;
 
 /** What one connection of the operator can do after a sign-in. It ends with the connection. */
@@ -33,7 +39,8 @@ export class Desk implements OperatorDesk {
   #factor: Factor = 'none';
   #scripts: ScriptDesk | null = null;
   #attempt: PageAttempt | null = null;
-  #offered: { readonly agents: readonly string[]; readonly end: End; readonly choice: Choice } | null = null;
+  #servers: ServerDesk | null = null;
+  #offered: Offered | null = null;
 
   constructor(parts: DeskParts) {
     this.#parts = parts;
@@ -47,6 +54,7 @@ export class Desk implements OperatorDesk {
   closed(): void {
     this.#isClosed = true;
     this.#attempt?.end('over');
+    this.#servers?.close();
     if (this.#grant !== null) this.#parts.signIn.drop(this.#grant);
   }
 
@@ -111,42 +119,27 @@ export class Desk implements OperatorDesk {
     return mine === null ? OVER : this.#ended(await this.#parts.signIn.removeFactor(mine, name, this.#recording(name === APP ? 'app-removed' : 'passkey-removed')));
   }
 
-  async offer({ who, minutes, ...which }: Asked['offer']): Promise<Answers['offer']> {
-    const { signIn, demo, keys } = this.#parts;
+  async offer(asked: Asked['offer']): Promise<Answers['offer']> {
     const mine = this.#signedIn();
-    const before = mine === null ? null : signIn.contentFor(mine);
+    const before = mine === null ? null : this.#parts.signIn.contentFor(mine);
     if (mine?.purpose !== 'unlock' || before === null) return OVER;
-    this.#offered = null;
-    const all = keys();
-    const wanted = who === 'all' ? all : who === 'last' ? all.filter((name) => before.agents.includes(name)) : [...new Set(who)];
-    const without = wanted.filter((name) => !all.includes(name));
-    if (without.length > 0) return { status: 'no_key', agents: without };
-    if (wanted.length > MAX_AGENTS) return { status: 'too_many_agents' };
-    const [choice, trusted, { scripts }] = [choiceOf(which), demo.scripts(), signIn.state];
-    const unknown = notTrusted(choice, trusted);
-    if (unknown.length > 0) return { status: 'not_trusted', names: unknown };
-    const end: End = minutes === null ? 'never' : demo.operator.now() + minutes * MINUTE;
-    if (wanted.length > 0) this.#offered = { agents: wanted, end, choice };
-    return {
-      status: 'offer',
-      ...shownAgents(wanted, all, before.known),
-      ...shownScripts(choice, demo.targets, trusted),
-      is_damaged: scripts !== null && trustedIn(this.#parts.scripts, scripts)?.length !== trusted.length,
-      environment: demo.environment,
-      until: end === 'never' ? end : new Date(end).toISOString(),
-      running: this.#now().running,
-    };
+    const { answer, offered } = offerFor(asked, before, this.#parts, this.#now().running);
+    this.#offered = offered;
+    return answer;
   }
 
   async open(): Promise<Answers['open']> {
-    const { signIn, demo } = this.#parts;
+    const { signIn, environment, vault, vaultStore } = this.#parts;
     const [mine, offered] = [this.#signedIn(), this.#offered];
-    if (mine === null || offered === null || !isRunning(offered.end, demo.operator.now())) return OVER;
+    if (mine === null || offered === null || !isRunning(offered.end, environment.operator.now())) return OVER;
     this.#offered = null;
-    if (!demo.operator.open(offered.end, demo.warrantsFor(offered.agents, offered.end, offered.choice), this.#factor)) {
+    const content = contentIn(vaultStore, signIn.contentFor(mine)?.vault ?? null);
+    if (content === null) return { status: 'vault_damaged' };
+    if (!environment.operator.open(offered.end, environment.warrantsFor(offered.agents, offered.end, offered.choice), this.#factor)) {
       signIn.drop(mine);
       return { status: 'not_recorded' };
     }
+    vault.open(content);
     // It is open. Nobody has to wait until the next proposal is written.
     void signIn.remember(mine, offered.agents);
     return { status: 'open' };
@@ -203,8 +196,12 @@ export class Desk implements OperatorDesk {
     return this.#scripts?.untrust(input) ?? OVER;
   }
 
+  async server(input: Asked['server']): Promise<Answers['server']> {
+    return this.#servers?.ask(input) ?? OVER;
+  }
+
   #now(): Pick<SignedIn, 'session' | 'running'> {
-    const { session, jobs } = this.#parts.demo.operator.view();
+    const { session, jobs } = this.#parts.environment.operator.view();
     return { session: session.state, running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length };
   }
 
@@ -221,13 +218,9 @@ export class Desk implements OperatorDesk {
   #enter({ grant, factor }: SignedInAttempt): void {
     this.#take(grant);
     [this.#factor, this.#offered] = [factor, null];
-    const { signIn, scripts: store, demo } = this.#parts;
-    const { operator } = demo;
-    this.#scripts = grant.purpose !== 'trust' ? null : new ScriptDesk({
-      ...{ signIn, store, now: () => operator.now(), record: (event) => operator.record(event) },
-      openFor: (names) => openFor(operator.warrants(), demo.scripts(), names),
-      stop: (names) => void operator.stopScripts(names),
-    }, grant);
+    this.#servers?.close();
+    this.#servers = grant.purpose === 'servers' ? serverDeskFor(this.#parts, grant) : null;
+    this.#scripts = grant.purpose === 'trust' ? scriptDeskFor(this.#parts, grant) : null;
   }
 
   #welcome({ factor, recoveryLeft, wrong }: SignedInAttempt): SignedIn {
@@ -236,7 +229,7 @@ export class Desk implements OperatorDesk {
 
   /** Runs right before a change is written: it takes back what was given under the old sign-in. */
   #recording(what: What): () => boolean {
-    const { operator } = this.#parts.demo;
+    const { operator } = this.#parts.environment;
     return () => {
       void operator.lock();
       return operator.record({ type: 'sign-in-changed', what });
@@ -244,7 +237,7 @@ export class Desk implements OperatorDesk {
   }
 
   #ended<S extends Changed | 'wrong' | 'unknown' | 'last' | 'no_recovery'>(status: S): { readonly status: S } {
-    if (status === 'not_saved') this.#parts.demo.operator.record({ type: 'sign-in-changed', what: 'not-saved' });
+    if (status === 'not_saved') this.#parts.environment.operator.record({ type: 'sign-in-changed', what: 'not-saved' });
     return { status };
   }
 }

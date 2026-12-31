@@ -20,6 +20,7 @@ const context = (change: Partial<Context> = {}): Context => ({
   environment: 'demo',
   warrants: [warrant('w1', [allowance('web-01')])],
   scripts: [REPORT, PACK],
+  places: [{ name: 'web-01' }, { name: 'web-02' }, { name: 'db-01' }],
   ...change,
 });
 const request = (target = 'web-01', limit: unknown = 80) => ({ script: 'disk-report', target, arguments: { limit } });

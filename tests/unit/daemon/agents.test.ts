@@ -5,13 +5,12 @@ import path from 'node:path';
 import { it, type TestContext } from 'node:test';
 
 import type { CliProcess } from '../../../src/cli/command.ts';
-import { createDemo } from '../../../src/demo/index.ts';
 import type { Order } from '../../../src/runner/index.ts';
 import { scriptText } from '../core/scripts/support.ts';
 import { temporaryFolder } from '../local/support.ts';
 import { GOOD_LEFT, GOOD_RUN } from '../service/fakes.ts';
 import { atWorkWith } from './sign-in.support.ts';
-import { agentOf, nobody, start, twarrant } from './support.ts';
+import { agentOf, nobody, start, twarrant, placed } from './support.ts';
 
 async function atWork(t: Pick<TestContext, 'after'>, ...clients: string[]) {
   const orders: (Order & { readonly folder: string })[] = [];
@@ -19,7 +18,7 @@ async function atWork(t: Pick<TestContext, 'after'>, ...clients: string[]) {
     orders.push({ ...order, folder });
     return GOOD_RUN;
   };
-  const all = await atWorkWith(t, clients, createDemo, runScript);
+  const all = await atWorkWith(t, clients, placed, runScript);
   const place = path.join(temporaryFolder().path, 'scripts');
   mkdirSync(place);
   const write = (name: string, options: Parameters<typeof scriptText>[0] = {}) => {
@@ -88,7 +87,7 @@ it('a copy that was changed on the disk does not run, and both sides learn why',
   assert.doesNotMatch((await operator.unlocks()).seen, /DAMAGED/, 'a header that was read once is known');
   service.process.stop();
   await service.exitCode;
-  await start(t, folder, createDemo);
+  await start(t, folder, placed);
   assert.match((await operator.unlocks()).seen, /Scripts +none yet[^\n]+\nDAMAGED +trusted scripts that can't be read stay closed: twarrant scripts\n/);
   const copies = path.join(folder.path, 'scripts');
   writeFileSync(path.join(copies, readFileSync(path.join(copies, 'list'), 'utf8').trim()), 'damaged');
@@ -136,7 +135,7 @@ it('an untrusted script is out of the list at once, and a restart keeps what is 
   assert.deepEqual([await listed(claude), (await runs(claude, 'a')).status], [['b'], 'denied']);
   service.process.stop();
   await service.exitCode;
-  await start(t, folder, createDemo);
+  await start(t, folder, placed);
   const again = agentOf(t, folder, 'claude');
   assert.equal(await listed(again), 'locked');
   await operator.unlocks();

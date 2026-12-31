@@ -1,5 +1,7 @@
 /** What the service tells the operator's commands. No names: an agent with a shell can ask for it too. */
-import { choice, integer, literal, object, oneOf, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
+import { MAX_SERVERS, type ServerFacts } from '../core/servers/server.ts';
+import { serverFacts } from './server-words.ts';
+import { choice, integer, list, literal, object, oneOf, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
 
 /**
  * Never changes, except that fields may be added: a newer command has to
@@ -34,6 +36,11 @@ export interface LockAnswer {
   readonly status: 'locked';
   readonly unconfirmed: number;
 }
+
+/** The servers while a session is open: agents see most of it too. While it is locked nobody can read them. */
+export type ServersAnswer = { readonly status: 'locked' } | { readonly status: 'open'; readonly servers: readonly ServerFacts[] };
+
+export const serversAnswer: Schema<ServersAnswer> = choice<ServersAnswer>('status', { locked: object({ status: literal('locked') }), open: object({ status: literal('open'), servers: list(serverFacts, { maxItems: MAX_SERVERS }) }) });
 
 const count = integer({ min: 0 });
 const about = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off'), app: oneOf('on', 'off'), page: oneOf('on', 'off', 'unknown') };

@@ -5,7 +5,7 @@ import { createService, DEFAULT_LIMITS, type Journal, MemoryJournal, systemRunti
 import type { End } from '../../../src/core/policy/end.ts';
 import { checkLimits } from '../../../src/service/limits.ts';
 import { steadyClock } from '../../../src/service/steady-clock.ts';
-import { about, FakeRuntime, LIMITS, NOTHING_LEFT, planned, request, SCRIPTS, setUp, settle, START, started, warrant } from './fakes.ts';
+import { about, FakeRuntime, LIMITS, NOTHING_LEFT, planned, request, PLACES, SCRIPTS, setUp, settle, START, started, warrant } from './fakes.ts';
 
 const DAYS_30 = 30 * 24 * 3_600_000;
 
@@ -355,12 +355,12 @@ it('limits that would break a rule are refused', () => {
 });
 
 it('a service refuses limits that a timer can not keep', () => {
-  const parts = { environment: 'test', scripts: () => SCRIPTS, broker: { execute: () => Promise.reject(new Error('synthetic-1')) }, journal: new MemoryJournal(9), runtime: new FakeRuntime(), limits: LIMITS };
+  const parts = { environment: 'test', scripts: () => SCRIPTS, places: () => PLACES, broker: { execute: () => Promise.reject(new Error('synthetic-1')) }, journal: new MemoryJournal(9), runtime: new FakeRuntime(), limits: LIMITS };
   assert.throws(() => createService({ ...parts, limits: { ...LIMITS, minuteMs: 2 ** 31 } }), RangeError);
 });
 
 it('a broker that breaks its promise fails the job', async () => {
-  const service = createService({ environment: 'test', scripts: () => SCRIPTS, broker: { execute: () => Promise.reject(new Error('synthetic-1')) }, journal: new MemoryJournal(9), runtime: new FakeRuntime(), limits: LIMITS });
+  const service = createService({ environment: 'test', scripts: () => SCRIPTS, places: () => PLACES, broker: { execute: () => Promise.reject(new Error('synthetic-1')) }, journal: new MemoryJournal(9), runtime: new FakeRuntime(), limits: LIMITS });
   service.operator.open('never', [warrant()], 'code');
   const client = service.forClient('agent-01');
   const job = started(client);

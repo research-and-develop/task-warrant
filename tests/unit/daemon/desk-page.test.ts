@@ -5,10 +5,11 @@ import { it } from 'node:test';
 import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { PagePurpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
-import { createDemo, EVERYTHING } from '../../../src/demo/index.ts';
+import { EVERYTHING } from '../../../src/environment/index.ts';
 import { demoRunner, demoScripts } from '../../../src/demo/scripts.ts';
 import { Authenticator } from '../sign-in/authenticator.ts';
 import { atPage } from '../sign-in/page.support.ts';
+import { demoWith, noServers } from './desk-parts.ts';
 import { Shelf } from '../scripts/shelf.ts';
 import { finished, PASSWORD } from '../sign-in/support.ts';
 
@@ -17,9 +18,9 @@ const OVER = { status: 'over' };
 async function setUp() {
   const all = await atPage();
   const entries: JournalEntry[] = [];
-  const demo = createDemo({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record: (entry) => { entries.push(entry); return 'kept'; } } });
+  const demo = demoWith({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record: (entry) => { entries.push(entry); return 'kept'; } } });
   const site = { address: 'http://localhost:27613', signIn: all.page, label: (name: string) => `here (${name})` };
-  const desk = (page: typeof site | null = site) => new Desk({ signIn: all.signIn, demo, page, scripts: new Shelf(), keys: () => ['claude'] });
+  const desk = (page: typeof site | null = site) => new Desk({ ...noServers(), signIn: all.signIn, environment: demo, page, scripts: new Shelf(), keys: () => ['claude'] });
   const begins = async (at: Desk, purpose: PagePurpose = 'unlock') => {
     const begun = await at.page({ purpose });
     if (begun.status !== 'page') assert.fail(begun.status);

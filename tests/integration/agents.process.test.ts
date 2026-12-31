@@ -107,7 +107,7 @@ describe('agents and real scripts', { concurrency: 2 }, () => {
     const { openFor, agent, folder, twarrant } = setUp(t, 'a');
     await openFor('a');
     const ask = await askOver(agent('a'), 'modern');
-    const plan = await ask('plan', { script: 'disk-report', target: 'db-01', arguments: { limit: 5 } });
+    const plan = await ask('plan', { script: 'disk-report', target: 'web-01', arguments: { limit: 5 } });
     const all = twarrant('scripts', '--json').stdout.trimEnd().split('\n').map((line) => JSON.parse(line) as JsonObject);
     const copy = path.join(folder, 'scripts', String(all.find(({ name }) => name === 'disk-report')?.['checksum']));
     writeFileSync(copy, readFileSync(copy, 'utf8').replace('Disks of', 'Harm to'));

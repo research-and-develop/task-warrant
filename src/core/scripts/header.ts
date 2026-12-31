@@ -218,7 +218,7 @@ function add(all: string[], value: string, fits: boolean, expected: string): str
 /** Words with one space between them, none longer than a row: so it can't look like a row of its own when it is shown. */
 const isText = (value: string): boolean => value.length <= LIMITS.text && value.split(' ').every((word) => /^\S{1,60}$/.test(word));
 
-const isSecretName = (name: string): boolean => SECRET_NAME.test(name) && !OURS.has(name) && !OUR_BEGINNINGS.some((beginning) => name.startsWith(beginning));
+export const isSecretName = (name: string): boolean => SECRET_NAME.test(name) && !OURS.has(name) && !OUR_BEGINNINGS.some((beginning) => name.startsWith(beginning));
 
 export function isFilePath(path: string): boolean {
   return path.length <= MAX_PATH && path.split('/').every((part) => FILE_PART.test(part) && !part.endsWith('.') && !DEVICE.test(part));

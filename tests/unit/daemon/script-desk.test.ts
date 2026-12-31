@@ -6,10 +6,11 @@ import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { PagePurpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
 import { tidy } from '../../../src/daemon/script-desk.ts';
-import { createDemo, EVERYTHING } from '../../../src/demo/index.ts';
+import { EVERYTHING } from '../../../src/environment/index.ts';
 import { Catalogue, copyOf, trustedIn } from '../../../src/scripts/index.ts';
 import type { SignIn } from '../../../src/sign-in/index.ts';
 import { scriptText } from '../core/scripts/support.ts';
+import { demoWith, noServers } from './desk-parts.ts';
 import { Shelf } from '../scripts/shelf.ts';
 import { ManualRunner } from '../service/fakes.ts';
 import { finished, granted, PASSWORD, ready, yes } from '../sign-in/support.ts';
@@ -17,7 +18,7 @@ import { finished, granted, PASSWORD, ready, yes } from '../sign-in/support.ts';
 const OVER = { status: 'over' };
 const [TAKEN, DONE] = [{ status: 'taken' }, { status: 'done' }];
 /** While nothing is open. */
-const TRUSTED = { ...DONE, open_for: [] };
+const TRUSTED = { ...DONE, open_for: [], missing: [] };
 const given = (name: string, was: string | null = null, body = 'df -h') => ({ anew: false, was, text: scriptText({ name, body, more: ['# minutes: 60'] }), files: [] });
 
 async function setUp() {
@@ -30,8 +31,8 @@ async function setUp() {
   };
   const catalogue = new Catalogue(shelf, () => all.signIn.state.scripts);
   const runner = new ManualRunner();
-  const demo = createDemo({ scripts: () => catalogue.scripts(), runner, runtime: all.runtime, journal: { record } });
-  const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, scripts: shelf, keys: () => ['claude'] });
+  const demo = demoWith({ scripts: () => catalogue.scripts(), runner, runtime: all.runtime, journal: { record } });
+  const desk = (signIn = all.signIn) => new Desk({ ...noServers(), signIn, environment: demo, page: null, scripts: shelf, keys: () => ['claude'] });
   const signsIn = async (purpose: Exclude<PagePurpose, 'passkey'> = 'trust', at = desk()) => {
     assert.equal((await finished(at.sign_in({ purpose, password: PASSWORD, code: await all.phone.nextCode() }), all.runtime)).status, 'signed_in');
     return at;
@@ -68,7 +69,7 @@ it('trusts all that were handed in, at once, and writes it down', async () => {
 it('doesn\'t lock whoever works', async () => {
   const { demo, trusts } = await setUp();
   demo.operator.open('never', demo.warrantsFor(['claude'], 'never', EVERYTHING), 'code');
-  assert.deepEqual(await trusts(given('a')), { ...DONE, open_for: ['claude'] });
+  assert.deepEqual(await trusts(given('a')), { ...DONE, open_for: ['claude'], missing: [] });
   assert.equal(demo.operator.view().session.state, 'open');
 });
 
@@ -98,7 +99,7 @@ it('says for whom it is open only where the unlock covers it', async () => {
   await trusts(given('a'));
   demo.operator.open('never', demo.warrantsFor(['claude'], 'never', { scripts: ['a'], mayChange: false }), 'code');
   assert.deepEqual(await trusts(given('b')), TRUSTED);
-  assert.deepEqual(await trusts(given('a', trusted()[0]?.checksum ?? '', 'new')), { ...DONE, open_for: ['claude'] });
+  assert.deepEqual(await trusts(given('a', trusted()[0]?.checksum ?? '', 'new')), { ...DONE, open_for: ['claude'], missing: [] });
 });
 
 it('a new version takes the place of the one that it was compared with, and of no other', async () => {
@@ -183,7 +184,7 @@ it('a start removes what nothing points to, and leaves a damaged list for whoeve
   shelf.pointed = null;
   await tidy(shelf, signIn.state);
   assert.deepEqual([shelf.files.size, shelf.pointed], [2, listed], 'so the command can see that it is damaged');
-  await tidy(shelf, { is: 'none', app: false, passkeys: [], scripts: null });
+  await tidy(shelf, { is: 'none', app: false, passkeys: [], scripts: null, vault: null });
   assert.deepEqual([shelf.files.size, shelf.pointed], [0, null], 'a sign-in that was made anew trusts nothing');
 });
 

@@ -15,6 +15,7 @@ import { type Context, decide, type Decision, type Permit, type Refusal } from '
 import type { Request } from '../core/policy/request.ts';
 import { currentGrants } from '../core/policy/warrant.ts';
 import type { TrustedScript } from '../core/scripts/trusted.ts';
+import type { Place } from '../core/servers/server.ts';
 import type { ClientWork } from './client-work.ts';
 import { Job, type JobTools } from './job.ts';
 import { offeredScripts } from './offered.ts';
@@ -24,6 +25,7 @@ export interface ClientTools extends JobTools {
   readonly sessions: Sessions;
   readonly environment: string;
   scripts(): readonly TrustedScript[];
+  places(): readonly Place[];
 }
 
 type Call = keyof ClientSide;
@@ -46,7 +48,7 @@ export class ServiceClient implements ClientSide {
     const session = this.#tools.sessions.current();
     if (session === null) return this.#refuse('scripts', 'session-not-open', { status: 'locked' });
     const grants = currentGrants(session.warrants, this.#client, this.#tools.environment, this.#tools.runtime.now());
-    return structuredClone({ status: 'ok', ...offeredScripts(this.#tools.scripts(), grants, parsed.value.after) });
+    return structuredClone({ status: 'ok', ...offeredScripts(this.#tools.scripts(), this.#tools.places(), grants, parsed.value.after) });
   }
 
   plan(input: unknown): PlanAnswer {
@@ -139,6 +141,7 @@ export class ServiceClient implements ClientSide {
       environment: this.#tools.environment,
       warrants: current?.warrants ?? [],
       scripts,
+      places: this.#tools.places(),
     };
     return decide(input, context);
   }

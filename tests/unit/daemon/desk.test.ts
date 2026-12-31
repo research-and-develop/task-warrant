@@ -5,8 +5,8 @@ import { it } from 'node:test';
 import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import type { Purpose } from '../../../src/core/operator/desk.ts';
 import { Desk } from '../../../src/daemon/desk.ts';
-import { createDemo } from '../../../src/demo/index.ts';
 import { demoRunner, demoScripts } from '../../../src/demo/scripts.ts';
+import { demoWith, noServers } from './desk-parts.ts';
 import { Shelf } from '../scripts/shelf.ts';
 import { finished, MINUTE, PASSWORD, ready, signInOf } from '../sign-in/support.ts';
 
@@ -21,8 +21,8 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
     entries.push(entry);
     return 'kept' as const;
   };
-  const demo = createDemo({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record } });
-  const desk = (signIn = all.signIn) => new Desk({ signIn, demo, page: null, scripts: new Shelf(), keys: () => keys });
+  const demo = demoWith({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record } });
+  const desk = (signIn = all.signIn) => new Desk({ ...noServers(), signIn, environment: demo, page: null, scripts: new Shelf(), keys: () => keys });
   const signsIn = async (at: Desk, purpose: Purpose = 'unlock') => {
     const code = await all.phone.nextCode();
     const answer = await finished(at.sign_in({ purpose, password: PASSWORD, code }), all.runtime);

@@ -4,7 +4,8 @@ import { describe, it } from 'node:test';
 
 import { systemClock } from '../../../src/cli/clock.ts';
 import { waitingSide } from '../../../src/core/jobs/waiting.ts';
-import { openDemo, type Demo, DEMO_CLIENT } from '../../../src/demo/index.ts';
+import { openDemo, DEMO_CLIENT } from '../../../src/demo/index.ts';
+import type { Environment } from '../../../src/environment/index.ts';
 import { main } from '../../../src/cli/main.ts';
 import { serveMcp } from '../../../src/cli/serve-mcp.ts';
 import type { Stdio } from '../../../src/cli/stdio.ts';
@@ -13,7 +14,7 @@ import { mcpCases, type Peer, runMcpCase } from '../../lib/mcp-cases.ts';
 import { settle } from '../service/fakes.ts';
 import { bufferIo, printing } from './buffer-io.ts';
 
-const agentOf = (demo: Demo) => waitingSide(demo.forClient(DEMO_CLIENT), systemClock);
+const agentOf = (demo: Environment) => waitingSide(demo.forClient(DEMO_CLIENT), systemClock);
 
 /** The process as the command sees it. */
 function standIn(write?: Stdio['write']) {

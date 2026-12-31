@@ -8,7 +8,7 @@ import { CHEAP } from './support.ts';
 
 const salt = Buffer.alloc(16, 7);
 const open = { version: 1, memory_kib: 128, passes: 1, lanes: 1, salt: salt.toString('base64'), second_factor: 'on', wrong_codes: 0, paused_until: 0 } as const;
-const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'], passkeys: [], scripts: null };
+const content: Content = { secret: Buffer.alloc(20, 9).toString('base64'), recovery: ['ABCDEFGHIJKLMN22'], last_step: 5, agents: ['claude'], known: ['claude', 'codex'], passkeys: [], scripts: null, vault: null };
 const key = await keyOf('the password', salt, CHEAP);
 
 it('comes back whole, with the right password only', async () => {
@@ -66,4 +66,17 @@ it('has version 3 only once a script was trusted, with the checksum of the list 
   assert.deepEqual([file.scripts, stateOf(file).scripts, unseal(fileOf(bytesOf(file)) ?? assert.fail('damaged'), key)], [list, list, with3]);
   for (const change of [{ scripts: 'b'.repeat(64) }, { app: 'off' }, { wrong_passkeys: 1 }] as const) assert.equal(unseal({ ...file, ...change }, key), null, JSON.stringify(change));
   assert.deepEqual([openPart(open, content, NONE_WRONG).version, stateOf(seal(open, content, key)).scripts], [1, null], 'whoever trusts none can go back');
+});
+
+it('has version 4 only once there is a vault: its checksum is for everybody to read, its key is not, and nobody changes either', () => {
+  const vault = { key: Buffer.alloc(32, 5).toString('base64'), checksum: 'c'.repeat(64) };
+  for (const scripts of [null, 'a'.repeat(64)]) {
+    const with4: Content = { ...content, scripts, vault };
+    const file = seal(openPart(open, with4, NONE_WRONG), with4, key);
+    assert.ok(file.version === 4);
+    const bytes = bytesOf(file);
+    assert.deepEqual([stateOf(file).vault, stateOf(file).scripts, unseal(fileOf(bytes) ?? assert.fail('damaged'), key)], [vault.checksum, scripts, with4]);
+    assert.equal(Buffer.from(bytes).includes(vault.key), false);
+    for (const change of [{ vault: 'b'.repeat(64) }, { scripts: 'b'.repeat(64) }, { app: 'off' }] as const) assert.equal(unseal({ ...file, ...change }, key), null, JSON.stringify(change));
+  }
 });

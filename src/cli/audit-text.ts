@@ -18,6 +18,14 @@ export const CHANGED: Readonly<Record<string, string>> = {
 
 export const SCRIPTS = { trusted: 'trusted', untrusted: 'no longer trusted', not_saved: 'the change before this was not kept' } as const;
 
+const SERVERS: Readonly<Record<string, string>> = { added: 'added', changed: 'changed, with another address, user or identity', removed: 'removed', secret_set: 'set on', secret_removed: 'removed from', not_saved: 'the change before this was not kept' };
+
+/** Names only: the log has nothing else about them. */
+export function serversText({ what, servers, secret }: { readonly what: string; readonly servers: readonly string[]; readonly secret: string | null }): string {
+  const [how, which] = [SERVERS[what] ?? words(what), servers.join(', ')];
+  return secret === null ? `server ${how}: ${which}` : what === 'not_saved' ? `secret ${secret}: ${how}` : `secret ${secret} ${how} ${which}`;
+}
+
 export const words = (text: string): string => text.replaceAll('_', ' ');
 
 export function auditText(line: AuditLine): string {
@@ -51,6 +59,8 @@ function event(line: Kind<'event'>): string {
       return CHANGED[line.what] ?? `sign-in changed: ${words(line.what)}`;
     case 'scripts_changed':
       return `scripts ${SCRIPTS[line.what]}: ${line.scripts.map(({ name, checksum }) => `${name} (${checksum.slice(0, 12)})`).join(', ')}`;
+    case 'servers_changed':
+      return serversText(line);
     case 'sign_in_failed':
       return `sign-in refused: ${FAILED[line.reason]}${line.count === 1 ? '' : `, ${line.count} times since ${line.first}`}`;
     case 'session_closed':

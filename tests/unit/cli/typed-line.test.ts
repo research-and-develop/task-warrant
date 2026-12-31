@@ -26,6 +26,6 @@ const cases: readonly [name: string, chunks: string[], text: string, state: stri
   ['a key held with Alt', ['a\u{1b}xb'], 'ab', 'more'],
   ['pasted between marks', ['\u{1b}[200~pasted text\u{1b}[201~\r'], 'pasted text', 'done'],
   ['tabs and other control characters', ['a\tb\u{0}c\u{9b}'], 'abc', 'more'],
-  ['no more than it can hold', ['x'.repeat(5_000)], 'x'.repeat(1_024), 'more'],
+  ['no more than it can hold', ['x'.repeat(9_000)], 'x'.repeat(8_192), 'more'],
 ];
 for (const [name, chunks, text, state] of cases) it(name, () => { assert.deepEqual(typed(...chunks), [text, state]); });

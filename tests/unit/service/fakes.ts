@@ -9,6 +9,7 @@ import type { End } from '../../../src/core/policy/end.ts';
 import type { Warrant } from '../../../src/core/policy/warrant.ts';
 import type { ScriptRun } from '../../../src/core/scripts/ended.ts';
 import type { TrustedScript } from '../../../src/core/scripts/trusted.ts';
+import type { Place } from '../../../src/core/servers/server.ts';
 import type { JournalEntry } from '../../../src/core/journal/events.ts';
 import { createService, type Journal, type Limits, type Runtime } from '../../../src/service/index.ts';
 import { trusted } from '../core/scripts/trusted.ts';
@@ -108,6 +109,8 @@ export const NOTHING_LEFT = { exit_code: null, output: '', errors: '', may_still
 /** One reads, one changes something. */
 export const SCRIPTS: readonly TrustedScript[] = [trusted('disk-report', { args: [{ name: 'limit', kind: 'number', min: 1, max: 100 }] }), trusted('pack-notes', { changes: 'packs notes' }, 'b')];
 
+export const PLACES: readonly Place[] = ['web-01', 'web-02', 'web-03'].map((name) => ({ name, hasLogin: true, secrets: 'all' }));
+
 export const request = (target = 'web-01', limit = 80) => ({ script: 'disk-report', target, arguments: { limit } });
 export const packing = (target = 'web-01') => ({ script: 'pack-notes', target, arguments: {} });
 
@@ -123,13 +126,14 @@ export const warrant = (client = 'agent-01', end: End = 'never', id = `for-${cli
 export function setUp({ limits = {}, record }: { readonly limits?: Partial<Limits>; readonly record?: (entry: JournalEntry) => 'kept' | 'full' | void } = {}) {
   const runtime = new FakeRuntime();
   const target = new ManualRunner();
-  /** What is trusted. A test can change it. */
-  const shelf = { scripts: SCRIPTS };
+  /** What is trusted, and where it can run. A test can change it. */
+  const shelf = { scripts: SCRIPTS, places: PLACES };
   const entries: JournalEntry[] = [];
   const journal = { record: (entry: JournalEntry) => (record ?? ((kept) => { entries.push(kept); }))(entry) || 'kept' } satisfies Journal;
   const service = createService({
     environment: 'test',
     scripts: () => shelf.scripts,
+    places: () => shelf.places,
     broker: createBroker(target, () => runtime.now()),
     journal,
     runtime,

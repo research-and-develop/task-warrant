@@ -53,7 +53,7 @@ it('is continued by a service: everything old is still there, and new kinds of e
   log.record({ at: LATER + 2, type: 'sign-in-failed', reason: 'wrong-code' });
   log.record({ at: LATER + 3, type: 'sign-in-changed', what: 'password' });
   log.close();
-  assert.equal(versionOf(file), 5);
+  assert.equal(versionOf(file), 6);
   const lines = readAudit(file, ALL);
   assert.deepEqual(lines.slice(0, before.length), before);
   const [first, last] = [LATER + 1, LATER + 2].map((at) => new Date(at).toISOString());

@@ -3,7 +3,7 @@ import type { Answers, Asked, DeskCall } from '../core/operator/desk.ts';
 import type { Schema } from '../kit/schema/index.ts';
 import { type Connect, Conversation, type NotConnected } from './conversation.ts';
 import { deskAnswers } from './desk-words.ts';
-import { lockAnswer, type LockAnswer, summaryAnswer, type Summary } from './operator-answers.ts';
+import { lockAnswer, type LockAnswer, serversAnswer, type ServersAnswer, summaryAnswer, type Summary } from './operator-answers.ts';
 
 /** `no_answer`: somebody is there, and what they do now is not known. */
 export type Answered<T> = { readonly ok: true; readonly answer: T } | { readonly ok: false; readonly reason: NotConnected };
@@ -14,6 +14,8 @@ const LOCK_MS = 15_000;
 const LOCK_AGAIN_MS = 100;
 
 export const askSummary = (connect: Connect, clock: Clock): Promise<Answered<Summary>> => askOnce(connect, clock, 'summary', SUMMARY_MS, summaryAnswer);
+
+export const askServers = (connect: Connect, clock: Clock): Promise<Answered<ServersAnswer>> => askOnce(connect, clock, 'servers', SUMMARY_MS, serversAnswer);
 
 /** Asks again when the answer was lost: locking twice does no harm, and wrongly believing in a lock does. */
 export async function askLock(connect: Connect, clock: Clock, keepTryingMs: number): Promise<Answered<LockAnswer>> {
@@ -37,6 +39,8 @@ async function askOnce<T>(connect: Connect, clock: Clock, call: string, ms: numb
 
 /** Others may be waiting in front of us, and each takes its second. */
 const DESK_MS = 60_000;
+/** To try a login, and maybe the other exchange after it. */
+const TRYING_MS = 150_000;
 
 /** `no_answer`: the connection is gone, so whatever was signed in there is too. `too_many`: the service has too much to do. */
 export type Unanswered = { readonly status: 'no_answer' | 'too_many' };
@@ -52,7 +56,7 @@ export async function openDesk(connect: Connect, clock: Clock): Promise<FarDesk 
   if (typeof talk === 'string') return talk;
   return {
     async ask(call, input) {
-      const answer = await talk.ask(call, input, { ms: DESK_MS });
+      const answer = await talk.ask(call, input, { ms: call === 'server' ? TRYING_MS : DESK_MS });
       if (answer?.['status'] === 'unavailable') return { status: 'too_many' };
       const checked = deskAnswers[call].parse(answer);
       return checked.ok ? checked.value : { status: 'no_answer' };

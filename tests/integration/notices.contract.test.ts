@@ -70,9 +70,9 @@ describe('notices contract v1', { concurrency: 3 }, () => {
     assert.equal(window.state.text.includes('\u{7}'), false, 'no bell where no terminal is');
 
     const told = lines(here.twarrant('notices', '--json').stdout);
-    assert.deepEqual(told.map(({ kind }) => kind), ['sign_in_changed', 'scripts_changed', 'session_opened', 'refused', 'sign_in_failed', 'session_closed']);
-    assert.deepEqual([told[3]?.['client'], told[3]?.['count'], told[3]?.['reasons'], told[4]?.['important']], ['a', 3, ['target_not_covered'], true]);
-    assert.deepEqual(lines(here.twarrant('notices', '--json', '--last', '4').stdout), [told[0], told[1], told[4], told[5]], 'what is important stays');
+    assert.deepEqual(told.map(({ kind }) => kind), ['sign_in_changed', 'scripts_changed', 'servers_changed', 'session_opened', 'refused', 'sign_in_failed', 'session_closed']);
+    assert.deepEqual([told[4]?.['client'], told[4]?.['count'], told[4]?.['reasons'], told[5]?.['important']], ['a', 3, ['target_not_covered'], true]);
+    assert.deepEqual(lines(here.twarrant('notices', '--json', '--last', '5').stdout), [told[0], told[1], told[2], told[5], told[6]], 'what is important stays');
 
     const shown = (await here.person.unlocks()).replaceAll('\n', ' ');
     assert.match(shown, /Last unlock +\d{4}-\d\d-\d\d \d\d:\d\d, signed in with a (?:RECOVERY CODE|code) +Since then +2 notices, 1 IMPORTANT: twarrant notices/);

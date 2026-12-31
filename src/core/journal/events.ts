@@ -28,6 +28,8 @@ export type JournalEvent =
   | { readonly type: 'sign-in-changed'; readonly what: 'set-up' | 'password' | 'second-factor-new' | 'second-factor-off' | 'passkey-added' | 'passkey-removed' | 'app-removed' | 'not-saved' }
   /** The same for scripts. Before each of them agents could run something else. */
   | { readonly type: 'scripts-changed'; readonly what: 'trusted' | 'untrusted' | 'not-saved'; readonly scripts: readonly ScriptFacts[] }
+  /** The same for servers and their secrets, by name only. `secret` null: it is about the server itself. */
+  | { readonly type: 'servers-changed'; readonly what: 'added' | 'changed' | 'removed' | 'secret-set' | 'secret-removed' | 'not-saved'; readonly servers: readonly string[]; readonly secret: string | null }
   /** The last two: with the right password. */
   | { readonly type: 'sign-in-failed'; readonly reason: 'wrong-password' | 'wrong-code' | 'wrong-passkey' }
   | { readonly type: 'service-started' }

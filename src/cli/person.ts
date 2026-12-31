@@ -30,6 +30,7 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   not_set_up: 'there is no sign-in yet: run "twarrant setup"',
   interrupted: OVER,
   no_page: NO_PAGE,
+  vault_damaged: `the file with your servers and secrets is damaged or gone. If you have a copy of the folder "vault", stop twarrantd and put it back. Otherwise "twarrant servers add" begins a new one, and asks first. ${LEFT}`,
 };
 export const stopped = (status: string): Stopped => new Stopped(PROBLEMS[status] ?? `unexpected answer: ${status}`);
 

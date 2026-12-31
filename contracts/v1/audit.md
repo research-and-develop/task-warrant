@@ -15,9 +15,9 @@ The files in the folder are not part of the contract; what `--json` prints is.
   counted without these two. Calls beyond the [pace](mcp.md#tools) are turned away without a look and not counted. After a power cut, the last moments can be missing.
 - **When the service** started and stopped, and when a session opened and closed, for whom and
   with which factor. A lock never waits until it is recorded.
-- **Every change of the sign-in and of the [trusted scripts](scripts.md), before it is done,** and wrong attempts, counted per hour.
+- **Every change of the sign-in, the [trusted scripts](scripts.md), the [servers](service.md#servers) and their secrets, before it is done,** and wrong attempts, counted per hour.
 - **How much is missing:** entries that couldn't be written are counted per hour.
-- **Never** arguments, what a script printed, passwords, codes, other secrets or the text of an error.
+- **Never** arguments, addresses, what a script printed, passwords, codes, other secrets or the text of an error.
 
 **For how long.** Refusals and events for at least 90 days on which something was recorded.
 Jobs longer: up to 1,000,000 per client, of which the oldest goes when a new one needs its
@@ -71,6 +71,7 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 - **`exit_code`** is that of the script, or null as in the [contract for jobs](jobs.md#job).
 - **`returned`** is when nothing of the job ran any more, or when it was clear that it never
   began. Null: something may still run.
+- **`environment`** is `main`, that of the service, or `demo` in entries from before there were servers.
 - **From before there were scripts:** `script` holds the name of an operation, and `checksum` and `exit_code` are null.
 - **`call`** is `scripts`, `plan`, `run`, `status` or `cancel`. **`reason`** is
   `malformed_request`, `malformed_arguments`, `session_not_open`, `script_not_covered`,
@@ -86,4 +87,5 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 | `entries_lost` | `count` |
 | `sign_in_changed` | `what`: `set_up`, `password`, `second_factor_new`, `second_factor_off`, `passkey_added`, `passkey_removed`, `app_removed`, or `not_saved` when the change before it was not kept after all |
 | `scripts_changed` | `what`: `trusted`, `untrusted`, or `not_saved` when the change before it was not kept after all; `scripts`, a list of `name` and `checksum` |
+| `servers_changed` | `what`: `added`, `changed`, `removed`, `secret_set`, `secret_removed`, or `not_saved` when the change before it was not kept after all; `servers`, a list of names; `secret`, its name, or null when it is about the server itself |
 | `sign_in_failed` | `reason`: `wrong_password`, or `wrong_code` or `wrong_passkey`, each with the right password; `count`, `first`. `at` is the last one |

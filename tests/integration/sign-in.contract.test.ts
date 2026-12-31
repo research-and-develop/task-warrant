@@ -19,7 +19,8 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
     assert.deepEqual([await a('scripts', {}), await b('plan', disk)], [LOCKED, LOCKED]);
     await person.setsUp();
     await person.trusts(path.join(SCRIPTS, 'disk-report.sh'));
-    assert.deepEqual(await a('scripts', {}), LOCKED, 'a setup and trust open nothing');
+    await person.adds('web-01');
+    assert.deepEqual(await a('scripts', {}), LOCKED, 'a setup, a trusted script and a server open nothing');
     const shown = await person.unlocks('a', '--for', '2h');
     assert.match(shown.replaceAll('\n', ''), /\(2 hours\)/);
     assert.equal((await a('plan', disk))['status'], 'planned');

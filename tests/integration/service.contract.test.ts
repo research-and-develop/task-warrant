@@ -24,6 +24,7 @@ describe('mcp and jobs contract v1, through a shared service', { concurrency: 4 
   before(async () => {
     shared = place({ after: (run) => void undo.push(run as () => void) }, ...cases.map((_, index) => `case-${index}`));
     await shared.openFor('--all');
+    await shared.completes();
   });
   after(async () => {
     for (const run of undo) await run();

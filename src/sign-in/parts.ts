@@ -1,7 +1,9 @@
 /** What the sign-in needs, and what it says. */
 import type { Factor, PagePurpose } from '../core/operator/desk.ts';
 import type { WrongProof } from './judge.ts';
+import type { NewFactor } from './new-factor.ts';
 import type { HardSettings } from './password.ts';
+import type { Content } from './sealed-file.ts';
 
 export interface SignInParts {
   /** Null: there is no file. */
@@ -24,9 +26,23 @@ export interface Grant {
   readonly purpose: PagePurpose | 'set-up';
 }
 
+/** Who is signed in now, and what was unsealed for them. */
+export interface Current {
+  readonly grant: Grant;
+  /** By the time that passes, and by the clock: on Linux the first stands still while a laptop sleeps. */
+  readonly until: { readonly elapsed: number; readonly wall: number };
+  /** Stops the timer that forgets all this. */
+  forget(): void;
+  /** Null while there is no sign-in yet. */
+  readonly key: Uint8Array | null;
+  readonly content: Content;
+  readonly password: string;
+  factor: NewFactor | null;
+}
+
 const MINUTE = 60_000;
 /** A new phone takes time. */
-export const LASTS: Readonly<Record<Grant['purpose'], number>> = { unlock: 2 * MINUTE, password: 10 * MINUTE, 'second-factor': 10 * MINUTE, passkey: 10 * MINUTE, trust: 10 * MINUTE, 'set-up': 10 * MINUTE };
+export const LASTS: Readonly<Record<Grant['purpose'], number>> = { unlock: 2 * MINUTE, password: 10 * MINUTE, 'second-factor': 10 * MINUTE, passkey: 10 * MINUTE, trust: 10 * MINUTE, servers: 10 * MINUTE, 'set-up': 10 * MINUTE };
 
 export interface Wrong {
   readonly passwords: number;

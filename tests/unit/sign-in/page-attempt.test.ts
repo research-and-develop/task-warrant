@@ -256,7 +256,7 @@ describe('a new passkey', () => {
   it('counts once it has shown that it works, and signs in from then on', async () => {
     const { add, begin, open, answer, signIn } = await atPage();
     const key = await add('laptop');
-    assert.deepEqual(signIn.state, { is: 'ready', app: true, passkeys: [key.id], scripts: null });
+    assert.deepEqual(signIn.state, { is: 'ready', app: true, passkeys: [key.id], scripts: null, vault: null });
     const { attempt, got } = begin();
     const { ticket, challenge, ids } = open(attempt.key);
     assert.deepEqual(ids, [key.id]);

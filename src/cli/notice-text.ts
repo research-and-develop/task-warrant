@@ -1,6 +1,6 @@
 /** One notice, for a person, in the time of this computer. For a program there is `--json`. */
 import type { Notice } from '../notices/index.ts';
-import { CHANGED, FACTOR, FAILED, SCRIPTS, words } from './audit-text.ts';
+import { CHANGED, FACTOR, FAILED, SCRIPTS, serversText, words } from './audit-text.ts';
 import { counted } from './count-text.ts';
 import { localMoment, localTime } from './time-text.ts';
 
@@ -19,6 +19,8 @@ function about(notice: Notice): string {
       return `${CHANGED[notice.what] ?? `sign-in changed: ${words(notice.what)}`}. If that was not you: twarrant lock. Then stop twarrantd, delete its file "sign-in" and set up anew`;
     case 'scripts_changed':
       return `scripts ${SCRIPTS[notice.what]}: ${notice.scripts.join(', ')}${notice.what === 'trusted' ? '. If that was not you: twarrant lock, then twarrant password' : ''}`;
+    case 'servers_changed':
+      return `${serversText(notice)}. If that was not you: twarrant lock, then twarrant password`;
     case 'sign_in_failed':
       return `${FAILED[notice.reason]}${times(notice)}${notice.important ? '. If that was not you: twarrant password' : ''}`;
     case 'service_killed':

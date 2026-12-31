@@ -93,7 +93,7 @@ describe('unlock', () => {
     assert.deepEqual(await claude.scripts({}), { status: 'locked' });
     const { exitCode, out, seen } = await operator.unlocks('claude', '--for', '30m');
     assert.equal(exitCode, 0);
-    assert.match(seen, /Targets +web-01, db-01\nScripts +all 4, and those that you trust later\nCan change +pack-notes\nOpens for +claude \(NEW\)\nNew, closed +codex\nOpen +until \d{4}-\d\d-\d\d \d\d:\d\d \(30 minutes\)\n/);
+    assert.match(seen, /Servers +all: db-01, web-01\nScripts +all 4, and those that you trust later\nCan change +pack-notes\nOpens for +claude \(NEW\)\nNew, closed +codex\nOpen +until \d{4}-\d\d-\d\d \d\d:\d\d \(30 minutes\)\n/);
     assert.match(out, /^open for claude, until .* \(30 minutes\)$/);
     assert.equal((await claude.scripts({})).status, 'ok');
     const nothing = await codex.scripts({});
@@ -190,7 +190,7 @@ describe('unlock', () => {
     ensureOperatorKey(folder);
     const old = { status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, format: 1 };
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
-    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary: () => old as never, lock: assert.fail }, {} as OperatorDesk));
+    const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary: () => old as never, lock: assert.fail, servers: assert.fail }, {} as OperatorDesk));
     t.after(() => listener.close());
     const { exitCode, err } = await new Operator(folder).runs(['unlock'], []);
     assert.equal(exitCode, 1);

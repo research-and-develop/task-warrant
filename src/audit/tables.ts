@@ -6,8 +6,8 @@ import { asProblem, AuditProblem, MOVE_IT } from './problem.ts';
 
 /** "TWAL", so that another program's file is never taken for a log. */
 const APPLICATION = 0x5457_414c;
-/** Version 2 counts wrong sign-ins, 3 and 4 have words about passkeys and scripts, and 5 says which version of a script ran, and how it ended. */
-const VERSION = 5;
+/** Version 2 counts wrong sign-ins, 3 and 4 have words about passkeys and scripts, 5 says which version of a script ran, and how it ended, and 6 has words about servers. */
+const VERSION = 6;
 
 /**
  * `seq` is one running number over all tables: the order, whatever the clock says.
@@ -69,7 +69,7 @@ export const isOld = (version: number): boolean => version < VERSION;
 export function upgrade(database: DatabaseSync, from: number): void {
   inTransaction(database, () => {
     if (!hasSignIns(from)) database.exec(SIGN_INS);
-    database.exec(SCRIPT_COLUMNS);
+    if (!hasChecksums(from)) database.exec(SCRIPT_COLUMNS);
     database.exec(`PRAGMA user_version = ${VERSION}`);
   });
 }
@@ -88,7 +88,10 @@ export function kindOf(database: DatabaseSync): 'empty' | number {
 }
 
 /** `operation` is the name of a script. Before there were scripts it was something else, and no version of it is known. */
-export const jobColumns = (version: number): string => `seq, job, plan, client, environment, operation, target, warrant, started, ended, status, problem, returned, ${isOld(version) ? 'NULL AS checksum, NULL AS exit_code' : 'checksum, exit_code'}`;
+export const jobColumns = (version: number): string => `seq, job, plan, client, environment, operation, target, warrant, started, ended, status, problem, returned, ${hasChecksums(version) ? 'checksum, exit_code' : 'NULL AS checksum, NULL AS exit_code'}`;
+
+/** Since then a job says which version of a script ran. */
+const hasChecksums = (version: number): boolean => version >= 5;
 
 /** Since then wrong attempts to sign in are counted. */
 export const hasSignIns = (version: number): boolean => version >= 2;

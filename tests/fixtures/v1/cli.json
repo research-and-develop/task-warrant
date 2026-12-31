@@ -295,6 +295,55 @@
       "exitCode": 2,
       "stdout": { "equals": "" },
       "stderr": { "matches": "^twarrant second-factor: [^\\n]+\\n$" }
+    },
+    {
+      "name": "servers add asks nobody without a terminal",
+      "args": ["servers", "add", "web-01", "deploy@203.0.113.5"],
+      "exitCode": 1,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant servers: [^\\n]*terminal[^\\n]*\\n$" }
+    },
+    {
+      "name": "a server has an address, and nothing that ssh could take for an option",
+      "args": ["servers", "add", "web-01", "-oProxyCommand=x"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant servers: [^\\n]+\\n$" }
+    },
+    {
+      "name": "servers knows four things to do",
+      "args": ["servers", "edit", "web-01"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant servers: [^\\n]*add, change, check or remove[^\\n]*\\n$" }
+    },
+    {
+      "name": "a new user goes with add",
+      "args": ["servers", "check", "web-01", "--new-user"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant servers: [^\\n]*--new-user[^\\n]*\\n$" }
+    },
+    {
+      "name": "secrets set asks nobody without a terminal",
+      "args": ["secrets", "set", "DB_PASSWORD", "web-01"],
+      "exitCode": 1,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant secrets: [^\\n]*terminal[^\\n]*\\n$" }
+    },
+    {
+      "name": "the name of a secret has capital letters",
+      "args": ["secrets", "set", "db_password", "web-01"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant secrets: [^\\n]*capital letters[^\\n]*\\n$" }
+    },
+    {
+      "name": "a secret is for servers that are named",
+      "args": ["secrets", "set", "DB_PASSWORD"],
+      "exitCode": 2,
+      "stdout": { "equals": "" },
+      "stderr": { "matches": "^twarrant secrets: [^\\n]+\\n$" }
     }
   ]
 }

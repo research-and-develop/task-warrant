@@ -63,7 +63,7 @@ describe('twarrantd and its agents, as processes', { concurrency: 4 }, () => {
     for (let round = 0; round < 3; round++) {
       const all = Array.from({ length: 6 }, () => service());
       const said = await Promise.all(all.map(({ ready }) => ready));
-      assert.equal(said.filter((text) => text.includes('serving the demo')).length, 1, said.join(''));
+      assert.equal(said.filter((text) => text.includes('serving, locked')).length, 1, said.join(''));
       assert.equal(said.filter((text) => text.includes('already runs')).length, 5, said.join(''));
       const a = agent('a');
       assert.deepEqual(await (await askOver(a, 'modern'))('scripts', {}), { status: 'locked' }, 'it starts locked');

@@ -4,13 +4,13 @@ import { it } from 'node:test';
 import { createBroker } from '../../../src/broker/broker.ts';
 import type { Runner } from '../../../src/broker/runner.ts';
 import { decide, type Permit } from '../../../src/core/policy/decide.ts';
-import { GOOD_RUN, request, SCRIPTS, warrant } from '../service/fakes.ts';
+import { GOOD_RUN, PLACES, request, SCRIPTS, warrant } from '../service/fakes.ts';
 
 const NOW = 1_000;
 const signal = new AbortController().signal;
 
 function permit(): Permit {
-  const decision = decide(request(), { now: NOW, session: { state: 'open', end: 2_000 }, client: 'agent-01', environment: 'test', warrants: [warrant()], scripts: SCRIPTS });
+  const decision = decide(request(), { now: NOW, session: { state: 'open', end: 2_000 }, client: 'agent-01', environment: 'test', warrants: [warrant()], scripts: SCRIPTS, places: PLACES });
   assert.ok(decision.allowed);
   return decision.permit;
 }

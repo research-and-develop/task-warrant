@@ -34,8 +34,10 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/audit': { layers: ['src/core', 'src/kit'], builtins: ['node:sqlite'] },
   // What a person should hear of. Told by whoever is handed in, so it knows no channel and no folder.
   'src/notices': { layers: ['src/core', 'src/kit', 'src/audit'], builtins: [] },
-  // Can open its own session, so it must have no way to a script of the operator, or to start a program.
-  'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
+  // Connects the service with the gate. What is behind that is handed in.
+  'src/environment': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker'], builtins: [] },
+  // Can open its own session, so it must have no way to a script or a secret of the operator, or to start a program.
+  'src/demo': { layers: ['src/core', 'src/kit', 'src/service', 'src/broker', 'src/environment'], builtins: [] },
   // Any MCP server with tools: other projects can take it together with src/kit.
   'src/mcp/protocol': { layers: ['src/kit', 'src/wire'], builtins: [] },
   // The agent's side. It is handed one client's object and must have no way to the operator's.
@@ -55,14 +57,16 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/opener': { layers: [], builtins: ['node:child_process'] },
   // The keys for servers, and what `ssh` is told. It opens the way to a key for one run, and starts no program.
   'src/ssh': { layers: ['src/core'], builtins: ['node:crypto', 'node:fs', 'node:net'] },
+  // The real secrets. Gets and gives bytes, so it knows no folder, and it can't start a program or reach a network.
+  'src/vault': { layers: ['src/core', 'src/kit', 'src/ssh'], builtins: ['node:crypto'] },
   // Runs scripts. The only other place that can start a program. Who may run one was decided before.
   'src/runner': { layers: ['src/core', 'src/kit', 'src/ssh'], builtins: ['node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:fs/promises', 'node:path', 'node:stream'] },
   'src/cli': {
-    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files', 'src/runner'],
+    layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files', 'src/runner', 'src/ssh'],
     builtins: ['node:crypto', 'node:fs', 'node:util'],
   },
   // Of the runner only the entry knows, and it hands it in.
-  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/broker', 'src/runner', 'src/demo', 'src/cli'], builtins: ['node:crypto'] },
+  'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/vault', 'src/ssh', 'src/environment', 'src/runner', 'src/broker', 'src/cli'], builtins: ['node:crypto'] },
   // Runs any implementation from the outside, so it never sees the code under test.
   'tests/integration': {
     layers: ['tests/lib'],
@@ -122,6 +126,11 @@ guard({
     { path: 'src/broker/sample.ts', text: "import type { Limits } from '../service/index.ts';" },
     { path: 'src/demo/sample.ts', text: "import net from 'node:net';" },
     { path: 'src/demo/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
+    { path: 'src/demo/sample.ts', text: "import { Vault } from '../vault/index.ts';" },
+    { path: 'src/cli/sample.ts', text: "import { Vault } from '../vault/index.ts';" },
+    { path: 'src/mcp/sample.ts', text: "import { Vault } from '../vault/index.ts';" },
+    { path: 'src/link/sample.ts', text: "import { Vault } from '../vault/index.ts';" },
+    { path: 'src/service/sample.ts', text: "import { Vault } from '../vault/index.ts';" },
     { path: 'src/demo/sample.ts', text: "import { Catalogue } from '../scripts/index.ts';" },
     { path: 'src/service/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
     { path: 'src/broker/sample.ts', text: "import { runScript } from '../runner/index.ts';" },
@@ -130,7 +139,7 @@ guard({
     cli("import fs from 'fs';"),
     { path: 'src/mcp/protocol/sample.ts', text: "import type { ClientSide } from '../../core/jobs/client-side.ts';" },
     { path: 'src/mcp/protocol/sample.ts', text: "import { createTools } from '../tools.ts';" },
-    { path: 'src/mcp/sample.ts', text: "import { createDemo } from '../demo/index.ts';" },
+    { path: 'src/mcp/sample.ts', text: "import { createEnvironment } from '../environment/index.ts';" },
     { path: 'src/mcp/sample.ts', text: "import type { OperatorSide } from '../service/index.ts';" },
     { path: 'src/core/sample.ts', text: "import type { Tool } from '../mcp/protocol/index.ts';" },
     { path: 'src/link/sample.ts', text: "import { connect } from '../local/index.ts';" },

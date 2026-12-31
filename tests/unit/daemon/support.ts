@@ -7,18 +7,22 @@ import { main } from '../../../src/cli/main.ts';
 import { runCommand } from '../../../src/cli/run-command.ts';
 import { daemonCommand } from '../../../src/daemon/command.ts';
 import type { CliProcess } from '../../../src/cli/command.ts';
-import { createDemo, EVERYTHING } from '../../../src/demo/index.ts';
+import { DEMO_PLACES } from '../../../src/demo/index.ts';
+import { createEnvironment, EVERYTHING } from '../../../src/environment/index.ts';
 import { demoRunner, demoScripts } from '../../../src/demo/scripts.ts';
 import { createAgentEnd } from '../../../src/link/index.ts';
 import { addKey, connect, type DataFolder, identityOf, listClients } from '../../../src/local/index.ts';
 import { bufferIo, printing } from '../cli/buffer-io.ts';
 import { temporaryFolder, until } from '../local/support.ts';
 
-/** With scripts that only seem to run. */
-export const madeUp: typeof createDemo = (parts) => createDemo({ ...parts, scripts: () => demoScripts, runner: demoRunner });
+/** With scripts that only seem to run, on servers that are none. */
+export const madeUp: typeof createEnvironment = (parts) => createEnvironment({ ...parts, places: () => DEMO_PLACES, scripts: () => demoScripts, runner: demoRunner });
+
+/** With everything as it is, but on those servers. */
+export const placed: typeof createEnvironment = (parts) => createEnvironment({ ...parts, places: () => DEMO_PLACES });
 
 /** Open for everybody who has a key, as if somebody had unlocked it. */
-export const openFor = (folder: DataFolder): typeof createDemo => (parts) => {
+export const openFor = (folder: DataFolder): typeof createEnvironment => (parts) => {
   const demo = madeUp(parts);
   const end = demo.operator.now() + 3_600_000;
   demo.operator.open(end, demo.warrantsFor(listClients(folder), end, EVERYTHING), 'code');
@@ -30,7 +34,7 @@ export async function start(t: Pick<TestContext, 'after'>, folder: DataFolder, c
   const process = { stop: () => {}, uncaught: () => {}, kills: 0 };
   const command = daemonCommand((run) => { process.stop = run; }, create);
   const stdio = { ...printing(io).stdio, onUncaught: (run: () => void) => { process.uncaught = run; }, kill: () => { process.kills += 1; } };
-  const exitCode = runCommand('twarrantd', command, ['--environment', 'demo', '--page-port', 'none', '--data', folder.path], { ...printing(io), stdio, runScript });
+  const exitCode = runCommand('twarrantd', command, ['--page-port', 'none', '--data', folder.path], { ...printing(io), stdio, runScript });
   t.after(async () => { process.stop(); await exitCode; });
   const ended = { is: false };
   void exitCode.then(() => { ended.is = true; });

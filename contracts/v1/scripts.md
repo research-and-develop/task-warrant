@@ -102,6 +102,7 @@ What is trusted is known from the folder of the service, which every program of 
 - **What was shown is what is trusted,** also when the file changes meanwhile. The service keeps a copy.
 - **It counts at once** for every agent for which a session is open and covers it, and it says for whom that is. What runs already ends with
   the version it began with. While nothing is open it gives no agent anything. It never locks.
+- **It says which secrets are missing** on all servers, with the command for each.
 - **Agents see all that a script prints,** and it reminds of that. Only its own secrets are [replaced](#running).
 - On the [page](service.md#the-page) it takes the two words, like a change of
   the sign-in.
@@ -137,7 +138,7 @@ The exit code is 0 when that of the script is 0, 2 when an argument is wrong or 
 ### Logging in
 
 A script with `# login: ssh` reaches its target with `ssh`, `scp` or `sftp`, by the name in `TWARRANT_TARGET`. Address, user and port are
-set already.
+set already, by [`twarrant servers`](service.md#servers).
 
 - **It never has the key.** A small service signs each login as long as the script runs, and is gone with it. It leads to this one target only.
 - **The identity of the server must be the one on record,** and the key exchange must be hybrid, classical and post-quantum together, unless the operator
@@ -145,6 +146,7 @@ set already.
 - **Nothing is asked,** no other key is tried, and ours isn't passed on to the server.
 - **What it started on the server may go on after a stop here:** a command that prints nothing doesn't notice that nobody listens. So put `timeout 60` before
   such a command. When a script with a login was stopped, `may_still_run` of its [job](jobs.md) is true.
+- **A password for `sudo` or a program on the server** goes through the input, never into the command, where everybody on that server can see it.
 - **`twarrant try` can't log in:** it has made-up values only.
 
 ### How it ends
