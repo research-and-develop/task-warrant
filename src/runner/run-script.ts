@@ -12,6 +12,7 @@ import { settingsOfHome, writeOwnSsh } from './own-ssh.ts';
 import { type Program, programFor } from './programs.ts';
 import { createRunFolder, removeOld, type RunFolder } from './run-folder.ts';
 import { type Ran, run } from './running.ts';
+import { holdTmp } from './shared-tmp.ts';
 
 /** Port: the value of a secret for one target. Null: there is none. */
 export type SecretSource = (target: string, name: string) => string | null;
@@ -65,6 +66,7 @@ export async function runScript({ script, target, args, secretOf, loginTo }: Ord
   let ran: Ran | null = null;
   let isRemoved = false;
   let open: OpenLogin | null = null;
+  const letGo = await holdTmp(found.find, base, host);
   try {
     open = login === null ? null : await openLogin(folder, target, login, found, host);
     if (login !== null && open === null) return { ended: 'not_started', why: 'no_folder' };
@@ -72,6 +74,7 @@ export async function runScript({ script, target, args, secretOf, loginTo }: Ord
     ran = await run(start, host, AbortSignal.any([signal, late]), limits.maxBytes);
   } finally {
     open?.close();
+    letGo();
     isRemoved = await folder.remove();
   }
   if (ran === null) return { ended: 'not_started', why: 'no_stop' };

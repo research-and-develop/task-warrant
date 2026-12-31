@@ -124,7 +124,7 @@ The exit code is 0 when that of the script is 0, 2 when an argument is wrong or 
 | `TWARRANT_TARGET` | the name of the target |
 | `ARG_…` | every argument, in capital letters, with `_` for `-` |
 | its secrets | under the names in its first lines. If one is missing, it isn't started |
-| `HOME` and `TMPDIR` | empty folders of this run, on Windows also under the names that are usual there. They are deleted afterwards |
+| `HOME` and `TMPDIR` | empty folders of this run, on Windows also under the names that are usual there. They are deleted afterwards. `/tmp` is the one of the computer, so use `mktemp` or `$TMPDIR` |
 | `PATH` | that of whoever started `twarrantd` or `twarrant try`, without entries that depend on the current folder. On Windows the programs of Git for Windows come first |
 
 - **Nothing else of the operator's environment,** so `ssh`, `git` or `docker` don't find their logins by themselves. For that `ssh`, `scp`

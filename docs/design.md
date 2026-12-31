@@ -650,6 +650,8 @@ What a script gets, and when it ends, is in the [contract](../contracts/v1/scrip
 - **What Linux can't promise.** The guard has to find each process, and no more than that is possible without rights of its own. One that hides its
   environment, as `ssh-agent` does, is told but not ended, because it may be the operator's. One that ends and starts itself again without a pause can be missed. A
   namespace or a control group would hold them all, but not every computer lets a user make one. That is for phase 5.
+- **On Windows `/tmp` is shared** by all programs of Git for Windows that run at the same time, the operator's too, and the first of them decides where it is. So a
+  small helper starts before each script, in the operator's temporary folder, and stays as long. Otherwise `/tmp` was the folder of a run, and gone with it.
 - **Both also watch the service,** so a script ends when the service is killed.
 - **Without them nothing starts.** The guard proves first that it can find a mark, and the helper that it is in its job. A computer that forbids
   PowerShell to load code can't run scripts, and neither can macOS yet.

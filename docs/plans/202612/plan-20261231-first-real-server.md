@@ -195,7 +195,8 @@ All on 2026-12-31:
 - **The login can be tried for ten minutes after the change,** without another sign-in: the line has to get onto the server first.
 - **If your own `ssh` has another identity on record, Enter isn't enough:** `yes` has to be typed.
 - **`timeout` works in front of `sudo` too,** at least on Debian 13. The guide puts it behind anyway.
-- **The two-hundred-servers limit is only a number so far:** nobody has tried `servers` with that many.
+- **`/tmp` on Windows went away when two scripts overlapped.** GitHub's check found it; here an open Git Bash hid it. It is older than this plan.
+- **200 servers with 20 secrets each** were too many for one answer of `twarrant servers`, so it comes in parts. Found by trying it.
 
 What was tried by hand on 2026-12-31: the block for a new user, twice, in a container with Debian 13, with logins, `sudo` with and without a password, and `timeout` on both sides of it. Claude Code 2.1.358 and
 Codex 0.180.0 each wrote a script that logs in, with `timeout` at the right place and no secret on a command line, told only "use TaskWarrant". **Not tried:** a server

@@ -16,6 +16,7 @@ guard({
     'src/runner/on-linux.ts': 'reads what the guard of a script says',
     'src/runner/running.ts': 'reads what a script prints, and gives it back',
     'src/runner/run-folder.ts': 'writes the files of a run',
+    'src/runner/shared-tmp.ts': 'hears whether its helper is there',
     'src/runner/own-ssh.ts': 'writes the settings of ssh for a run',
     'src/runner/login.ts': 'writes the settings of ssh for a run that logs in, and reads what ssh can do',
     'src/ssh/key-service.ts': 'writes the file that leads ssh to the key service on Windows',
