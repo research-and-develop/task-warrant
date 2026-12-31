@@ -14,6 +14,20 @@ set -euo pipefail
 echo "Disks from $ARG_LIMIT % on:"
 df -P | awk -v limit="$ARG_LIMIT" 'NR > 1 { used = $(NF - 1); sub("%", "", used); if (used + 0 >= limit + 0) print }'`;
 
+/** The same for one that works on a server. */
+export const LOGIN_EXAMPLE = `#!/usr/bin/env bash
+# twarrant: restart-service
+# about: Restart one service of a server, and say whether it runs again
+# changes: restarts a service
+# login: ssh
+# arg: service name
+
+set -euo pipefail
+ssh "$TWARRANT_TARGET" "sudo -n timeout 60 systemctl restart '$ARG_SERVICE' && systemctl is-active '$ARG_SERVICE'"`;
+
+/** For a server where sudo asks. */
+export const SUDO_LINE = 'printf \'%s\\n\' "$SUDO_PASSWORD" | ssh "$TWARRANT_TARGET" \'sudo -S -p "" timeout 60 <command>\'';
+
 /** What each key is for. A test compares them with those that count. */
 const ABOUT_KEYS: Readonly<Record<(typeof KEYS)[number], string>> = {
   twarrant: 'the name: small letters, digits and "-". Always the first of these lines',
@@ -32,8 +46,26 @@ const ARGUMENTS: readonly string[] = [
   'arg: service name                letters, digits, "_" and "-", beginning with a letter',
 ];
 
+const ON_A_SERVER: readonly string[] = [
+  '3. TO WORK ON A SERVER, add "login: ssh". Then "ssh" by the name of the target gets in: address, user and key',
+  '   are set, and the script never sees the key. scp and sftp work the same way:',
+  '',
+  ...LOGIN_EXAMPLE.split('\n').map((line) => (line === '' ? '' : `   ${line}`)),
+  '',
+  '   - Exit code 255 means that ssh itself failed. Any other is that of the command on the server.',
+  '   - Put "timeout 60" before what runs there: when the script is stopped, a command on the server may go on.',
+  '     With sudo it stands behind sudo, as above.',
+  '   - "sudo -n" asks for nothing. Where the server wants a password, add "secret: SUDO_PASSWORD", and write:',
+  '',
+  `     ${SUDO_LINE}`,
+  '',
+  '   - Hand over every other secret like that, through the input, and take it there with "read -r". Inside the',
+  '     quotes of the command, everybody on that server could see it.',
+  '',
+];
+
 const RULES: readonly string[] = [
-  '3. KEEP TO THESE RULES.',
+  '4. KEEP TO THESE RULES.',
   '',
   '   - It can be stopped at any moment, and must be able to run again after that. Look first what is already',
   '     done. Write a file under another name, and rename it when it is complete.',
@@ -71,8 +103,7 @@ export function guide(command: (args: string) => string): readonly string[] {
     '',
     ...KEYS.flatMap((key) => [`   ${key.padEnd(width)}${ABOUT_KEYS[key]}`, ...(key === 'arg' ? ARGUMENTS.map((line) => `   ${' '.repeat(width)}  ${line}`) : [])]),
     '',
-    '   It runs on the computer of the user, and never by itself on the target: what it does there, it does over a',
-    '   connection of its own. It finds in its environment:',
+    '   It runs on the computer of the user, and never by itself on the target: see 3. It finds in its environment:',
     '',
     '   TWARRANT_TARGET   the name of the target that the agent chose, such as web-01',
     '   ARG_LIMIT         the argument "limit". "my-kind" becomes ARG_MY_KIND',
@@ -80,28 +111,33 @@ export function guide(command: (args: string) => string): readonly string[] {
     '   HOME, TMPDIR      empty folders that are deleted afterwards',
     '   PATH              that of the user. Nothing else of theirs is there',
     '',
-    '   No login of the user works in there, not even that of ssh. Whatever a connection needs, such as a user, a',
-    '   password or a key, is a "secret" of the script. Say in a comment below the first lines what each has to hold.',
+    '   No login of the user works in there. Whatever another connection needs, such as that to a database, is a',
+    '   "secret" of the script, best in one, such as DB_URL. Say in a comment below what each has to hold.',
     '',
+    ...ON_A_SERVER,
     ...RULES,
     ...lastSteps(command),
   ];
 }
 
 const lastSteps = (command: (args: string) => string): readonly string[] => [
-  '4. TRY IT with made-up values, if it can do no harm where you are. In Bash, on Windows that of Git:',
+  '5. TRY IT with made-up values, if it can do no harm where you are, and has no login. In Bash, on Windows that of Git:',
   '',
   '   TWARRANT_TARGET=web-01 ARG_LIMIT=80 bash disk-report.sh',
   '',
-  '5. CHECK IT. This says what is wrong, and in which line. NEW and CHANGED are fine:',
+  '6. CHECK IT. This says what is wrong, and in which line. NEW and CHANGED are fine:',
   '',
   `   ${command('scripts <file or folder>')}`,
   '',
-  '6. ASK THE USER TO TRUST IT. Only they can, in their own terminal. Give them this line with the full path:',
+  '7. ASK THE USER TO TRUST IT. Only they can, in their own terminal. Give them this line with the full path:',
   '',
   `   ${command('trust <file or folder>')}`,
   '',
-  '   Each later change needs that again. Until then the version that was trusted goes on running.',
+  '   Each later change needs that again. Until then the version that was trusted goes on running. It runs on each',
+  '   server that has its secrets, and a login if it wants one. The user adds those, and types the values:',
+  '',
+  `   ${command('servers add <name> <user>@<address>')}`,
+  `   ${command('secrets set <NAME> <server>...')}`,
   '',
   'For the AGENTS.md or CLAUDE.md of a repository with scripts:',
   '',

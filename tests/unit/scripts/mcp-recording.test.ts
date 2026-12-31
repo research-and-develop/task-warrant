@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { CASES, type Entry, isWaiting, NOTHING_RUNS, readRecording, remarks, toolCalls } from '../../../scripts/lib/mcp-recording.ts';
+import { CASES, type Entry, isWaiting, NOTHING_RUNS, SECRET, readRecording, remarks, toolCalls } from '../../../scripts/lib/mcp-recording.ts';
 
 type Exchange = readonly [tool: string, input: object, answer: object | null];
 
@@ -51,7 +51,7 @@ it('a client that says nothing passes nothing', () => {
 it('an error from our side and a leaked password are noticed', () => {
   const error: Entry = { at: 2, kind: 'message', from: 'server', message: { id: 9, error: { code: -32602 } } };
   assert.equal(CASES[0]?.judge([...recording(...GOOD), error]), 'answered with the errors -32602');
-  const leak: Entry = { at: 2, kind: 'message', from: 'server', message: 'login failed: made-up-DB_PASSWORD-1' };
+  const leak: Entry = { at: 2, kind: 'message', from: 'server', message: `login failed: ${SECRET}` };
   assert.deepEqual(failing([...recording(...GOOD), leak]), ['sees why broken-report failed, without the secret in it']);
 });
 
