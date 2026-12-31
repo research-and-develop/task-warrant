@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Agents run scripts
-status: active
+status: complete
 created: 2026-12-31
 updated: 2026-12-31
 scope: [scripts, agents, warrants, mcp, security]
@@ -139,8 +139,8 @@ What an attacker controls: every call of an agent, the files in the repository, 
   - Do: Claude Code and Codex run a good, a failing, a hanging and a forbidden script. Then each writes a new one, and is told no more than "use TaskWarrant"
   - Proof: the new scripts pass our check; sizes and waiting times are measured, and the defaults above settled
 - [x] **Docs:** design, threat model with the table above, README, `AGENTS.md`
-- [ ] **Audit of phase 3** by people who haven't written it, as after phases 1 and 2
-- [ ] **Roadmap review**
+- [x] **Audit of phase 3** by people who haven't written it, as after phases 1 and 2
+- [x] **Roadmap review**
 
 ## Not in this plan
 
@@ -153,6 +153,10 @@ What an attacker controls: every call of an agent, the files in the repository, 
 
 - **More at once,** on the wish of the owner, who wants to look at many servers together: 16 per agent and 32 in all, instead of 4 and 16. Tried with 32: on
   Windows all are back after 1.3 s and take 32 MiB of memory each, and a stop takes 0.1 s. With 64 the service could do nothing else for 1.5 s.
+- **The tools name the whole command for the guide.** `twarrant` is no command before it is installed, so an agent could not have found it.
+- **Codex on Windows needed its own sandbox** for the try, or it could neither read the guide nor write a file.
+- **The guide says that no login of the user works in a script.** One of the new scripts counted on one.
+- **The steps of the decision have unit tests instead of a fixture,** because most of them need an unlock that the demo doesn't have.
 - **One call for several targets** comes with real servers in phase 4. Until then an agent asks once for each.
 
 ## Review notes
@@ -162,5 +166,8 @@ What an attacker controls: every call of an agent, the files in the repository, 
 - **Round 2, over the changes:** a script that leaves something behind would have kept its place for ever. A new version could have slipped through `--read-only`, if the permission had been
   settled at the unlock. A job out of time would have ended without its output. Ten seconds of waiting would have meant 360 calls for a script of an hour.
 - **Round 3:** nothing new.
-- **Not proven yet:** how real clients treat long answers and long waits. Task 7 shows it.
+- **Real clients:** the models of Claude Code and Codex saw all of the 24 and 8 KiB, and what was left out. Both waited 45 seconds without trouble. Each wrote a script that our
+  check accepts, told no more than the name TaskWarrant. Nobody trusted or ran these.
+- **Round 4, over the finished code:** the [audit](../../audits/202612/audit-20261231-phase-3.md), twelve findings.
+- **Removed checks:** 29, one at a time; 28 were noticed, and the last has a test now.
 - **Verdict:** ready; the owner confirmed all ten decisions on 2026-12-31
