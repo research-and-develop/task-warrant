@@ -58,7 +58,7 @@ describe('a passkey that was used', () => {
   it('doesn\'t count with the signature of another key, of another text, or none', () => {
     const other = new Authenticator('ES256', mine.id);
     const answer = mine.use(CHALLENGE);
-    for (const wrong of [other.use(CHALLENGE), { ...answer, signature: mine.use('x').signature }, { ...answer, signature: 'AAAA' }, { ...answer, signature: '' }, { ...answer, id: other.id.replace(/^./, '_') }]) {
+    for (const wrong of [other.use(CHALLENGE), { ...answer, signature: mine.use('x').signature }, { ...answer, signature: 'AAAA' }, { ...answer, signature: '' }, { ...answer, id: `${mine.id.startsWith('_') ? 'A' : '_'}${mine.id.slice(1)}` }]) {
       assert.equal(isUsedBy(mine.stored, wrong, EXPECTED), false);
     }
   });
