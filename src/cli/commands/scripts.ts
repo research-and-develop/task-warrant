@@ -6,7 +6,7 @@ import { EXIT, type ExitCode } from '../exit-code.ts';
 import { jsonLine } from '../json-line.ts';
 import { dataFolder, dataOption, flag, UsageProblem } from '../options.ts';
 import { reviewed, trustedNow } from '../reviewed.ts';
-import { problemText } from '../script-text.ts';
+import { beginningOf, problemText } from '../script-text.ts';
 import { localTime } from '../time-text.ts';
 
 /** Public: contracts/v1/scripts.md. Works on the folders alone, so an agent can use it to see what is wrong with its script. */
@@ -62,6 +62,7 @@ function showThose({ io, options }: CommandCall, given: string, data: string | u
   if (!isJson) {
     if (search.silent.length > 0) io.out(`${counted(search.silent.length, 'other program')} in there without a line "twarrant: <name>"`);
     if (good.length + wrong.length === 0) io.out('no script for TaskWarrant');
+    if (good.length === 0) for (const line of ['', ...beginningOf(wrong[0]?.place)]) io.out(line);
   }
   return wrong.length > 0 ? EXIT.failed : EXIT.ok;
 }

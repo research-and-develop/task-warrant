@@ -50,7 +50,7 @@ async function readAll(terminal: Terminal, places: readonly string[], data: stri
   }
   const [open, done] = [good.filter(({ state }) => state !== 'trusted'), good.filter(({ state }) => state === 'trusted')];
   if (done.length > 0) terminal.say(`Trusted and unchanged: ${done.map(({ script }) => script.header.name).join(', ')}.`);
-  if (open.length === 0) throw new Stopped(good.length + wrong.length === 0 ? 'there is no script with a line "twarrant: <name>"' : `there is nothing new to trust. ${LEFT}`);
+  if (open.length === 0) throw new Stopped(good.length + wrong.length === 0 ? 'there is no script for TaskWarrant. How one begins: twarrant scripts <folder>' : `there is nothing new to trust. ${LEFT}`);
   const accepted: Reviewed[] = [];
   for (const [at, one] of open.entries()) {
     if (accepted.length === MOST) {

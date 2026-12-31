@@ -33,6 +33,17 @@ describe('scripts in a repository', () => {
     assert.deepEqual(silent.map((file) => path.basename(file)), ['silent.sh']);
   });
 
+  it('that are meant for us but don\'t say it in the right way are wrong, instead of not being seen', () => {
+    const block = '/**\r\n * twarrant: hello-world\r\n */\r\nconsole.log(1);';
+    const place = repository({
+      'a.js': block, 'b.sh': '#!/bin/bash\n#twarrant: b\n', 'c.py': '"""\ntwarrant: c\n"""\n', 'd': '#!/usr/bin/env node\n/* twarrant: d */\n', 'e.sh': scriptText({ name: 'e' }),
+      'late.js': `${'\n'.repeat(30)}// twarrant: x`, 'other.js': 'const twarrant = 1;', 'README.md': block, 'notes.txt': '# twarrant: x',
+    });
+    const { found, silent } = findScripts(place);
+    assert.deepEqual(found.map(({ place: at, read }) => [path.basename(at), read.ok ? 'good' : read.problems.map(({ line }) => line)]), [['a.js', [1, 2]], ['b.sh', [2]], ['c.py', [1, 2]], ['d', [2]], ['e.sh', 'good']]);
+    assert.deepEqual(silent, []);
+  });
+
   it('come with their files, and with the time of the last change in any of them', () => {
     const place = repository({ 'a.sh': scriptText({ more: LIB }), 'lib/a.sh': 'echo a\n' });
     utimesSync(path.join(place, 'a.sh'), 1_000, 1_000);
@@ -69,7 +80,7 @@ describe('scripts in a repository', () => {
 
   it('are asked for by a file that must be one', () => {
     const place = repository({ 'notes.txt': 'hello', 'bytes': new Uint8Array([255]) });
-    assert.deepEqual(problemsOf(path.join(place, 'notes.txt')).map(({ line }) => line), [2]);
+    assert.deepEqual(problemsOf(path.join(place, 'notes.txt')).map(({ line }) => line), [1, 2]);
     assert.equal(problemsOf(path.join(place, 'bytes')).length, 1);
     assert.throws(() => findScripts(path.join(place, 'gone')), NoScripts);
     assert.deepEqual(findScripts(place), { found: [], silent: [] });

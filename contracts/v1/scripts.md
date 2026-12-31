@@ -63,7 +63,8 @@ changes nothing. An agent uses it to see whether its script is right.
 
 - **Without a place** it lists the trusted scripts, one per line.
 - **With one** it reads that script, or all in that folder and below, and says how each stands. It leaves out links,
-  folders that begin with `.`, and `node_modules`. Other programs in there are counted, not judged.
+  folders that begin with `.`, and `node_modules`. A program that has `twarrant:` in its first ten lines in any other
+  form, such as in `/* */`, is `wrong`. Other programs in there are counted, not judged. If none is right, it shows how one begins.
 - **Exit code 1** when one of them is wrong, there is no such place, or the list of trusted scripts is damaged.
 
 `--json` prints one object per line. Every line has `state`; new fields and states may come:

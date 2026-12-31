@@ -55,16 +55,24 @@ const MAX_PATH = 200;
 const FIRST_LINE = /^#! ?(?:\/usr\/bin\/env |(?:\/usr(?:\/local)?)?\/bin\/)(\S+)$/;
 const isLanguage = (text: string): text is Language => LANGUAGES.some((language) => language === text);
 
+/** What its first line says, or null. */
+export function languageOf(text: string): Language | null {
+  const found = FIRST_LINE.exec(text.split('\n', 1)[0] ?? '')?.[1] ?? '';
+  return isLanguage(found) ? found : null;
+}
+
+/** For its first line. */
+export const A_LANGUAGE = `"#!/usr/bin/env" and one of ${LANGUAGES.join(', ')}`;
+
 /** The first lines of a script, or null when it doesn't say that it is one of ours. `text` has only `\n` as line ends. */
 export function readHeader(text: string): ReadHeader | null {
   const lines = text.split('\n');
-  const found = FIRST_LINE.exec(lines[0] ?? '')?.[1] ?? '';
-  const language = isLanguage(found) ? found : null;
+  const language = languageOf(text);
   const said = commentsOf(lines);
   if (!said.some(({ key }) => key === 'twarrant')) return null;
   // To Bash "//" is the name of a program.
   const reading = new Reading(language === 'node' ? '//' : '#');
-  if (language === null) reading.mistakes.push({ line: 1, expected: `"#!/usr/bin/env" and one of ${LANGUAGES.join(', ')}` });
+  if (language === null) reading.mistakes.push({ line: 1, expected: A_LANGUAGE });
   for (const [at, one] of said.entries()) reading.read(one, at === 0);
   return reading.end(language ?? 'sh', (said.at(-1)?.line ?? 1));
 }

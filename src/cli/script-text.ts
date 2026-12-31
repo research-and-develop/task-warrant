@@ -56,6 +56,12 @@ export function argumentText(argument: Argument): string {
 
 export const problemText = ({ path, line, expected }: Problem): string => `${path === null ? '' : `${path}: `}${line === null ? '' : `line ${line}: `}expected ${expected}`;
 
+/** For whoever has written none yet, or one that doesn't count. */
+export function beginningOf(place: string | undefined): readonly string[] {
+  const [program, mark] = place !== undefined && /\.[cm]?js$/i.test(place) ? ['node', '//'] : place?.toLowerCase().endsWith('.py') === true ? ['python3', '#'] : ['bash', '#'];
+  return ['A script begins like this:', '', `  #!/usr/bin/env ${program}`, `  ${mark} twarrant: disk-report`, `  ${mark} about: Which disks are nearly full`, `  ${mark} changes: nothing`];
+}
+
 interface Line {
   readonly sign: string;
   readonly number: number;

@@ -1,5 +1,5 @@
 /** A script with all its files, as the operator trusts it: text, and nothing that a person couldn't see. */
-import { type Header, type Mistake, readHeader } from './header.ts';
+import { A_LANGUAGE, type Header, languageOf, type Mistake, readHeader } from './header.ts';
 
 export interface ScriptFile {
   /** As the script names it, with `/`. */
@@ -30,7 +30,7 @@ export const MAX_SCRIPT_BYTES = 100 * 1024;
 export const withOurLineEnds = (text: string): string => text.replaceAll('\r\n', '\n');
 
 const EXPECTED = {
-  ours: 'a second line such as "# twarrant: disk-report", with the name of the script',
+  ours: 'a line such as "# twarrant: disk-report", with the name of the script. In JavaScript it begins with "//", and /* */ doesn\'t count',
   text: 'only text: no control characters but tab and line end, and no other kinds of line end',
   utf8: 'no other encoding than UTF-8',
   short: `at most ${MAX_SCRIPT_BYTES / 1024} KiB for the script and its files together`,
@@ -38,8 +38,9 @@ const EXPECTED = {
 
 /** The files that a script names, or what is wrong with it. Whoever calls it can fetch them then. */
 export function headerOf(text: string): { readonly ok: true; readonly header: Header } | { readonly ok: false; readonly problems: readonly Problem[] } {
-  const read = readHeader(withOurLineEnds(text));
-  if (read === null) return failed([{ path: null, line: 2, expected: EXPECTED.ours }]);
+  const ours = withOurLineEnds(text);
+  const read = readHeader(ours);
+  if (read === null) return failed([...(languageOf(ours) === null ? [{ path: null, line: 1, expected: A_LANGUAGE }] : []), { path: null, line: 2, expected: EXPECTED.ours }]);
   return read.ok ? read : failed(read.mistakes.map((mistake: Mistake) => ({ path: null, ...mistake })));
 }
 

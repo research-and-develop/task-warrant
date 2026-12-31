@@ -26,6 +26,9 @@ export class NoScripts extends Error {}
 const HEAD_BYTES = 32 * 1024;
 const MOST_FILES = 20_000;
 const DEEPEST = 12;
+/** Somebody meant to write a script for us, and it doesn't count as they wrote it. Not in a text about scripts, so only in a program. */
+const PROGRAM = /\.(?:sh|bash|py|[cm]?js)$/i;
+const MEANT = /^(?:[^\n]*\n){0,9}[^\n\w]*twarrant:/i;
 /** Nobody keeps scripts of their own there, and it can be huge. */
 const LEFT_OUT: ReadonlySet<string> = new Set(['node_modules']);
 
@@ -38,9 +41,11 @@ export function findScripts(given: string): Search {
   const [found, silent]: [Found[], string[]] = [[], []];
   for (const file of filesBelow(place)) {
     const head = textAt(file, HEAD_BYTES);
-    if (head?.startsWith('#!') !== true) continue;
-    if (readHeader(withOurLineEnds(head)) === null) silent.push(file);
-    else found.push(scriptAt(file));
+    if (head === null) continue;
+    const text = withOurLineEnds(head);
+    const isProgram = text.startsWith('#!');
+    if ((isProgram && readHeader(text) !== null) || ((isProgram || PROGRAM.test(file)) && MEANT.test(text))) found.push(scriptAt(file));
+    else if (isProgram) silent.push(file);
   }
   return { found, silent };
 }

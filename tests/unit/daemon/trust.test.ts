@@ -98,7 +98,7 @@ it('stopping, skipping everything or finding nothing trusts nothing', async (t) 
   const { folder, operator } = await atWork(t);
   const { place, write } = repository();
   const nothing = await operator.runs(['trust', place], []);
-  assert.match(nothing.err, /there is no script with a line/);
+  assert.match(nothing.err, /there is no script for TaskWarrant/);
   write('a');
   const [stopped, skipped, gone] = [await operator.runs(['trust', place], [[/^Enter trusts it/, null]]), await operator.runs(['trust', place], [SKIP]), await operator.runs(['trust', `${place}x`], [])];
   assert.deepEqual([stopped.exitCode, skipped.exitCode, gone.exitCode], [1, 1, 1]);
