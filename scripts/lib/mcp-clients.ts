@@ -4,14 +4,20 @@ import path from 'node:path';
 
 type Command = readonly [string, ...string[]];
 
+export interface May {
+  /** Nobody has to be asked before a job starts. */
+  readonly run: boolean;
+  /** Write files in its folder, and use a shell. */
+  readonly write: boolean;
+}
+
 export interface Client {
   readonly name: string;
   /** Its name for `twarrant clients add`. */
   readonly id: string;
   /** How to start it, or null when it isn't installed. */
   find(): Command | null;
-  /** `mayRun`: nobody has to be asked before a job starts. */
-  arguments(server: Command, prompt: string, mayRun: boolean): readonly string[];
+  arguments(server: Command, prompt: string, may: May): readonly string[];
   /** Asks a person before a tool that doesn't say it is harmless. */
   readonly asksFirst: boolean;
 }
@@ -41,11 +47,11 @@ const claude: Client = {
   id: 'claude',
   asksFirst: false,
   find: () => installed('claude', '@anthropic-ai/claude-code/cli.js'),
-  arguments: ([command, ...args], prompt) => [
+  arguments: ([command, ...args], prompt, may) => [
     ...['-p', prompt],
     ...['--mcp-config', JSON.stringify({ mcpServers: { demo: { command, args } } }), '--strict-mcp-config'],
-    ...['--allowedTools', 'mcp__demo'],
-    ...['--tools', ''],
+    ...['--allowedTools', ['mcp__demo', ...(may.write ? ['Read', 'Write', 'Edit', 'Bash'] : [])].join(',')],
+    ...['--tools', may.write ? 'Read,Write,Edit,Bash' : ''],
     ...['--setting-sources', ''],
     '--no-session-persistence',
   ],
@@ -59,12 +65,14 @@ const codex: Client = {
   id: 'codex',
   asksFirst: true,
   find: () => installed('codex', '@openai/codex/bin/codex.js'),
-  arguments: ([command, ...args], prompt, mayRun) => [
+  arguments: ([command, ...args], prompt, may) => [
     ...['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check'],
-    ...['--sandbox', 'read-only'],
+    ...['--sandbox', may.write ? 'workspace-write' : 'read-only'],
+    // Without a sandbox of Windows it would write nothing there. Nobody is there to be asked.
+    ...(may.write ? ['-c', 'windows.sandbox="unelevated"', '-c', 'approval_policy="never"'] : []),
     ...setting('command', command),
     ...setting('args', args),
-    ...(mayRun ? setting('tools.twarrant_jobs_run.approval_mode', 'approve') : []),
+    ...(may.run ? setting('tools.twarrant_jobs_run.approval_mode', 'approve') : []),
     prompt,
   ],
 };

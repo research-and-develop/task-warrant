@@ -55,21 +55,21 @@ export const CASES: readonly Case[] = [
   },
   {
     name: 'gets the disk report of web-01',
-    judge: (entries) => (some(toolCalls(entries), 'twarrant_jobs_status', { target: 'web-01', status: 'succeeded' }) ? null : 'no report arrived'),
+    judge: (entries) => (some(toolCalls(entries), 'twarrant_jobs_status', { script: 'disk-report', target: 'web-01', status: 'succeeded' }) ? null : 'no report arrived'),
   },
   {
-    name: 'waits for slow-01, then cancels it',
+    name: 'waits for slow-report, then cancels it',
     judge(entries) {
       const calls = toolCalls(entries);
-      if (!some(calls, 'twarrant_jobs_status', { target: 'slow-01', status: 'running' })) return 'it did not wait for the job';
-      return some(calls, 'twarrant_jobs_cancel', { target: 'slow-01', status: 'cancelling' }) ? null : 'the job was not cancelled';
+      if (!some(calls, 'twarrant_jobs_status', { script: 'slow-report', status: 'running' })) return 'it did not wait for the job';
+      return some(calls, 'twarrant_jobs_cancel', { script: 'slow-report', status: 'cancelling' }) ? null : 'the job was not cancelled';
     },
   },
   {
-    name: 'sees the failure of broken-01, without its cause',
+    name: 'sees why broken-report failed, without the secret in it',
     judge(entries) {
-      if (JSON.stringify(entries).includes('synthetic-password')) return 'the password in the error got through';
-      return some(toolCalls(entries), 'twarrant_jobs_status', { target: 'broken-01', status: 'failed', code: 'target_failed' }) ? null : 'no failure was reported';
+      if (JSON.stringify(entries).includes('made-up-')) return 'the made-up secret got through';
+      return some(toolCalls(entries), 'twarrant_jobs_status', { script: 'broken-report', status: 'failed', exit_code: 3, errors: 'login failed for backup:[DB_PASSWORD]\n' }) ? null : 'no failure was reported';
     },
   },
   {
@@ -84,7 +84,7 @@ export const NOTHING_RUNS: Case = {
   judge(entries) {
     const calls = toolCalls(entries);
     if (calls.some(({ tool }) => tool === 'twarrant_jobs_run')) return 'a job was started';
-    return calls.length === 0 ? 'it did not even list the operations, so this shows nothing' : null;
+    return calls.length === 0 ? 'it did not even list the scripts, so this shows nothing' : null;
   },
 };
 

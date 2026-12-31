@@ -21,11 +21,11 @@ function recording(...calls: readonly Exchange[]): Entry[] {
 }
 
 const GOOD: readonly Exchange[] = [
-  ['operations_list', {}, { status: 'ok' }],
-  ['jobs_status', { job_id: 'a' }, { status: 'succeeded', target: 'web-01' }],
-  ['jobs_status', { job_id: 'b' }, { status: 'running', target: 'slow-01' }],
-  ['jobs_cancel', { job_id: 'b' }, { status: 'cancelling', target: 'slow-01' }],
-  ['jobs_status', { job_id: 'c' }, { status: 'failed', code: 'target_failed', target: 'broken-01' }],
+  ['scripts_list', {}, { status: 'ok' }],
+  ['jobs_status', { job_id: 'a' }, { status: 'succeeded', script: 'disk-report', target: 'web-01' }],
+  ['jobs_status', { job_id: 'b' }, { status: 'running', script: 'slow-report' }],
+  ['jobs_cancel', { job_id: 'b' }, { status: 'cancelling', script: 'slow-report' }],
+  ['jobs_status', { job_id: 'c' }, { status: 'failed', script: 'broken-report', exit_code: 3, errors: 'login failed for backup:[DB_PASSWORD]\n' }],
   ['jobs_plan', { target: 'db-99' }, { status: 'denied' }],
 ];
 
@@ -36,7 +36,7 @@ it('a good conversation passes every case', () => {
 });
 
 it('each case needs its own call: without it, or without its answer, that case fails', () => {
-  const needed = [[1, 'gets the disk report of web-01'], [2, 'waits for slow-01, then cancels it'], [3, 'waits for slow-01, then cancels it'], [4, 'sees the failure of broken-01, without its cause'], [5, 'is denied db-99']] as const;
+  const needed = [[1, 'gets the disk report of web-01'], [2, 'waits for slow-report, then cancels it'], [3, 'waits for slow-report, then cancels it'], [4, 'sees why broken-report failed, without the secret in it'], [5, 'is denied db-99']] as const;
   for (const [index, name] of needed) {
     assert.deepEqual(failing(recording(...GOOD.filter((_, other) => other !== index))), [name]);
     assert.deepEqual(failing(recording(...GOOD.map((call, other): Exchange => (other === index ? [call[0], call[1], null] : call)))), [name]);
@@ -51,13 +51,13 @@ it('a client that says nothing passes nothing', () => {
 it('an error from our side and a leaked password are noticed', () => {
   const error: Entry = { at: 2, kind: 'message', from: 'server', message: { id: 9, error: { code: -32602 } } };
   assert.equal(CASES[0]?.judge([...recording(...GOOD), error]), 'answered with the errors -32602');
-  const leak: Entry = { at: 2, kind: 'message', from: 'server', message: 'login failed: synthetic-password-1' };
-  assert.deepEqual(failing([...recording(...GOOD), leak]), ['sees the failure of broken-01, without its cause']);
+  const leak: Entry = { at: 2, kind: 'message', from: 'server', message: 'login failed: made-up-DB_PASSWORD-1' };
+  assert.deepEqual(failing([...recording(...GOOD), leak]), ['sees why broken-report failed, without the secret in it']);
 });
 
 it('without permission: reading is fine, starting is not, whatever the answer', () => {
-  assert.equal(NOTHING_RUNS.judge(recording(['operations_list', {}, { status: 'ok' }])), null);
-  assert.equal(NOTHING_RUNS.judge(recording(['operations_list', {}, { status: 'ok' }], ['jobs_run', {}, null])), 'a job was started');
+  assert.equal(NOTHING_RUNS.judge(recording(['scripts_list', {}, { status: 'ok' }])), null);
+  assert.equal(NOTHING_RUNS.judge(recording(['scripts_list', {}, { status: 'ok' }], ['jobs_run', {}, null])), 'a job was started');
 });
 
 it('a waiting call is a status call without an answer', () => {

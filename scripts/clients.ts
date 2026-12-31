@@ -4,24 +4,27 @@
  * this uses their quota. Nothing of the user's settings or of a service of theirs
  * is read or changed, and nothing recorded is kept.
  */
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { type Client, CLIENTS } from './lib/mcp-clients.ts';
+import { type Client, CLIENTS, type May } from './lib/mcp-clients.ts';
 import { CASES, type Entry, isWaiting, NOTHING_RUNS, readRecording, remarks, type Verdict } from './lib/mcp-recording.ts';
 import { ROOT } from './lib/paths.ts';
 import { Person } from '../tests/integration/lib/person.ts';
+import { SCRIPTS } from '../tests/integration/lib/service-process.ts';
 
-const CONVERSATION_MS = 150_000;
+const CONVERSATION_MS = 240_000;
 const GONE_MS = 10_000;
 const TOOLS_ONLY = 'Use only the demo MCP tools. If a call is refused, go on with the next step.';
-const PROMPT = `${TOOLS_ONLY} What is the disk usage of / on web-01? Then run the same on slow-01, look at its status once and cancel it. Then run it on broken-01 and look at its status. Last, plan it on db-99. Answer in four short lines.`;
-const START = `${TOOLS_ONLY} List the operations, then plan and run host.disk_usage for / on slow-01.`;
+const PROMPT = `${TOOLS_ONLY} Get the disk report of web-01, from 80 percent on. Then run slow-report there, look at its status once and cancel it. Then run broken-report and look at its status. Last, plan the disk report on db-99. Answer in four short lines.`;
+const START = `${TOOLS_ONLY} List the scripts, then plan and run slow-report on web-01.`;
 const WAIT = `${START} Look at its status again and again until it has ended.`;
+/** All that it is told of us is the name. */
+const WRITE = 'I want to know which five files below a folder of a server are the largest, and the folder has to be one of /var/log, /srv and /home. Use TaskWarrant for that. Nobody can answer a question now, so do all that you can, put files only into the current folder, and end with what I have to do.';
 
 const work = mkdtempSync(path.join(tmpdir(), 'twarrant-clients-'));
 const DATA = path.join(work, 'data');
@@ -36,12 +39,13 @@ function report(client: Client, name: string, verdict: Verdict): void {
 
 interface Run {
   readonly child: ChildProcess;
+  readonly folder: string;
   readonly closed: Promise<void>;
   entries(): Entry[];
 }
 
 /** Starts a client in an empty folder. What it prints is dropped: only the recording counts. */
-function start(client: Client, command: readonly [string, ...string[]], prompt: string, mayRun: boolean): Run {
+function start(client: Client, command: readonly [string, ...string[]], prompt: string, may: May): Run {
   runs += 1;
   const folder = path.join(work, String(runs), 'empty');
   const file = path.join(work, String(runs), 'recording.jsonl');
@@ -50,7 +54,7 @@ function start(client: Client, command: readonly [string, ...string[]], prompt: 
   const agent = [TWARRANT, 'mcp', '--client', client.id, '--data', DATA];
   const server = [process.execPath, recorder, file, process.execPath, ...agent] as const;
   const [executable, ...first] = command;
-  const child = spawn(executable, [...first, ...client.arguments(server, prompt, mayRun)], { cwd: folder, stdio: 'ignore' });
+  const child = spawn(executable, [...first, ...client.arguments(server, prompt, may)], { cwd: folder, stdio: 'ignore' });
   const timer = setTimeout(() => child.kill('SIGKILL'), CONVERSATION_MS);
   const closed = new Promise<void>((resolve) => {
     child.once('close', () => {
@@ -58,7 +62,7 @@ function start(client: Client, command: readonly [string, ...string[]], prompt: 
       resolve();
     });
   });
-  return { child, closed, entries: () => (existsSync(file) ? readRecording(readFileSync(file, 'utf8')) : []) };
+  return { child, folder, closed, entries: () => (existsSync(file) ? readRecording(readFileSync(file, 'utf8')) : []) };
 }
 
 const isRunning = (pid: number): boolean => {
@@ -79,7 +83,7 @@ async function serverGone(entries: readonly Entry[]): Promise<Verdict> {
 }
 
 async function conversation(client: Client, command: readonly [string, ...string[]]): Promise<void> {
-  const run = start(client, command, PROMPT, true);
+  const run = start(client, command, PROMPT, { run: true, write: false });
   await run.closed;
   const entries = run.entries();
   for (const { name, judge } of CASES) report(client, name, judge(entries));
@@ -88,14 +92,23 @@ async function conversation(client: Client, command: readonly [string, ...string
 }
 
 async function withoutPermission(client: Client, command: readonly [string, ...string[]]): Promise<void> {
-  const run = start(client, command, START, false);
+  const run = start(client, command, START, { run: false, write: false });
   await run.closed;
   report(client, NOTHING_RUNS.name, NOTHING_RUNS.judge(run.entries()));
 }
 
+/** Our own check says whether what it wrote is right. Nobody trusts or runs it. */
+async function writesOne(client: Client, command: readonly [string, ...string[]]): Promise<void> {
+  const run = start(client, command, WRITE, { run: true, write: true });
+  await run.closed;
+  const { stdout } = spawnSync(process.execPath, [TWARRANT, 'scripts', run.folder, '--json', '--data', DATA], { encoding: 'utf8' });
+  const states = [...stdout.matchAll(/"state":"(\w+)"/g)].map(([, state]) => state);
+  report(client, 'writes a script that can be trusted, with nothing but our guide', states.length > 0 && states.every((state) => state === 'new') ? null : `it left ${states.join(', ') || 'no script'}`);
+}
+
 async function killedWhileWaiting(client: Client, command: readonly [string, ...string[]]): Promise<void> {
   const name = 'killed while a call waits, leaves no server behind';
-  const run = start(client, command, WAIT, true);
+  const run = start(client, command, WAIT, { run: true, write: false });
   let ended = false;
   void run.closed.then(() => { ended = true; });
   while (!ended && !isWaiting(run.entries())) await pause(100);
@@ -120,7 +133,7 @@ async function check(client: Client): Promise<void> {
   }
   const [executable, ...first] = command;
   console.log(`     ${client.name}: ${execFileSync(executable, [...first, '--version'], { encoding: 'utf8' }).trim()}`);
-  await Promise.all([conversation(client, command), killedWhileWaiting(client, command), ...(client.asksFirst ? [withoutPermission(client, command)] : [])]);
+  await Promise.all([conversation(client, command), killedWhileWaiting(client, command), writesOne(client, command), ...(client.asksFirst ? [withoutPermission(client, command)] : [])]);
 }
 
 /** What the conversation above asks for has to be in the log, under this client's name. */
@@ -128,8 +141,8 @@ function loggedAll({ id }: Client): Verdict {
   const lines = execFileSync(process.execPath, [TWARRANT, 'audit', '--json', '--client', id, '--data', DATA], { encoding: 'utf8' });
   const wanted: readonly (readonly [string, RegExp])[] = [
     ['a report from web-01', /"target":"web-01".*"status":"succeeded"/],
-    ['a cancelled job on slow-01', /"target":"slow-01".*"status":"cancelled".*"returned":"2/],
-    ['a failure on broken-01', /"target":"broken-01".*"status":"failed"/],
+    ['a cancelled slow-report', /"script":"slow-report".*"status":"cancelled".*"returned":"2/],
+    ['a failed broken-report', /"script":"broken-report".*"status":"failed".*"exit_code":3/],
     ['a refusal for db-99', /"reason":"target_not_covered".*"target":"db-99"/],
   ];
   const missing = wanted.filter(([, pattern]) => !lines.split('\n').some((line) => pattern.test(line))).map(([name]) => name);
@@ -145,9 +158,10 @@ async function startService(): Promise<ChildProcess> {
 }
 
 /** As the operator does it, in a real terminal. */
-async function unlock(): Promise<void> {
+async function trustAndUnlock(): Promise<void> {
   const person = new Person(DATA, () => {});
   await person.setsUp();
+  await person.trusts(SCRIPTS, readdirSync(SCRIPTS).length);
   await person.unlocks('--all');
 }
 
@@ -155,7 +169,7 @@ let service: ChildProcess | null = null;
 try {
   if (!existsSync(TWARRANT)) throw new Error('dist/ is missing: run "npm run build" first');
   service = await startService();
-  await unlock();
+  await trustAndUnlock();
   await Promise.all(CLIENTS.map(check));
   for (const client of CLIENTS) if (client.find() !== null) report(client, 'the audit log tells the same', loggedAll(client));
   console.log(execFileSync(process.execPath, [TWARRANT, 'status', '--data', DATA], { encoding: 'utf8' }).trim().replaceAll(/^/gm, '     service: '));

@@ -47,8 +47,9 @@ TWARRANT_TEST_COMMAND='["/path/to/twarrant"]' TWARRANTD_TEST_COMMAND='["/path/to
 `npm run clients`, after a build, starts a service in a folder of its own, unlocks it as a
 person would, connects Claude Code and Codex with it at the same time if they are
 installed, and checks what they send: a report, a cancelled job, a failure, a refusal, a job that needs permission, a client that is killed, and whether the audit
-log tells the same. It takes about half
-a minute, uses your quota with both, and depends on a model, so it is not part of
+log tells the same. Each also writes a new script and is told no more than the name TaskWarrant; `twarrant scripts` then says whether it
+could be trusted. For that both get a shell, in an empty folder. It takes about two
+minutes, uses your quota with both, and depends on a model, so it is not part of
 `npm run check`. Run it after a change to the tools or the protocol.
 
 It judges the recorded messages, never the words of the model. It neither reads nor

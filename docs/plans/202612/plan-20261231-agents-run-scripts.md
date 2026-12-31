@@ -134,11 +134,11 @@ What an attacker controls: every call of an agent, the files in the repository, 
   - Do: `unlock` shows how many scripts open, which of them change something, and that later ones count too; `trust` has the reminder and says for whom a
     script is open now
   - Proof: a real terminal, both ways to open less, no script trusted yet, damaged list
-- [ ] **7. Real clients,** with your quota
+- [x] **7. Real clients,** with your quota
   - Files: `scripts/clients.ts`, `scripts/lib/`
   - Do: Claude Code and Codex run a good, a failing, a hanging and a forbidden script. Then each writes a new one, and is told no more than "use TaskWarrant"
   - Proof: the new scripts pass our check; sizes and waiting times are measured, and the defaults above settled
-- [ ] **Docs:** design, threat model with the table above, README, `AGENTS.md`
+- [x] **Docs:** design, threat model with the table above, README, `AGENTS.md`
 - [ ] **Audit of phase 3** by people who haven't written it, as after phases 1 and 2
 - [ ] **Roadmap review**
 

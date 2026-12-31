@@ -93,9 +93,11 @@ describe('twarrant mcp as a process', { concurrency: 4 }, () => {
     peer.send('{"jsonrpc":');
     await peer.next();
     await peer.close();
-    const said = peer.stdout() + (await peer.ended).stderr;
+    // The agent is told what to type for the guide. Whoever started us knows that path.
+    const said = peer.stdout().replace(/"instructions":"(?:[^"\\]|\\.)*"/, '') + (await peer.ended).stderr;
+    assert.match(peer.stdout(), /"instructions":"[^\n]*index\.js\S* help scripts/);
     assert.doesNotMatch(said, new RegExp(secret));
-    assert.ok(!said.includes(ROOT) && !said.includes(JSON.stringify(ROOT).slice(1, -1)), 'nor does a path');
+    assert.ok(!said.includes(ROOT) && !said.includes(JSON.stringify(ROOT).slice(1, -1)), 'nor does a path anywhere else');
   });
 
   it('an error nobody caught: one line, without its text, and exit code 1', async () => {

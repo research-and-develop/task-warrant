@@ -1,7 +1,7 @@
 import type { AgentSide } from '../core/jobs/agent-side.ts';
 import type { Clock } from '../core/jobs/waiting.ts';
 import { McpServer } from '../mcp/protocol/index.ts';
-import { createTools, INSTRUCTIONS } from '../mcp/tools.ts';
+import { createTools } from '../mcp/tools.ts';
 import { LineReader, Outbox } from '../wire/index.ts';
 import { systemClock } from './clock.ts';
 import { packageVersion } from './package-version.ts';
@@ -17,13 +17,15 @@ export type Why = 'client-gone' | 'unexpected';
 
 export interface Served {
   readonly agent: AgentSide;
+  /** What the agent is told first. */
+  readonly instructions: string;
   /** The client is gone. Only an environment of its own may be locked here. */
   leave(): Promise<unknown>;
 }
 
 /** Serves one MCP client until it goes. */
-export async function serveMcp({ agent, leave }: Served, stdio: Stdio, clock: Clock = systemClock): Promise<Why> {
-  const { server, outbox, ended, failed } = connect(agent, stdio, clock);
+export async function serveMcp({ agent, instructions, leave }: Served, stdio: Stdio, clock: Clock = systemClock): Promise<Why> {
+  const { server, outbox, ended, failed } = connect({ agent, instructions }, stdio, clock);
   const why = await ended;
   server.close();
   stdio.stopReading();
@@ -33,7 +35,7 @@ export async function serveMcp({ agent, leave }: Served, stdio: Stdio, clock: Cl
   return failed() ? 'unexpected' : why;
 }
 
-function connect(agent: AgentSide, stdio: Stdio, clock: Clock) {
+function connect({ agent, instructions }: Pick<Served, 'agent' | 'instructions'>, stdio: Stdio, clock: Clock) {
   const { promise: ended, resolve: end } = Promise.withResolvers<Why>();
   const clientGone = () => {
     end('client-gone');
@@ -45,7 +47,7 @@ function connect(agent: AgentSide, stdio: Stdio, clock: Clock) {
   const server = new McpServer({
     name: 'taskwarrant',
     version: packageVersion(),
-    instructions: INSTRUCTIONS,
+    instructions,
     tools: createTools(agent),
     limits: LIMITS,
     now: () => clock.now(),

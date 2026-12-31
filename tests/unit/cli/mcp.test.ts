@@ -89,7 +89,7 @@ it('an error nobody caught: INTERNAL without its text, exit code 1', async () =>
 it('a client that goes away: the session is locked, once', async () => {
   const { stdio, process } = standIn();
   let locked = 0;
-  const why = serveMcp({ agent: agentOf(openDemo()), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
+  const why = serveMcp({ instructions: '', agent: agentOf(openDemo()), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
   process.end();
   assert.equal(await why, 'client-gone');
   assert.equal(locked, 1);
@@ -100,7 +100,7 @@ it('a service that throws: no answer, the session is locked, and the caller is t
   const broken = () => { throw new Error('password=hunter2'); };
   let locked = 0;
   const client = { scripts: broken, plan: broken, run: broken, status: broken, cancel: broken };
-  const why = serveMcp({ agent: waitingSide(client, systemClock), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
+  const why = serveMcp({ instructions: '', agent: waitingSide(client, systemClock), leave: () => { locked += 1; return Promise.resolve(); } }, stdio);
   process.bytes(Buffer.from('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n'));
   process.bytes(Buffer.from('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"twarrant_scripts_list"}}\n'));
   assert.equal(await why, 'unexpected');
@@ -109,7 +109,7 @@ it('a service that throws: no answer, the session is locked, and the caller is t
 
 it('an error nobody caught while it ends is reported all the same', async () => {
   const { stdio, process } = standIn();
-  const why = serveMcp({ agent: agentOf(openDemo()), leave: () => { process.uncaught(); return Promise.resolve(); } }, stdio);
+  const why = serveMcp({ instructions: '', agent: agentOf(openDemo()), leave: () => { process.uncaught(); return Promise.resolve(); } }, stdio);
   process.end();
   assert.equal(await why, 'unexpected');
 });
@@ -121,7 +121,7 @@ describe('the limits of the program', () => {
     const demo = openDemo();
     const client = demo.forClient(DEMO_CLIENT);
     const standing = { now: () => 0, after: () => () => {} };
-    const why = serveMcp({ agent: waitingSide(client, standing), leave: () => demo.operator.lock() }, stdio, standing);
+    const why = serveMcp({ instructions: '', agent: waitingSide(client, standing), leave: () => demo.operator.lock() }, stdio, standing);
     let id = 0;
     const call = async (name: string, args: object): Promise<string> => {
       id += 1;

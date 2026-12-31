@@ -41,6 +41,9 @@ status says nothing.
 In 2026-07-28 every result has `resultType: "complete"` and the server's name and
 version in `_meta`. Unknown fields of a message and unknown notifications are ignored.
 
+The `instructions` tell an agent how to work with the [tools](#tools), and what to type to learn [how to write a script](cli.md#commands). That command holds the path of
+this program, unless it is installed. No other answer has a path.
+
 ## Tools
 
 | Tool | Call of the [jobs contract](jobs.md#calls) | `annotations` |

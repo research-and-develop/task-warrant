@@ -290,7 +290,8 @@ chosen while building and can be changed cheaply.
 | `untrust` stops the script where it runs (2026-12-31) | Whoever takes trust away doesn't want it to go on |
 | A script that changes something runs once at a time on a target; one that reads as often as there is room (2026-12-31) | Two that pack the same files at once could destroy them. Reading many servers at once is what agents do most |
 | An agent sees the output and the errors, also of a failed script, and never the code (2026-12-31) | It has to repair what it wrote. The code lies in the repository anyway |
-| An agent gets 24 KiB of output and 8 KiB of errors (*default*) | Claude Code warns above 10,000 tokens. The largest answer must also fit into one message, when each character takes six bytes |
+| An agent gets 24 KiB of output and 8 KiB of errors (2026-12-31) | The models of Claude Code and Codex both saw all of it, and what was left out (tried). Claude Code warns above 10,000 tokens. The largest answer must also fit into one message, when each character takes six bytes |
+| The tools name the command for the guide with its whole path (2026-12-31) | Without an installation `twarrant` is no command. Whoever started us knows that path |
 | `twarrant help scripts` teaches an agent to write one (2026-12-31) | It works in every repository, and the tools name it |
 | Every change of a script needs trust again (2026-12-31) | The protection is that somebody has read it |
 | The service is started by hand until the protected mode exists (2026-12-28) | An agent must not start it: it would run in the agent's process tree, with its environment |
