@@ -20,5 +20,8 @@ soap spider spoon star stone summer sun table tiger tomato tower train tree tuli
 valley violin wagon wall watch whale wheel window winter wolf wood yellow zebra zoo paddle velvet
 `.trim().split(/\s+/);
 
-/** For a person to compare on two screens. They keep nothing secret. */
+/** For a person, who has two screens in front of them. They keep nothing secret from a program that began a sign-in. */
 export const twoWords = (): string => [0, 0].map(() => WORDS[randomInt(WORDS.length)]).join(' ');
+
+/** However a person writes them. */
+export const isSameWords = (typed: string, words: string): boolean => typed.trim().toLowerCase().split(/[\s-]+/).join(' ') === words;

@@ -42,8 +42,8 @@ million jobs, and the bell in different terminals. Task 1 does that first.
 | 5,000 new refusals | 9 ms | 7 ms |
 | from the beginning, with a million refusals instead | 2 s | not tried |
 
-The bell reaches a terminal on Linux. `winpty`, which an old Git Bash needs, swallows it. Whether it can be heard in
-Windows Terminal is for the owner to say.
+The bell reaches a terminal on Linux. `winpty`, which an old Git Bash needs, swallows it. In Windows Terminal the owner saw
+the notice of a wrong code; the sound of the computer was off, so the bell itself is still to be heard.
 
 ## Decisions
 

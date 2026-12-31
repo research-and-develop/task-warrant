@@ -1,10 +1,13 @@
-/** A sign-in in the browser, as the terminal sees it: it shows the link and the words to compare, and waits. */
+/** A sign-in in the browser, as the terminal sees it: it shows the link and the words to compare or to type, and waits. */
 import type { PagePurpose, SignedIn } from '../core/operator/desk.ts';
 import type { FarDesk } from '../link/index.ts';
 import { LEFT, type Session, Stopped, stopped } from './person.ts';
 
 /** The service waits a while before each answer, and ends it all by itself much earlier. */
 const QUESTIONS = 1_000;
+
+/** A page for a change of the sign-in doesn't show the words: then whoever has no terminal that does can't go on. */
+const whatToDo = (purpose: PagePurpose): string => (purpose === 'unlock' ? 'Sign in there if it shows the same words.' : 'Type the two words there, and sign in.');
 
 export async function signInOnPage({ terminal, desk: connect, browser, interruption }: Session, purpose: PagePurpose): Promise<{ readonly desk: FarDesk; readonly signed: SignedIn }> {
   const desk = await connect();
@@ -17,7 +20,7 @@ export async function signInOnPage({ terminal, desk: connect, browser, interrupt
   terminal.say(`Page     ${begun.address}`);
   terminal.say(`Words    ${begun.words}`);
   terminal.say('');
-  terminal.say(`${isOpen ? 'It opens in your browser.' : 'Open it in the browser of this computer.'} Sign in there if it shows the same words.`);
+  terminal.say(`${isOpen ? 'It opens in your browser.' : 'Open it in the browser of this computer.'} ${whatToDo(purpose)}`);
   terminal.say('Ctrl+C stops it.');
   const result = await waitFor(() => desk.ask('page_result', {}));
   if (result.status !== 'signed_in') throw WHY[result.status] === undefined ? stopped(result.status) : new Stopped(`${WHY[result.status]}. ${LEFT}`);

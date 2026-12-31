@@ -289,7 +289,8 @@ service will accept.
 | `https://localhost` that demands HTTPS for the name | didn't stop our page in any of them |
 | A service in WSL, Edge on Windows | works, also with a passkey |
 | Bitwarden in Firefox, by the owner | makes a passkey and signs in with it. It typed its user name into the number |
-| Bitwarden and the password, by the owner on 2026-12-30 | it did not offer to save it: the name was hidden and read-only. Changed, and to be tried again |
+| Bitwarden and the password, by the owner on 2026-12-30 | it did not offer to save it: the name was hidden and read-only. Changed, and tried again the same day: it saves it |
+| The link, opened by Windows in the owner's Firefox, on 2026-12-30 | opens with the two words |
 
 **Not tried:** whether Bitwarden fills in the password, on our port and on another; Windows Hello and a security key. None of it changes a decision.
 
@@ -327,11 +328,10 @@ service will accept.
   opened for its own sign-in now works, if you sign in there without having asked for it. The owner
   takes that on: they know when they unlock. What this plan says about the number is how it was.
 - **More than an unlock is at stake** on a page for a new password or second factor: the program that began it gets that
-  change. Found by the [audit](../../audits/202612/audit-20261230-phase-2.md); the page warns in red now, and
-  whether it asks for more is the owner's decision.
+  change. Found by the [audit](../../audits/202612/audit-20261230-phase-2.md); so there the page asks for the
+  two words and doesn't show them (owner, 2026-12-30). An unlock stays as it was.
 - **Tried with the link:** Firefox 162, started as Windows starts it, hands over the key, shows an address without
-  it, and lets the page close itself. **Not tried:** the opener of Windows with this link, because it
-  opens the owner's own browser.
+  it, and lets the page close itself. The opener of Windows does so too, tried by the owner.
 - **The browser's answers are not kept as fixtures:** a passkey in software makes them, so each
   comparison can be broken alone, and the browser itself runs in `page.contract.test.ts`.
 - **Compared once with `@simplewebauthn/server` 14.2.1** on 20,000 answers, right and changed ones.

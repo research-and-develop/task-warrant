@@ -12,16 +12,20 @@ export async function atPage() {
   const clock = { wall: () => runtime.time, elapsed: () => runtime.elapsed(), after: (ms: number, run: () => void) => runtime.after(ms, run) };
   const page = new PageSignIn({ signIn, clock, origin: ORIGIN });
   /** A terminal that asks, and what it was handed. */
+  const began = (words: string) => void (terminal.words = words);
   const begin = (purpose: PagePurpose = 'unlock') => {
     const got: SignedInAttempt[] = [];
     const attempt = page.begin({ purpose, signedIn: (signed) => void got.push(signed) });
+    began(attempt.words);
     return { attempt, got };
   };
   const open = (key: string) => {
     const opened = page.open(key);
     return opened.status === 'open' ? opened : assert.fail(opened.status);
   };
-  const answer = (ticket: string, proof: Parameters<PageSignIn['answer']>[2], password = PASSWORD) => finished(page.answer(ticket, password, proof), runtime);
+  /** The words of the terminal that asked last. */
+  const terminal = { words: '' };
+  const answer = (ticket: string, proof: Parameters<PageSignIn['answer']>[2], password = PASSWORD, words = terminal.words) => finished(page.answer(ticket, password, proof, words), runtime);
   /** From the terminal's question to a passkey that is kept. */
   const add = async (name: string, key = new Authenticator()) => {
     const { attempt } = begin('passkey');
@@ -35,5 +39,5 @@ export async function atPage() {
     assert.deepEqual(await page.used(ticket, key.use(made.challenge)), { status: 'done' });
     return key;
   };
-  return { ...all, page, begin, open, answer, add };
+  return { ...all, page, begin, began, open, answer, add };
 }

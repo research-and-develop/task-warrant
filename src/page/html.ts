@@ -27,13 +27,17 @@ export const HTML = page(`<p id="about" class="about">Sign in for a terminal on 
 <div id="compare" class="compare" hidden>
 <p id="words" class="words"></p>
 <p class="hint">Not the words in your terminal? Close this page.</p>
-<p id="danger" class="danger" hidden>Whoever began this can then change how you sign in.</p>
 </div>
+<p id="danger" class="compare danger" hidden>Your terminal shows no words? Close this page: a program wants to change how you sign in.</p>
 <form id="sign-in">
+<div id="typed-row" class="row" hidden>
+<label for="typed">Words</label>
+<input id="typed" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="the two words in your terminal" data-bwignore="true" data-1p-ignore="true" data-lpignore="true" data-form-type="other">
+</div>
 <label for="username">Name</label>
 <input id="username" name="username" autocomplete="username" value="TaskWarrant" maxlength="100" spellcheck="false" title="Only for your password manager">
 <label for="password">Password</label>
-<input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+<input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024">
 <div id="code-row" class="row">
 <label for="code" id="code-label">Code</label>
 <input id="code" name="code" class="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="40">

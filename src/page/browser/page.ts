@@ -1,24 +1,7 @@
 /** Runs in the browser. It keeps nothing: the ticket is gone with the page, and the service checks all of it. */
 
-import { made, type NewPasskey, used } from './passkeys.ts';
-
-interface Open {
-  readonly ticket: string;
-  readonly purpose: string;
-  readonly words: string;
-  readonly app: boolean;
-  readonly factor: boolean;
-  ids: readonly string[];
-  challenge: string;
-}
-
-type Said =
-  | ({ readonly status: 'open' } & Open)
-  | { readonly status: 'wrong' | 'use'; readonly challenge: string }
-  | { readonly status: 'paused'; readonly challenge: string; readonly until: string }
-  | ({ readonly status: 'make' } & NewPasskey)
-  | { readonly status: 'none' | 'taken' | 'signed_in' | 'over' | 'busy' | 'waiting' | 'done' | 'not_recorded' | 'not_saved' | 'no_answer' };
-type Make = Extract<Said, { readonly status: 'make' }>;
+import { ask, type Make, type Open, type Said } from './ask.ts';
+import { made, used } from './passkeys.ts';
 
 /** Far longer than the service waits. */
 const MOST_QUESTIONS = 100;
@@ -29,7 +12,7 @@ function element<T extends HTMLElement>(id: string, kind: new () => T): T {
   if (found instanceof kind) return found;
   throw new Error(`no ${id}`);
 }
-const [password, code] = [element('password', HTMLInputElement), element('code', HTMLInputElement)];
+const [typed, password, code] = [element('typed', HTMLInputElement), element('password', HTMLInputElement), element('code', HTMLInputElement)];
 const [withCode, withPasskey, makeButton, closeButton] = [element('with-code', HTMLButtonElement), element('with-passkey', HTMLButtonElement), element('make', HTMLButtonElement), element('close', HTMLButtonElement)];
 const signInForm = element('sign-in', HTMLFormElement);
 const [about, codeRow, codeLabel, making, makingText, line] = [element('about', HTMLElement), element('code-row', HTMLElement), element('code-label', HTMLElement), element('making', HTMLElement), element('making-text', HTMLElement), element('says', HTMLElement)];
@@ -42,7 +25,7 @@ const ABOUT: Readonly<Record<string, string>> = {
   passkey: 'Sign in to add a passkey',
 };
 const BEFORE = about.textContent;
-const [noPasskey, finished, compare, wordsLine] = [element('no-passkey', HTMLElement), element('finished', HTMLElement), element('compare', HTMLElement), element('words', HTMLElement)];
+const [noPasskey, finished, compare, wordsLine, danger, typedRow] = [element('no-passkey', HTMLElement), element('finished', HTMLElement), element('compare', HTMLElement), element('words', HTMLElement), element('danger', HTMLElement), element('typed-row', HTMLElement)];
 
 const page: { open: Open | null; step: (() => Promise<void>) | null } = { open: null, step: null };
 
@@ -51,20 +34,11 @@ function say(text: string, isBad = false): void {
   line.classList.toggle('bad', isBad);
 }
 
-async function ask(path: string, body: object): Promise<Said> {
-  try {
-    const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', redirect: 'error' });
-    return response.ok ? await response.json() : { status: 'no_answer' };
-  } catch {
-    return { status: 'no_answer' };
-  }
-}
-
 /** Nothing can be done here any more. The next sign-in opens a page of its own. */
 function stop(why: string, isBad = true): void {
   page.open = page.step = null;
-  password.value = code.value = '';
-  signInForm.hidden = making.hidden = compare.hidden = true;
+  typed.value = password.value = code.value = '';
+  signInForm.hidden = making.hidden = compare.hidden = danger.hidden = true;
   about.textContent = BEFORE;
   finished.hidden = false;
   say(why, isBad);
@@ -72,8 +46,8 @@ function stop(why: string, isBad = true): void {
 
 function show({ app, factor, ids, purpose, words }: Open): void {
   wordsLine.textContent = words;
-  compare.hidden = false;
-  element('danger', HTMLElement).hidden = purpose === 'unlock';
+  compare.hidden = words === null;
+  danger.hidden = typedRow.hidden = words !== null;
   about.textContent = ABOUT[purpose] ?? BEFORE;
   codeRow.hidden = !factor;
   codeLabel.textContent = app ? 'Code' : 'Recovery code';
@@ -81,7 +55,7 @@ function show({ app, factor, ids, purpose, words }: Open): void {
   withPasskey.classList.toggle('second', app);
   // Whoever is about to add the first one knows.
   noPasskey.hidden = ids.length > 0 || purpose === 'passkey';
-  (password.value === '' ? password : factor && ids.length === 0 ? code : withCode).focus();
+  (words === null ? typed : password.value === '' ? password : factor && ids.length === 0 ? code : withCode).focus();
 }
 
 const NO_ANSWER = 'The service gave no answer. Look at your terminal.';
@@ -113,7 +87,13 @@ async function signIn(isPasskey: boolean): Promise<void> {
     say('One moment …');
     return;
   }
+  if (open.words === null && typed.value.trim() === '') {
+    say('First the two words from your terminal.', true);
+    typed.focus();
+    return;
+  }
   if (password.value === '') {
+    say('');
     password.focus();
     return;
   }
@@ -128,7 +108,13 @@ async function signIn(isPasskey: boolean): Promise<void> {
     say('No passkey was used. Try again, or use a code.', true);
     return;
   }
-  const said = await ask('/answer', { ticket: open.ticket, password: password.value, ...(passkey === null ? { code: code.value } : { passkey }) });
+  const said = await ask('/answer', { ticket: open.ticket, words: typed.value, password: password.value, ...(passkey === null ? { code: code.value } : { passkey }) });
+  if (said.status === 'other_words') {
+    // Nothing else was looked at, so the code still counts.
+    say('Those are not the two words in your terminal. If it shows none, close this page.', true);
+    typed.select();
+    return;
+  }
   if ('challenge' in said) open.challenge = said.challenge;
   code.value = '';
   if (said.status === 'signed_in') await signedIn(open);
@@ -141,7 +127,7 @@ async function signIn(isPasskey: boolean): Promise<void> {
 
 async function signedIn(open: Open): Promise<void> {
   password.value = '';
-  signInForm.hidden = compare.hidden = true;
+  signInForm.hidden = compare.hidden = danger.hidden = true;
   say('Signed in. Go back to your terminal.');
   // Over at once, unless the terminal wants a new passkey.
   for (let asked = 0; asked < MOST_QUESTIONS; asked++) {
@@ -241,6 +227,10 @@ signInForm.addEventListener('submit', (event) => {
   event.preventDefault();
   // Enter in the password: whoever has a passkey and typed no code means the passkey.
   void busy(() => signIn(code.value === '' && (page.open?.ids.length ?? 0) > 0));
+});
+// Only a person types them. A password manager once put its user name into a field like this.
+typed.addEventListener('input', ({ isTrusted }) => {
+  if (!isTrusted) typed.value = '';
 });
 withPasskey.addEventListener('click', () => void busy(() => signIn(true)));
 closeButton.addEventListener('click', close);

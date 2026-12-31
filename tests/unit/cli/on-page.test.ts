@@ -4,13 +4,14 @@ import { it } from 'node:test';
 
 import { signInOnPage } from '../../../src/cli/on-page.ts';
 import { type Session, Stopped } from '../../../src/cli/person.ts';
+import type { PagePurpose } from '../../../src/core/operator/desk.ts';
 import { scriptedPerson } from './scripted-person.ts';
 
 const SIGNED = { status: 'signed_in', factor: 'code', recovery_left: 8, wrong_passwords: 0, wrong_codes: 0, wrong_passkeys: 0, session: 'locked', running: 0 };
 const ADDRESS = `http://localhost:27613/#${'k'.repeat(22)}`;
 
 /** The answers to `page_result`, one after the other. */
-function talk(results: readonly object[], { opens = true, first = {} } = {}) {
+function talk(results: readonly object[], { opens = true, first = {}, purpose = 'unlock' as PagePurpose } = {}) {
   const person = scriptedPerson([]);
   const opened: string[] = [];
   const meanings: (string | null)[] = [];
@@ -23,7 +24,7 @@ function talk(results: readonly object[], { opens = true, first = {} } = {}) {
     terminal: person.open(), summary: {}, browser: async (at: string) => { opened.push(at); return opens; },
     interruption: { means: (text: string | null) => void meanings.push(text) }, desk: async () => ({ ask, close: () => {} }),
   } as unknown as Session;
-  return { seen: person.seen, opened, meanings, done: signInOnPage(session, 'unlock') };
+  return { seen: person.seen, opened, meanings, done: signInOnPage(session, purpose) };
 }
 
 it('shows the link and the words, opens the browser, and waits as long as it takes', async () => {
@@ -35,6 +36,14 @@ it('shows the link and the words, opens the browser, and waits as long as it tak
   assert.match(seen.join('\n'), /It opens in your browser. Sign in there if it shows the same words/);
   assert.match(String(meanings[0]), /nothing was opened or changed/, 'Ctrl+C while it waits');
   assert.equal(meanings.at(-1), null);
+});
+
+it('asks to type the words where the sign-in itself can change', async () => {
+  for (const purpose of ['password', 'second-factor', 'passkey'] as const) {
+    const { seen, done } = talk([SIGNED], { purpose });
+    await done;
+    assert.match(seen.join('\n'), /Words    amber river\n\nIt opens in your browser. Type the two words there, and sign in/);
+  }
 });
 
 it('says what to do when no browser was started', async () => {

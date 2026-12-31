@@ -114,13 +114,14 @@ taken away.
 Where the service has a page, Enter alone at `Password:` leaves the sign-in to it. The terminal
 shows a link and two words, opens the link in the browser, and waits.
 
-1. The page shows the same two words. Others mean that somebody else began that sign-in: close it.
-   The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
+1. For an unlock the page shows the same two words. Others mean that somebody else began that
+   sign-in: close it. **For a change of the password or the second factor you type the words there,**
+   and the page doesn't show them. Wrong ones count as no attempt, and nothing else is looked at. The link works once, for one page. Another link, or none, gets nothing and disturbs nobody.
 2. The password goes there, with a code or a passkey. After three wrong answers it is over.
 3. The terminal that began it goes on as after a sign-in of its own. **The page itself opens and
    changes nothing:** what happens is shown and confirmed in that terminal. So a page that another
-   program began signs in that program. It can then open sessions, or change the password or
-   the second factor if the page says that the sign-in is for that.
+   program began for an unlock signs in that program, and it can then open sessions. It can't change
+   the password or the second factor: that needs words that your terminal doesn't show.
 
 - **One attempt at a time.** A newer one ends it, and so do two minutes, a lock, and the end of the
   command. Adding a passkey may take ten minutes more.

@@ -407,11 +407,11 @@ Tried on 2026-12-29 in Chrome 159, Edge and Firefox 162; what it does is in the
   the `#`, which a browser never sends along, and the page takes it out of the address at once. It
   gives a ticket that only this page has. So nobody gets in between, and a wrong key
   disturbs nobody.
-- **Two words are for comparing, and nobody has to type them.** Any program can begin a sign-in of its own
-  and open that page for you. Its words are not in your terminal, but only you can notice. Whoever signs in there gives that
-  program what the page says, which can be a new password. Before,
-  a number typed into the page stopped that. It was too much work for each sign-in, and a
-  program of your account has [other ways](threat-model.md) anyway.
+- **Two words, to compare for an unlock and to type for a change** (owner, 2026-12-30). Any program can begin a
+  sign-in of its own and open that page for you. Its words are not in your terminal. For an unlock only
+  you can notice that: typing something each time was too much work, and the owner knows when they
+  unlock. A new password or second factor could lock you out, and is rare. So there the page asks for the
+  words and never shows them, and the service compares them before it looks at the password.
 - **The page signs in and nothing else.** An agent may be able to steer the browser, so what opens
   is shown and confirmed in the terminal.
 - **A new passkey proves itself first,** in the same page, and is written after that.

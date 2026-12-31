@@ -9,8 +9,8 @@ const ticket = string({ maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$', descripti
 const text = (maxLength: number) => string({ maxLength, pattern: '^[^]*$', description: 'a text' });
 
 const withKey = object({ key: string({ maxLength: 22, pattern: '^[A-Za-z0-9_-]{22}$', description: 'the key in the link' }) });
-const withCode = object({ ticket, password: text(1_024), code: text(100) });
-const withPasskey = object({ ticket, password: text(1_024), passkey: usedSchema });
+const withCode = object({ ticket, words: text(100), password: text(1_024), code: text(100) });
+const withPasskey = object({ ticket, words: text(100), password: text(1_024), passkey: usedSchema });
 const ticketOnly = object({ ticket });
 const withMade = object({ ticket, made: madeSchema });
 const withUsed = object({ ticket, used: usedSchema });
@@ -26,7 +26,7 @@ export const pageCalls = (signIn: PageSignIn): Calls => new Map<string, Call>([
   ['/answer', async (body) => {
     const said = record().parse(body);
     const isPasskey = said.ok && Object.hasOwn(said.value, 'passkey');
-    return isPasskey ? call(withPasskey, (it) => signIn.answer(it.ticket, it.password, it.passkey))(body) : call(withCode, (it) => signIn.answer(it.ticket, it.password, it.code))(body);
+    return isPasskey ? call(withPasskey, (it) => signIn.answer(it.ticket, it.password, it.passkey, it.words))(body) : call(withCode, (it) => signIn.answer(it.ticket, it.password, it.code, it.words))(body);
   }],
   ['/next', call(ticketOnly, (it) => signIn.next(it.ticket))],
   ['/made', call(withMade, (it) => signIn.made(it.ticket, it.made))],

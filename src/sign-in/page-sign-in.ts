@@ -7,8 +7,8 @@ export interface Opened extends Asking {
   /** Everything after this needs it. */
   readonly ticket: string;
   readonly purpose: PagePurpose;
-  /** The terminal shows the same. */
-  readonly words: string;
+  /** The terminal shows the same. Null when they have to be typed: the page must not say what. */
+  readonly words: string | null;
   /** What a code can come from, if one is needed at all. */
   readonly app: boolean;
   readonly factor: boolean;
@@ -36,11 +36,11 @@ export class PageSignIn {
     const opened = attempt?.open(key) ?? 'none';
     if (attempt === null || typeof opened === 'string') return { status: typeof opened === 'string' ? opened : 'none' };
     const { app, passkeys } = this.#parts.signIn.state;
-    return { status: 'open', ...opened, purpose: attempt.purpose, words: attempt.words, app, factor: app || passkeys.length > 0, ...attempt.asking };
+    return { status: 'open', ...opened, purpose: attempt.purpose, words: attempt.wantsWords ? null : attempt.words, app, factor: app || passkeys.length > 0, ...attempt.asking };
   }
 
-  async answer(ticket: string, password: string, proof: string | Used): Promise<Answered> {
-    return this.#of(ticket)?.answer(password, proof) ?? { status: 'over' };
+  async answer(ticket: string, password: string, proof: string | Used, words: string): Promise<Answered> {
+    return this.#of(ticket)?.answer(password, proof, words) ?? { status: 'over' };
   }
 
   async next(ticket: string): Promise<Step> {

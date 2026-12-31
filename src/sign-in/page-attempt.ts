@@ -6,7 +6,7 @@ import { ALGORITHMS, isUsedBy, keyMade, type Made, type PublicKey, type Used } f
 import type { Attempt, Changed, Grant, SignInParts } from './parts.ts';
 import type { SignIn } from './sign-in.ts';
 import { within } from './timed.ts';
-import { twoWords } from './words.ts';
+import { isSameWords, twoWords } from './words.ts';
 
 export type SignedInAttempt = Extract<Attempt, { readonly status: 'signed_in' }>;
 export type WhyOver = Exclude<Attempt['status'], 'signed_in' | 'paused'> | 'replaced' | 'too_late' | 'over';
@@ -18,7 +18,7 @@ export interface Asking {
 }
 
 export type Answered =
-  | { readonly status: 'signed_in' | 'over' | 'busy' }
+  | { readonly status: 'signed_in' | 'over' | 'busy' | 'other_words' }
   | { readonly status: 'wrong'; readonly challenge: string }
   | { readonly status: 'paused'; readonly challenge: string; readonly until: string };
 
@@ -63,7 +63,7 @@ const newChallenge = (): string => randomBytes(32).toString('base64url');
 export class PageAttempt {
   /** Belongs in the link, and is handed only to the one who began. So a page that has it was opened for this attempt. */
   readonly key = randomBytes(16).toString('base64url');
-  /** For the person, who compares them: a page that a program opened for itself shows others. */
+  /** For the person, who compares or types them: a page that a program opened for itself has others. */
   readonly words = twoWords();
   readonly #parts: PageAttemptParts;
   readonly #asker: Asker;
@@ -140,9 +140,16 @@ export class PageAttempt {
     return this.#asker.purpose;
   }
 
-  async answer(password: string, proof: string | Used): Promise<Answered> {
+  /** For whatever changes how somebody signs in: a program can open a page of its own, but can't put its words into your terminal. */
+  get wantsWords(): boolean {
+    return this.#asker.purpose !== 'unlock';
+  }
+
+  /** `other_words`: nothing else was looked at, and nothing is used up. */
+  async answer(password: string, proof: string | Used, words: string): Promise<Answered> {
     if (this.#isBusy) return { status: 'busy' };
     if (this.#isOver || this.#grant !== null) return { status: 'over' };
+    if (this.wantsWords && !isSameWords(words, this.words)) return { status: 'other_words' };
     this.#isBusy = true;
     try {
       const expected = this.#question();

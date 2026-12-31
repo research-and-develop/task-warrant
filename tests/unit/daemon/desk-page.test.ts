@@ -23,6 +23,7 @@ async function setUp() {
     if (begun.status !== 'page') assert.fail(begun.status);
     const [address, key = ''] = begun.address.split('/#');
     assert.equal(address, site.address);
+    all.began(begun.words);
     return { key, words: begun.words };
   };
   /** Through the page, with a code. */
@@ -63,7 +64,7 @@ it('is worth nothing on another connection, nor once its own has closed', async 
   assert.deepEqual([await other.offer({ who: 'all', minutes: 5 }), await other.page_result()], [OVER, OVER]);
   const going = desk();
   const { ticket } = open((await begins(going)).key);
-  const answered = page.answer(ticket, PASSWORD, await phone.nextCode());
+  const answered = page.answer(ticket, PASSWORD, await phone.nextCode(), '');
   going.closed();
   assert.deepEqual([await finished(answered, runtime), going.isSignedIn], [OVER, false]);
   assert.deepEqual(await going.page({ purpose: 'unlock' }), { status: 'no_page' });

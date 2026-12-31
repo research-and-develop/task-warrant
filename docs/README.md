@@ -23,7 +23,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
-| open | [Phase 2](audits/202612/audit-20261230-phase-2.md) | security, service, sign-in, page, audit, notices | 2026-12-30 |
+| resolved | [Phase 2](audits/202612/audit-20261230-phase-2.md) | security, service, sign-in, page, audit, notices | 2026-12-30 |
 | resolved | [Phase 1](audits/202612/audit-20261228-phase-1.md) | security, policy, service, mcp, tooling | 2026-12-28 |
 
 ## Reference

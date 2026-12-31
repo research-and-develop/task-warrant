@@ -1,7 +1,7 @@
 ---
 type: audit
 title: Phase 2
-status: open
+status: resolved
 created: 2026-12-30
 updated: 2026-12-30
 scope: [security, service, sign-in, page, audit, notices]
@@ -23,8 +23,7 @@ factor, nor for an agent to gain authority or to see what belongs to another. Wh
 wrong was mostly what the operator is told: a notice that wasn't shown, an end of a session that
 was recorded hours late, and claims in the documents that were larger than the truth.
 
-Everything is fixed but two limits, which are now written down;
-for the first the owner decides whether it stays one.
+Everything is fixed but one limit, the second finding, which is now written down.
 
 ## Findings
 
@@ -35,10 +34,9 @@ for the first the owner decides whether it stays one.
   new second factor, and open that page. Whoever signs in there gives it that change, and can be
   locked out. The documents only spoke of an unlock.
 - **Since:** the link that replaced the typed number, on the same day. Before, the number stopped it.
-- ✅ FIXED 2026-12-30, the words: the documents say it, the page warns in red when the sign-in is for more than an
-  unlock, and a notice tells of each change. Proof: `tests/integration/page.contract.test.ts`
-- **Open, for the owner:** whether such a sign-in should ask for the two words to be typed. An
-  unlock would stay as it is
+- ✅ FIXED 2026-12-30, as the owner decided: for a change the page asks for the two words and doesn't show them, and the
+  service refuses without them. Proof: "without the words of the terminal nobody changes the sign-in"
+- **Left on purpose:** an unlock only shows the words. The owner knows when they unlock
 
 ### 2. A lock can be kept out by thousands of connections on Windows (medium, verified by the reviewer)
 
@@ -116,7 +114,6 @@ for the first the owner decides whether it stays one.
 
 ## Not checked
 
-- Whether the opener of Windows hands the whole link to the browser: it opens the owner's own. The owner tries it
-- Real password managers, and keys pressed in a real console
+- Real password managers but one: the owner's opened from the link and saved the password. Keys pressed in a real console
 - The flood of finding 2 on Linux, and a disk that is full
 - What doesn't exist yet: isolation, secrets, real targets

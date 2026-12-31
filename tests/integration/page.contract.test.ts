@@ -22,14 +22,20 @@ const wordsOn = (tab: Tab): Promise<unknown> => tab.js("document.getElementById(
 /** Also in a tab that shows the page already: then only the end of the address changes. */
 async function follows(tab: Tab, { link, words }: OnPage): Promise<void> {
   await tab.ask('Page.navigate', { url: link });
+  await tab.until("['password', 'typed'].includes(document.activeElement?.id)");
+  const isChange = await isShown(tab, 'typed');
+  assert.deepEqual([await wordsOn(tab), await tab.js('location.href')], [isChange ? false : words, link.replace(/#.*/, '')], 'the key is gone from the address');
+  assert.deepEqual([await isShown(tab, 'danger'), await tab.js("document.getElementById('about').textContent !== 'Sign in to let agents work'")], [isChange, isChange], 'it asks for the words when more is at stake than an unlock');
+  if (!isChange) return;
+  assert.equal(await tab.js(`document.documentElement.outerHTML.includes('${words}')`), false, 'nobody can copy them from here');
+  await tab.type(words);
+  await tab.press('Enter');
   await tab.until("document.activeElement?.id === 'password'");
-  assert.deepEqual([await wordsOn(tab), await tab.js('location.href')], [words, link.replace(/#.*/, '')], 'the key is gone from the address');
 }
 
 /** Follows the link of the terminal and types what the person knows, with the keyboard alone. */
 async function signsIn(tab: Tab, person: Person, page: OnPage, how: 'code' | 'passkey' = 'code'): Promise<void> {
   await follows(tab, page);
-  assert.equal(await isShown(tab, 'danger'), (await tab.js("document.getElementById('about').textContent")) !== 'Sign in to let agents work', 'it says when more is at stake than an unlock');
   const has = { passkey: await isShown(tab, 'with-passkey'), hint: await isShown(tab, 'no-passkey') };
   if (how === 'passkey') assert.deepEqual(has, { passkey: true, hint: false });
   await tab.type(person.password);
@@ -164,6 +170,32 @@ describe('page contract v1', { concurrency: 3 }, () => {
     assert.equal(await isShown(tab, 'sign-in'), false);
   });
 
+  it('without the words of the terminal nobody changes the sign-in, and what a program fills in is no word', async (t) => {
+    const { person, tab } = await setUp(t);
+    const typing = person.runs('password');
+    const page = await person.asksForPage(typing);
+    await tab.ask('Page.navigate', { url: page.link });
+    await tab.until("document.activeElement?.id === 'typed'");
+    await tab.js("(() => { const it = document.getElementById('typed'); it.value = 'TaskWarrant'; it.dispatchEvent(new Event('input')); })()");
+    assert.equal(await tab.js("document.getElementById('typed').value"), '');
+    await tab.press('Enter');
+    await tab.says('First the two words');
+    await tab.type('not these');
+    await tab.press('Enter');
+    await tab.type(person.password);
+    await tab.press('Enter');
+    await tab.type(person.code());
+    await tab.press('Enter');
+    await tab.says('Those are not the two words');
+    // They are selected, so typing replaces them, and the code is still there.
+    await tab.type(page.words.toUpperCase());
+    await tab.press('Enter');
+    await tab.says('Signed in');
+    await typing.shows('New password');
+    typing.type('\u{3}');
+    await done(typing, 1);
+  });
+
   it('without a finger, a face or a PIN there is no passkey, and nothing is changed', async (t) => {
     const { person, tab } = await setUp(t, { verifies: false });
     const typing = person.runs('second-factor', 'add', 'laptop');
@@ -201,7 +233,7 @@ describe('page contract v1', { concurrency: 3 }, () => {
       return { id, client: text(response.clientDataJSON), authenticator: text(response.authenticatorData), signature: text(response.signature) };
     })()`);
     assert.ok(typeof answer === 'object' && answer !== null && 'signature' in answer, 'the browser does give one');
-    assert.equal((await ask('/answer', { ticket: stolen['ticket'], password: person.password, passkey: answer }))['status'], 'wrong');
+    assert.equal((await ask('/answer', { ticket: stolen['ticket'], words: '', password: person.password, passkey: answer }))['status'], 'wrong');
     assert.match(twarrant('status').stdout, /session +locked/);
     assert.match(twarrant('audit', '--json').stdout, /"reason":"wrong_passkey"/);
     const frames = JSON.stringify(await tab.ask('Page.getFrameTree'));

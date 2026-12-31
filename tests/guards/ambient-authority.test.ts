@@ -13,7 +13,7 @@ guard({
   name: 'no authority without an import',
   files: ['src/**/*.ts'],
   find: (file) => named(file, BANNED),
-  except: { 'src/page/browser/page.ts': 'runs in the browser, and can only ask the service that it came from' },
+  except: { 'src/page/browser/ask.ts': 'runs in the browser, and can only ask the service that it came from' },
   advice: 'import what you need, so that the layering guard can judge it',
   bad: [
     "fetch('https://example.test');",
