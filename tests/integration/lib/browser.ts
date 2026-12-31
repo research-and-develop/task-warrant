@@ -50,7 +50,11 @@ export class Tab {
 
   async until(expression: string, what = expression): Promise<unknown> {
     const giveUp = performance.now() + STEP_MS;
-    for (let value = await this.js(expression); ; value = await this.js(expression)) {
+    // A page that is just being replaced gives no answer. The next one does.
+    const look = () => this.js(expression).catch((error: unknown) => {
+      if (!/navigated or closed|context was destroyed|find context/i.test(String(error))) throw error;
+    });
+    for (let value = await look(); ; value = await look()) {
       if (value !== undefined && value !== false && value !== null && value !== '') return value;
       if (performance.now() > giveUp) assert.fail(`never: ${what}\n${String(await this.js('document.body.innerText'))}`);
       await new Promise((resolve) => setTimeout(resolve, LOOK_MS));

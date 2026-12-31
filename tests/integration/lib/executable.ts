@@ -40,8 +40,8 @@ const fromSetting = (name: keyof typeof COMPILED): Command => {
 export const commandUnderTest = (): Command => fromSetting('TWARRANT_TEST_COMMAND');
 export const serviceUnderTest = (): Command => fromSetting('TWARRANTD_TEST_COMMAND');
 
-/** Almost empty, so nothing local can help. */
-export const emptyEnvironment = (): NodeJS.ProcessEnv => (process.platform === 'win32' ? { SystemRoot: process.env['SystemRoot'] } : {});
+/** Almost empty, so nothing local can help. Windows adds PATH by itself, and on Linux it is that of a plain system. */
+export const emptyEnvironment = (): NodeJS.ProcessEnv => (process.platform === 'win32' ? { SystemRoot: process.env['SystemRoot'] } : { PATH: '/usr/bin:/bin' });
 
 /** Runs it once, outside the repository and with an almost empty environment, so nothing local can help it. */
 export function runOnce([executable, ...first]: Command, args: readonly string[]): Outcome {

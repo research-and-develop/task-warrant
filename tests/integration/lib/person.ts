@@ -51,7 +51,9 @@ export class Person {
   /** One that counts now and was not used yet: of the app as long as there is one, then of the sheet. */
   code(): string {
     const now = Math.floor(Date.now() / 30_000);
-    const step = Math.max(now - 1, this.#lastStep + 1);
+    // The one before counts too, but not for long: typing it takes a moment.
+    const oldest = Math.floor((Date.now() + 10_000) / 30_000) - 1;
+    const step = Math.max(oldest, this.#lastStep + 1);
     if (step > now + 1) return this.recovery.pop() ?? assert.fail('no code is left');
     this.#lastStep = step;
     return codeOf(this.secret, step);
