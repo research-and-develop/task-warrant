@@ -9,6 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
+| active | [Run a script](plans/202612/plan-20261231-run-a-script.md) | scripts, running, secrets, security | 2026-12-31 |
 | complete | [Trust a script](plans/202612/plan-20261231-trust-a-script.md) | scripts, trust, cli, sign-in, security | 2026-12-31 |
 | complete | [Notices](plans/202612/plan-20261230-notices.md) | notices, audit, cli, security | 2026-12-30 |
 | complete | [The audit log](plans/202612/plan-20261229-audit-log.md) | audit, service, cli, security | 2026-12-29 |
