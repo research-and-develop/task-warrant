@@ -108,7 +108,13 @@ export async function confirmSeen(terminal: Terminal, { identity, record, isOld 
   } else terminal.say('           NOT the one that your own ssh has on record. Either the server was installed again, or SOMEBODY ELSE ANSWERS THERE.');
   terminal.say('');
   if (isOld) {
-    terminal.say('OLD ENCRYPTION: this server is older than OpenSSH 8.9. What goes to it, also the secrets of your scripts, could be recorded today and read one day by a quantum computer. Upgrade it soon, and then run "twarrant servers check".');
+    terminal.say('OLD ENCRYPTION: this server doesn\'t offer the new one. What goes to it, also the secrets of your scripts, could be recorded today and read one day by a quantum computer.');
+    terminal.say('');
+    terminal.say('Either its OpenSSH is older than 8.9: then upgrade it soon. Or its system has switched the new one off, as Rocky, Alma and Red Hat 9 do. Then run this there as root, and restart sshd:');
+    terminal.say('');
+    terminal.exactly('   update-crypto-policies --set DEFAULT:PQ');
+    terminal.say('');
+    terminal.say('After that, "twarrant servers check" ends the exception.');
     terminal.say('');
   }
   if (record === 'other' && !isSame) await isTyped(terminal);

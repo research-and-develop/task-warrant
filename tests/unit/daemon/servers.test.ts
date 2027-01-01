@@ -93,7 +93,7 @@ describe('servers', { concurrency: 4 }, () => {
   // An older ssh has no exchange in common with our server after its upgrade.
   if (KIND === 'hybrid') it('with only the old exchange: said, marked, and over by itself after the upgrade', async (t) => {
     const { operator, folder, ssh, adds } = await withServer(t, 'old');
-    assert.match((await adds('old-01')).seen, /OLD ENCRYPTION: this server is older than OpenSSH 8\.9/);
+    assert.match((await adds('old-01')).seen, /OLD ENCRYPTION: this server doesn't offer the new one[^]*update-crypto-policies --set DEFAULT:PQ/);
     await operator.unlocks('claude');
     const marked = async () => (await twarrant(folder, 'servers')).out.join().includes('OLD ENCRYPTION');
     const before = await operator.runs(['servers', 'check', 'old-01'], operator.signIn());

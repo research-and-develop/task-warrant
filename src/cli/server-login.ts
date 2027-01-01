@@ -58,12 +58,18 @@ export function showLine(terminal: Terminal, line: string, { user }: ServerLogin
  * is pasted twice, and sudo doesn't read a file with a "." in its name, so a wrong one never counts.
  */
 export const newUserBlock = (line: string, user: string): readonly string[] => [
-  'sudo sh -eu <<\'END\'',
+  // With neither of them somebody is root already, or is told so.
+  '$(command -v sudo || command -v doas) sh -eu <<\'END\'',
+  '[ "$(id -u)" = 0 ] || { echo "this needs root"; exit 1; }',
   `user='${user}'`,
   `line='${line}'`,
+  // Alpine has neither sudo nor useradd. What installs must not read the rest of this block as its input.
+  'if ! command -v visudo >/dev/null; then',
+  '  { apk add sudo || { apt-get update && apt-get install -y sudo; } || dnf install -y sudo; } </dev/null >/dev/null 2>&1 || { echo "install sudo first"; exit 1; }',
+  'fi',
   'if ! id "$user" >/dev/null 2>&1; then',
-  '  useradd --create-home --shell /bin/sh "$user"',
-  '  usermod -p \'*\' "$user"',
+  '  if command -v useradd >/dev/null; then useradd --create-home --shell /bin/sh "$user"; else adduser -D -s /bin/sh "$user"; fi',
+  '  echo "$user:*" | chpasswd -e 2>/dev/null',
   'fi',
   'home=$(getent passwd "$user" | cut -d: -f6)',
   'group=$(id -gn "$user")',
@@ -86,7 +92,7 @@ const sudoFile = (user: string): string => `taskwarrant-${user.replaceAll('.', '
 
 export function showBlock(terminal: Terminal, line: string, login: ServerLogin): void {
   terminal.say('');
-  terminal.say(`Make the user ${login.user}: log in to ${destinationText({ ...login, user: 'you' }).slice('you@'.length)} as somebody with sudo, and paste all of this. For Debian, Ubuntu, Fedora and the like:`);
+  terminal.say(`Make the user ${login.user}: log in to ${destinationText({ ...login, user: 'you' }).slice('you@'.length)} as root or as somebody with sudo, and paste all of this. It works on Ubuntu, Debian, Alpine, Fedora, Rocky, Alma and the like, and installs sudo where it is missing:`);
   terminal.say('');
   for (const row of newUserBlock(line, login.user)) terminal.exactly(row);
   terminal.say('');

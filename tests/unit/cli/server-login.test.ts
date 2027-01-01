@@ -1,4 +1,4 @@
-/** What somebody pastes on a server. The block for a new user was also run in a container on 2026-12-31, twice: only root can run it. */
+/** What somebody pastes on a server. `npm run library` runs the block for a new user on each system, twice: only root can. */
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
@@ -18,7 +18,7 @@ it('the line comes in once, on a row of its own, also after a last row without a
 
 it('the block for a new user is right for a shell, and sudo reads its rule only once it was checked', async () => {
   const block = newUserBlock(LINE, 'task.warrant');
-  assert.deepEqual([block[0], block.at(-1)], ['sudo sh -eu <<\'END\'', 'END']);
+  assert.deepEqual([block[0], block.at(-1)], ['$(command -v sudo || command -v doas) sh -eu <<\'END\'', 'END']);
   const ran = await place().run(scriptOf(`sh -n <<'OUTER'\n${block.slice(1, -1).join('\n')}\nOUTER`));
   assert.ok(ran.ended === 'by_itself' && ran.exitCode === 0 && ran.errors === '', JSON.stringify(ran));
   const at = (part: string) => block.findIndex((row) => row.includes(part));

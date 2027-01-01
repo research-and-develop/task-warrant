@@ -174,9 +174,9 @@ different users.
 - **Each server gets a key of its own,** made by TaskWarrant. The command shows the line for `~/.ssh/authorized_keys`, ready to be pasted, and tries the login
   until it works. The private half never leaves the service, and no key of the operator is used.
 - **`--new-user`** shows a block instead, to be pasted once by somebody with `sudo`. It makes that user without a password, with this key and with all
-  rights of `sudo`. Pasted twice, it changes nothing. For servers with `useradd`, such as Debian, Ubuntu and Fedora.
-- **The key exchange has to be hybrid,** classical and post-quantum, which OpenSSH can do from 8.9 on. An older server can be added after a
-  warning. It is marked `OLD ENCRYPTION`, and the first `check` after its upgrade ends the exception by itself.
+  rights of `sudo`. Pasted twice, it changes nothing. It works on Ubuntu, Debian, Alpine, Fedora, Rocky and Alma, and installs `sudo` where it is missing.
+- **The key exchange has to be hybrid,** classical and post-quantum, which OpenSSH can do from 8.9 on. On Rocky, Alma and Red Hat 9 the system has switched it off, and the warning names the command for that. A server without it can be added after a
+  warning. It is marked `OLD ENCRYPTION`, and the first `check` after that has changed ends the exception by itself.
 - **Exit code 1** when the login was not proved. The server is kept all the same, and `check` tries it again.
 - **It counts at once** when a session is open. None of these locks.
 - **If the file with the servers is damaged or gone,** nothing opens, and `unlock` says so. `servers add` asks before it begins a new one.
