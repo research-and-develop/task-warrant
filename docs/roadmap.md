@@ -69,7 +69,7 @@ will change them.
 | 1 | [The first real server](plans/202612/plan-20261231-first-real-server.md), complete | the vault with servers, logins and secrets; scripts log in over SSH and never see the key; the identity of the server is verified |
 | 2 | [Study and secure a server](plans/202612/plan-20261231-study-and-secure-a-server.md), complete | the script that studies a server, and its overview; a check of its security and a script that puts it right, without locking anybody out |
 | 3 | [Many servers](plans/202701/plan-20270101-many-servers.md), complete | one call for several servers; choosing servers at the unlock |
-| 4 | Secrets over time | an end date with a notice before it; backup and restoring |
+| 4 | [Secrets over time](plans/202701/plan-20270101-secrets-over-time.md), active | an end date with a notice before it; backup and restoring |
 
 ## Kept in mind
 
