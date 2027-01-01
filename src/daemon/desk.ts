@@ -1,14 +1,16 @@
 import type { JournalEvent } from '../core/journal/events.ts';
 import { type Answers, APP, type Asked, type Factor, type OperatorDesk, type PagePurpose, type SignedIn } from '../core/operator/desk.ts';
 import { isRunning } from '../core/policy/end.ts';
+import { base32 } from '../kit/base32/index.ts';
 import type { Environment } from '../environment/index.ts';
 import type { ChecksumStore, ScriptStore } from '../local/index.ts';
-import { base32, type Changed, type Grant, isGoodPassword, type PageAttempt, type PageSignIn, type SignedInAttempt, type SignIn, whyNotAdd } from '../sign-in/index.ts';
+import { type Changed, type Grant, isGoodPassword, type PageAttempt, type PageSignIn, type SignedInAttempt, type SignIn, whyNotAdd } from '../sign-in/index.ts';
 import type { Vault } from '../vault/index.ts';
 import type { TryLogin } from './login-check.ts';
-import { type Offered, offerFor } from './offer.ts';
+import { type Offered, offerFor, workIn } from './offer.ts';
 import { type ScriptDesk, scriptDeskFor } from './script-desk.ts';
-import { contentIn, type ServerDesk, serverDeskFor } from './server-desk.ts';
+import { VaultDesks } from './vault-desks.ts';
+import type { VaultKeeper } from './vault-keeper.ts';
 
 export interface DeskParts {
   readonly signIn: SignIn;
@@ -17,8 +19,11 @@ export interface DeskParts {
   readonly page: { readonly address: string; readonly signIn: PageSignIn; label(name: string): string } | null;
   /** Where the copies of trusted scripts are. */
   readonly scripts: ScriptStore;
-  /** Where the vault lies, and the one that is open while a session is. */
-  readonly vaultStore: ChecksumStore;
+  /** Reads and changes the vault that lies there. */
+  readonly keeper: VaultKeeper;
+  /** For the file of a backup that comes back. */
+  readonly inbox: ChecksumStore;
+  /** The one that is open while a session is. */
   readonly vault: Vault;
   readonly tryLogin: TryLogin;
   /** The names of all agents that have a key now. */
@@ -33,17 +38,18 @@ const OVER = { status: 'over' } as const;
 /** What one connection of the operator can do after a sign-in. It ends with the connection. */
 export class Desk implements OperatorDesk {
   readonly #parts: DeskParts;
+  readonly #vault: VaultDesks;
   #isClosed = false;
   #isAsking = false;
   #grant: Grant | null = null;
   #factor: Factor = 'none';
   #scripts: ScriptDesk | null = null;
   #attempt: PageAttempt | null = null;
-  #servers: ServerDesk | null = null;
   #offered: Offered | null = null;
 
   constructor(parts: DeskParts) {
     this.#parts = parts;
+    this.#vault = new VaultDesks(parts);
   }
 
   /** Or about to be: somebody may be typing the password into the page. */
@@ -54,7 +60,7 @@ export class Desk implements OperatorDesk {
   closed(): void {
     this.#isClosed = true;
     this.#attempt?.end('over');
-    this.#servers?.close();
+    this.#vault.close();
     if (this.#grant !== null) this.#parts.signIn.drop(this.#grant);
   }
 
@@ -123,26 +129,29 @@ export class Desk implements OperatorDesk {
     const mine = this.#signedIn();
     const before = mine === null ? null : this.#parts.signIn.contentFor(mine);
     if (mine?.purpose !== 'unlock' || before === null) return OVER;
-    const { answer, offered } = offerFor(asked, before, this.#parts, this.#now().running);
+    const { answer, offered } = offerFor(asked, before, this.#parts, workIn(this.#parts.environment).running);
     this.#offered = offered;
     return answer;
   }
 
   async open(): Promise<Answers['open']> {
-    const { signIn, environment, vault, vaultStore } = this.#parts;
+    const { signIn, environment, vault, keeper } = this.#parts;
     const [mine, offered] = [this.#signedIn(), this.#offered];
     if (mine === null || offered === null || !isRunning(offered.end, environment.operator.now())) return OVER;
     this.#offered = null;
-    const content = contentIn(vaultStore, signIn.contentFor(mine)?.vault ?? null);
-    if (content === null) return { status: 'vault_damaged' };
+    const mark = keeper.markFor(mine) ?? null, book = keeper.read(mark);
+    if (typeof book === 'string') return { status: book };
+    // Before anything opens: a lock that comes meanwhile must not find it opened behind its back.
+    const copy = mark === null ? null : await keeper.copyOf(book, mark);
+    if (this.#signedIn() !== mine) return OVER;
     if (!environment.operator.open(offered.end, environment.warrantsFor(offered.agents, offered.end, offered.choice), this.#factor)) {
       signIn.drop(mine);
       return { status: 'not_recorded' };
     }
-    vault.open(content);
+    vault.open(book, copy);
     // It is open. Nobody has to wait until the next proposal is written.
     void signIn.remember(mine, offered.agents);
-    return { status: 'open' };
+    return { status: 'open', copy };
   }
 
   async set_up({ password }: Asked['set_up']): Promise<Answers['set_up']> {
@@ -196,13 +205,12 @@ export class Desk implements OperatorDesk {
     return this.#scripts?.untrust(input) ?? OVER;
   }
 
-  async server(input: Asked['server']): Promise<Answers['server']> {
-    return this.#servers?.ask(input) ?? OVER;
+  server(input: Asked['server']): Promise<Answers['server']> {
+    return this.#vault.server(input);
   }
 
-  #now(): Pick<SignedIn, 'session' | 'running'> {
-    const { session, jobs, waiting } = this.#parts.environment.operator.view();
-    return { session: session.state, running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length + waiting };
+  backup(input: Asked['backup']): Promise<Answers['backup']> {
+    return this.#vault.backup(input);
   }
 
   #signedIn(purpose?: PagePurpose): Grant | null {
@@ -218,13 +226,12 @@ export class Desk implements OperatorDesk {
   #enter({ grant, factor }: SignedInAttempt): void {
     this.#take(grant);
     [this.#factor, this.#offered] = [factor, null];
-    this.#servers?.close();
-    this.#servers = grant.purpose === 'servers' ? serverDeskFor(this.#parts, grant) : null;
+    this.#vault.enter(grant);
     this.#scripts = grant.purpose === 'trust' ? scriptDeskFor(this.#parts, grant) : null;
   }
 
   #welcome({ factor, recoveryLeft, wrong }: SignedInAttempt): SignedIn {
-    return { status: 'signed_in', factor, recovery_left: recoveryLeft, wrong_passwords: wrong.passwords, wrong_codes: wrong.codes, wrong_passkeys: wrong.passkeys, ...this.#now() };
+    return { status: 'signed_in', factor, recovery_left: recoveryLeft, wrong_passwords: wrong.passwords, wrong_codes: wrong.codes, wrong_passkeys: wrong.passkeys, ...workIn(this.#parts.environment) };
   }
 
   /** Runs right before a change is written: it takes back what was given under the old sign-in. */

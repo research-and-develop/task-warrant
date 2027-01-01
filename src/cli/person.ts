@@ -1,5 +1,7 @@
 /** What all commands share that need a person in front of them: the terminal, one connection for each sign-in, and an end that is always the same. */
 import { askSummary, type FarDesk, openDesk, type Summary } from '../link/index.ts';
+import type { Copy } from '../core/backup/asked.ts';
+import { carryOn } from './backup-folder.ts';
 import { systemClock } from './clock.ts';
 import type { CliProcess, CommandCall } from './command.ts';
 import { EXIT, type ExitCode } from './exit-code.ts';
@@ -30,7 +32,9 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   not_set_up: 'there is no sign-in yet: run "twarrant setup"',
   interrupted: OVER,
   no_page: NO_PAGE,
-  vault_damaged: `the file with your servers and secrets is damaged or gone. If you have a copy of the folder "vault", stop twarrantd and put it back. Otherwise "twarrant servers add" begins a new one, and asks first. ${LEFT}`,
+  vault_damaged: `the file with your servers and secrets is damaged or gone. If you have a backup: twarrant restore <folder>. Otherwise "twarrant servers add" begins a new one, and asks first. ${LEFT}`,
+  vault_newer: `a later version of TaskWarrant wrote the file with your servers and secrets. Use that one. ${LEFT}`,
+  bad_folder: `the path of that folder is too long, or has characters that can't be kept. ${LEFT}`,
 };
 export const stopped = (status: string): Stopped => new Stopped(PROBLEMS[status] ?? `unexpected answer: ${status}`);
 
@@ -49,8 +53,10 @@ export async function withPerson(title: string, { io, options, terminal: open, b
   const data = dataFolder(options);
   const terminal = open();
   const desks: FarDesk[] = [];
+  let isGood = true;
   let last: string | readonly string[] = [];
   let meaning: string | null = null;
+  let copy: Copy | null = null;
   const conversation = async (person: Terminal): Promise<string | readonly string[]> => {
     const asked = await askSummary(connectAsOperator(data), systemClock);
     if (!asked.ok) throw new Stopped(WHY[asked.reason]);
@@ -64,7 +70,15 @@ export async function withPerson(title: string, { io, options, terminal: open, b
         const desk = await openDesk(connectAsOperator(data), systemClock);
         if (typeof desk === 'string') throw new Stopped(WHY[desk]);
         desks.push(desk);
-        return desk;
+        return {
+          async ask(name, input) {
+            const answer = await desk.ask(name, input);
+            // The newest one that this command made, or that an unlock found.
+            if ('copy' in answer && answer.copy !== null && answer.status !== 'state') ({ copy } = answer);
+            return answer;
+          },
+          close: desk.close,
+        };
       },
     });
   };
@@ -78,13 +92,15 @@ export async function withPerson(title: string, { io, options, terminal: open, b
     if (!(error instanceof Stopped)) throw error;
     terminal?.close();
     io.err(`${title}: ${error.message}`);
-    return EXIT.failed;
+    isGood = false;
   } finally {
     terminal?.close();
     for (const desk of desks) desk.close();
   }
-  for (const line of typeof last === 'string' ? [last] : last) io.out(line);
-  return EXIT.ok;
+  if (isGood) for (const line of typeof last === 'string' ? [last] : last) io.out(line);
+  // Also when the command stopped later: what was changed before that is changed.
+  if (copy !== null) await carryOn(io, data, copy);
+  return isGood ? EXIT.ok : EXIT.failed;
 }
 
 /** The answer to a question. Ctrl+C ends the command. */

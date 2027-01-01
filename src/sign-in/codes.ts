@@ -1,7 +1,7 @@
 /** The two kinds of code that stand beside the password: from an authenticator app (RFC 6238), and for recovery. */
 import { createHmac, randomBytes } from 'node:crypto';
 
-import { base32 } from './base32.ts';
+import { base32 } from '../kit/base32/index.ts';
 
 const STEP_MS = 30_000;
 /** Codes of the step before and the one after count too: the clocks of two devices differ. */

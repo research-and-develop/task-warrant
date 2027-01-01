@@ -1,5 +1,4 @@
 export { appCode, stepAt } from './codes.ts';
-export { base32 } from './base32.ts';
 export { whyNotAdd } from './factors.ts';
 export { isGoodPassword } from './password.ts';
 export type { HardSettings } from './password.ts';

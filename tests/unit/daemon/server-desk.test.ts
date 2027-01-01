@@ -2,55 +2,15 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import type { JournalEntry } from '../../../src/core/journal/events.ts';
-import type { PagePurpose } from '../../../src/core/operator/desk.ts';
 import type { AskedServer } from '../../../src/core/servers/asked.ts';
-import type { Login } from '../../../src/core/servers/login.ts';
-import type { ServerLogin } from '../../../src/core/servers/server.ts';
-import { Desk } from '../../../src/daemon/desk.ts';
-import { resultOf, type Tried } from '../../../src/daemon/login-check.ts';
-import { contentIn, tidyVault } from '../../../src/daemon/server-desk.ts';
-import { createEnvironment } from '../../../src/environment/index.ts';
-import { Vault } from '../../../src/vault/index.ts';
-import { trusted } from '../core/scripts/trusted.ts';
+import { resultOf } from '../../../src/daemon/login-check.ts';
+import { bookIn, tidyVault } from '../../../src/daemon/vault-keeper.ts';
+import { EMPTY } from '../../../src/vault/index.ts';
 import { Shelf } from '../scripts/shelf.ts';
-import { ManualRunner } from '../service/fakes.ts';
-import { finished, PASSWORD, ready } from '../sign-in/support.ts';
+import { PASSWORD } from '../sign-in/support.ts';
+import { add, LOGIN, SECRET, secret, setUp } from './server-desk.support.ts';
 
 const OVER = { status: 'over' };
-const LOGIN: ServerLogin = { user: 'deploy', address: '203.0.113.5', port: 22, identity: `ssh-ed25519 ${'A'.repeat(68)}`, is_old: false };
-const SECRET = 'geheim-geheim';
-const add = (name: string, login: ServerLogin | null = LOGIN, anew = false): AskedServer => ({ do: 'add', name, login, anew });
-const secret = (value: string | null, ...servers: string[]): AskedServer => ({ do: 'secret', name: 'DB_PASSWORD', value, servers });
-
-async function setUp() {
-  const all = await ready();
-  const [entries, vaultStore, journal, vault, runner] = [[] as JournalEntry[], new Shelf(), { works: true }, new Vault(), new ManualRunner()];
-  const record = (entry: JournalEntry) => {
-    if (!journal.works) throw new Error('full');
-    entries.push(entry);
-    return 'kept' as const;
-  };
-  const scripts = [trusted('backup', { secrets: ['DB_PASSWORD'], login: 'ssh' }), trusted('disk-report')];
-  const environment = createEnvironment({ name: 'main', scripts: () => scripts, places: () => vault.places, runner, runtime: all.runtime, journal: { record }, onClosed: () => { vault.close(); } });
-  const tried: { readonly target: string; readonly login: Login; readonly signal: AbortSignal }[] = [];
-  const answers: { next: (login: Login) => Tried } = { next: () => ({ result: 'ready', said: '' }) };
-  const tryLogin = async (target: string, login: Login, signal: AbortSignal) => { tried.push({ target, login, signal }); return answers.next(login); };
-  const desk = () => new Desk({ signIn: all.signIn, environment, page: null, scripts: new Shelf(), vaultStore, vault, tryLogin, keys: () => ['claude'], after: (ms, run) => all.runtime.after(ms, run) });
-  const signsIn = async (purpose: Exclude<PagePurpose, 'passkey'> = 'servers', at = desk()) => {
-    assert.equal((await finished(at.sign_in({ purpose, password: PASSWORD, code: await all.phone.nextCode() }), all.runtime)).status, 'signed_in');
-    return at;
-  };
-  const does = async (asked: AskedServer) => (await signsIn()).server(asked);
-  const unlocks = async () => {
-    const at = await signsIn('unlock');
-    const offer = await at.offer({ who: 'all', minutes: null, only: null, read_only: false, on: null });
-    return [offer, await at.open()] as const;
-  };
-  const told = () => entries.flatMap((entry) => (entry.type === 'servers-changed' ? [`${entry.what} ${entry.servers.join(' ')} ${entry.secret ?? ''}`.trim()] : []));
-  const looks = async (name: string) => does({ do: 'look', name });
-  return { ...all, entries, vaultStore, journal, vault, runner, environment, tried, answers, desk, signsIn, does, unlocks, told, looks };
-}
 
 it('takes a sign-in for exactly this, and one for each change', async () => {
   const { desk, signsIn, does, vaultStore } = await setUp();
@@ -71,10 +31,10 @@ it('gives the line for the server and what is missing there, and never a private
   assert.ok(added.status === 'done');
   assert.match(added.line ?? '', /^ecdsa-sha2-nistp384 [A-Za-z0-9+/]+={0,2} taskwarrant$/);
   assert.deepEqual(added.missing, ['DB_PASSWORD']);
-  assert.deepEqual(await does(add('this-pc', null)), { status: 'done', line: null, missing: [] }, 'nobody can log in there, so it misses nothing');
-  assert.deepEqual(await does(secret(SECRET, 'web-01', 'this-pc')), { status: 'done', line: null, missing: [] });
+  assert.deepEqual(await does(add('this-pc', null)), { status: 'done', line: null, missing: [], copy: null }, 'nobody can log in there, so it misses nothing');
+  assert.deepEqual(await does(secret(SECRET, 'web-01', 'this-pc')), { status: 'done', line: null, missing: [], copy: null });
   const seen = await looks('web-01');
-  assert.deepEqual(seen, { status: 'server', line: added.line, facts: { name: 'web-01', login: LOGIN, secrets: ['DB_PASSWORD'] } });
+  assert.deepEqual(seen, { status: 'server', line: added.line, facts: { name: 'web-01', login: LOGIN, secrets: ['DB_PASSWORD'], ends: { DB_PASSWORD: null } } });
   assert.deepEqual(told(), ['added web-01', 'added this-pc', 'secret-set web-01 this-pc DB_PASSWORD']);
   assert.equal(JSON.stringify([entries, seen]).includes(SECRET), false);
   assert.equal(vaultStore.files.size, 1, 'only the one that counts is left');
@@ -85,7 +45,7 @@ it('changes, removes and takes secrets away, for all that are named or none', as
   const added = await does(add('web-01'));
   await does(secret(SECRET, 'web-01'));
   const moved = await does({ do: 'change', name: 'web-01', login: { ...LOGIN, address: 'new.example' } });
-  assert.deepEqual(moved, { ...added, missing: [] }, 'the key stays, and the secret too');
+  assert.deepEqual(moved, { ...added, missing: [], copy: null }, 'the key stays, and the secret too');
   assert.deepEqual([await does(secret('short', 'web-01')), await does(secret(SECRET, 'web-01', 'web-09')), await does({ do: 'change', name: 'web-09', login: LOGIN })], [{ status: 'bad_secret' }, { status: 'unknown' }, { status: 'unknown' }]);
   assert.equal((await does(secret(null, 'web-01'))).status, 'done');
   assert.deepEqual(await does(secret(null, 'web-01')), { status: 'unknown' });
@@ -100,7 +60,7 @@ it('an unlock for some servers opens what it showed, and not one that is added l
   const at = await signsIn('unlock');
   const offer = await at.offer({ who: 'all', minutes: null, only: null, read_only: false, on: ['web-*'] });
   assert.deepEqual(offer.status === 'offer' && [offer.targets, offer.closed_targets], [['web-01', 'web-02'], 1]);
-  assert.deepEqual(await at.open(), { status: 'open' });
+  assert.deepEqual(await at.open(), { status: 'open', copy: null });
   await does(add('web-03'));
   const listed = environment.forClient('claude').scripts({});
   assert.deepEqual(listed.status === 'ok' && listed.servers, ['web-01', 'web-02']);
@@ -112,7 +72,7 @@ it('is open from an unlock to the lock or the end of the session, and a change c
   assert.deepEqual([vault.isOpen, vault.loginTo('web-01')], [false, null], 'adding one opens nothing');
   const [offer, opened] = await unlocks();
   assert.ok(offer.status === 'offer');
-  assert.deepEqual([offer.targets, offer.missing, offer.environment, opened, vault.isOpen], [['web-01'], ['DB_PASSWORD'], 'main', { status: 'open' }, true]);
+  assert.deepEqual([offer.targets, offer.missing, offer.environment, opened, vault.isOpen], [['web-01'], ['DB_PASSWORD'], 'main', { status: 'open', copy: null }, true]);
   const client = environment.forClient('claude');
   const listed = () => { const answer = client.scripts({}); return answer.status === 'ok' ? answer.scripts.map(({ script, targets }) => [script, targets]) : answer.status; };
   assert.deepEqual(listed(), [['backup', []], ['disk-report', 'all']], 'open, and nowhere to run yet');
@@ -136,7 +96,7 @@ it('is open from an unlock to the lock or the end of the session, and a change c
   assert.equal((await at.offer({ who: 'all', minutes: 5, only: null, read_only: false, on: null })).status, 'offer');
   await unlocks();
   environment.operator.open(environment.operator.now() + 1_000, [], 'code');
-  vault.open([]);
+  vault.open(EMPTY, null);
   await runtime.advance(2_000);
   assert.equal(vault.isOpen, false, 'the end of the session closes it too');
 });
@@ -149,7 +109,7 @@ it('a vault that is damaged opens nothing, and is replaced only by who says so',
   const DAMAGED = { status: 'vault_damaged' };
   assert.deepEqual([await unlocks(), await does(add('web-02')), await does(secret(SECRET, 'web-01')), await does({ do: 'look', name: 'web-01' })], [[DAMAGED, OVER], DAMAGED, DAMAGED, DAMAGED]);
   assert.deepEqual([vault.isOpen, environment.operator.view().session.state], [false, 'locked']);
-  tidyVault(vaultStore, signIn.state);
+  tidyVault({ store: vaultStore, outbox: new Shelf(), inbox: new Shelf() }, signIn.state);
   assert.equal(vaultStore.files.size, 1, 'whoever looks for the reason finds it');
   assert.equal((await does(add('web-02', LOGIN, true))).status, 'done');
   const [offer] = await unlocks();
@@ -189,7 +149,7 @@ it('what can not be written down or kept changes nothing', async () => {
   vaultStore.worksFor = Number.POSITIVE_INFINITY;
   assert.deepEqual([signIn.state.vault, await looks('web-02'), (await looks('web-01')).status], [before, { status: 'unknown' }, 'server']);
   assert.ok(disk.writes > 0 && told().includes('added web-01'));
-  assert.deepEqual(contentIn(vaultStore, null), []);
+  assert.deepEqual(bookIn(vaultStore, null), EMPTY);
 });
 
 it('a login can be tried right after the change, until a lock, the end of the connection or ten minutes', async () => {
@@ -198,9 +158,9 @@ it('a login can be tried right after the change, until a lock, the end of the co
   const at = await signsIn();
   await at.server(add('web-01'));
   answers.next = () => ({ result: 'refused', said: 'Permission denied' });
-  assert.deepEqual(await at.server(TRY), { status: 'tried', result: 'refused', said: 'Permission denied', is_new: false });
+  assert.deepEqual(await at.server(TRY), { status: 'tried', result: 'refused', said: 'Permission denied', is_new: false, copy: null });
   answers.next = () => ({ result: 'ready', said: '' });
-  assert.deepEqual([await at.server(TRY), await at.server({ do: 'try', name: 'web-02' })], [{ status: 'tried', result: 'ready', said: '', is_new: false }, OVER]);
+  assert.deepEqual([await at.server(TRY), await at.server({ do: 'try', name: 'web-02' })], [{ status: 'tried', result: 'ready', said: '', is_new: false, copy: null }, OVER]);
   assert.deepEqual([tried.length, tried[0]?.target, tried[0]?.login.address], [2, 'web-01', '203.0.113.5']);
   signIn.interrupt();
   assert.deepEqual([await at.server(TRY), tried[1]?.signal.aborted], [OVER, true]);
@@ -220,12 +180,12 @@ it('an old server is tried with the better exchange first, and keeps the excepti
   const OLD = { ...LOGIN, is_old: true };
   await does(add('old-01', OLD));
   answers.next = ({ isOld }) => (isOld ? { result: 'ready', said: '' } : { result: 'old_exchange', said: 'no matching' });
-  assert.deepEqual(await does({ do: 'try', name: 'old-01' }), { status: 'tried', result: 'ready', said: '', is_new: false });
+  assert.deepEqual(await does({ do: 'try', name: 'old-01' }), { status: 'tried', result: 'ready', said: '', is_new: false, copy: null });
   assert.deepEqual(tried.map(({ login }) => login.isOld), [false, true]);
   answers.next = ({ isOld }) => (isOld ? assert.fail('not needed') : { result: 'refused', said: 'no' });
   assert.equal((await does({ do: 'try', name: 'old-01' })).status, 'tried');
   answers.next = () => ({ result: 'ready', said: '' });
-  assert.deepEqual(await does({ do: 'try', name: 'old-01' }), { status: 'tried', result: 'ready', said: '', is_new: true });
+  assert.deepEqual(await does({ do: 'try', name: 'old-01' }), { status: 'tried', result: 'ready', said: '', is_new: true, copy: null });
   const seen = await looks('old-01');
   assert.deepEqual([seen.status === 'server' && seen.facts.login?.is_old, told()], [false, ['added old-01', 'changed old-01']]);
   await does(add('this-pc', null));

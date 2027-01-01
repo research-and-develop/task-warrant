@@ -1,6 +1,8 @@
 /** What the service tells the operator's commands. No names: an agent with a shell can ask for it too. */
 import { targetSchema } from '../core/policy/request.ts';
 import { MAX_SERVERS, type ServerFacts } from '../core/servers/server.ts';
+import type { Copy } from '../core/backup/asked.ts';
+import { copy } from './backup-words.ts';
 import { serverFacts } from './server-words.ts';
 import { choice, integer, list, literal, object, oneOf, orNull, type Schema, string, type UnknownRecord } from '../kit/schema/index.ts';
 
@@ -40,12 +42,12 @@ export interface LockAnswer {
   readonly unconfirmed: number;
 }
 
-/** The servers while a session is open: agents see most of it too. While it is locked nobody can read them. `next`: there are more after this name. */
-export type ServersAnswer = { readonly status: 'locked' } | { readonly status: 'open'; readonly servers: readonly ServerFacts[]; readonly next: string | null };
+/** The servers while a session is open: agents see most of it too. While it is locked nobody can read them. `next`: there are more after this name. `copy`: the newest for the backup, if there is one. */
+export type ServersAnswer = { readonly status: 'locked' } | { readonly status: 'open'; readonly servers: readonly ServerFacts[]; readonly next: string | null; readonly copy: Copy | null };
 
 /** `after`: the last name of the part before. */
 export const serversInput = object({ after: orNull(targetSchema) });
-export const serversAnswer: Schema<ServersAnswer> = choice<ServersAnswer>('status', { locked: object({ status: literal('locked') }), open: object({ status: literal('open'), servers: list(serverFacts, { maxItems: MAX_SERVERS }), next: orNull(targetSchema) }) });
+export const serversAnswer: Schema<ServersAnswer> = choice<ServersAnswer>('status', { locked: object({ status: literal('locked') }), open: object({ status: literal('open'), servers: list(serverFacts, { maxItems: MAX_SERVERS }), next: orNull(targetSchema), copy: orNull(copy) }) });
 
 const count = integer({ min: 0 });
 const about = { agents: count, running: count, waiting: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off'), app: oneOf('on', 'off'), page: oneOf('on', 'off', 'unknown') };

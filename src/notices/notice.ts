@@ -13,6 +13,8 @@ export type Notice = { readonly at: string; readonly important: boolean } & (
   | { readonly kind: 'sign_in_changed'; readonly what: string }
   | { readonly kind: 'scripts_changed'; readonly what: 'trusted' | 'untrusted' | 'not_saved'; readonly scripts: readonly string[] }
   | { readonly kind: 'servers_changed'; readonly what: string; readonly servers: readonly string[]; readonly secret: string | null }
+  | { readonly kind: 'backup_changed'; readonly what: 'on' | 'off' | 'restored' | 'not_saved' }
+  | { readonly kind: 'secret_ending'; readonly secret: string; readonly servers: readonly string[]; readonly ends: string; readonly days: number }
   | ({ readonly kind: 'sign_in_failed'; readonly reason: 'wrong_password' | 'wrong_code' | 'wrong_passkey' } & Sum)
   /** `at` is when it started again. */
   | { readonly kind: 'service_killed' }

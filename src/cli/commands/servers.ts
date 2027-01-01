@@ -1,6 +1,7 @@
 import { targetSchema } from '../../core/policy/request.ts';
 import type { Answers } from '../../core/operator/desk.ts';
 import type { ServerAnswer } from '../../core/servers/asked.ts';
+import { NEVER } from '../../core/servers/ends.ts';
 import { type Destination, destinationOf, destinationText, type ServerFacts, type ServerLogin } from '../../core/servers/server.ts';
 import { askServers, type FarDesk, type Unanswered } from '../../link/index.ts';
 import { systemClock } from '../clock.ts';
@@ -60,10 +61,12 @@ async function list(call: CommandCall): Promise<ExitCode> {
   return EXIT.ok;
 }
 
+const untilText = (ends: string | null): string => (ends === null ? ' (no end said)' : ends === NEVER ? '' : ` (until ${ends})`);
+
 function tableOf(all: readonly ServerFacts[]): readonly string[] {
   const where = ({ login }: ServerFacts): string => (login === null ? 'no login' : destinationText(login));
   const [names, places] = [Math.max(...all.map(({ name }) => name.length)), Math.max(...all.map((one) => where(one).length))];
-  return all.map((one) => `${one.name.padEnd(names)}  ${where(one).padEnd(places)}  ${[...(one.login?.is_old === true ? ['OLD ENCRYPTION'] : []), one.secrets.join(', ') || 'no secrets'].join('  ')}`);
+  return all.map((one) => `${one.name.padEnd(names)}  ${where(one).padEnd(places)}  ${[...(one.login?.is_old === true ? ['OLD ENCRYPTION'] : []), one.secrets.map((secret) => `${secret}${untilText(one.ends[secret] ?? null)}`).join(', ') || 'no secrets'].join('  ')}`);
 }
 
 const add: Action = (call, name, to) =>

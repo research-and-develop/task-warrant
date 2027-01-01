@@ -4,18 +4,18 @@ import type { CliProcess } from '../cli/command.ts';
 import type { CliIo } from '../cli/io.ts';
 import { waitingSide } from '../core/jobs/waiting.ts';
 import { createEnvironment } from '../environment/index.ts';
-import { auditFile, checksumStore, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, runsIn, scriptStore } from '../local/index.ts';
+import { auditFile, claimFolder, type DataFolder, ensureOperatorKey, keepSignIn, listClients, listen, type Listener, LocalProblem, readSignIn, runsIn, scriptStore } from '../local/index.ts';
 import { Catalogue } from '../scripts/index.ts';
 import { systemRuntime } from '../service/index.ts';
 import { isNewer, SignIn } from '../sign-in/index.ts';
-import { MAX_VAULT_BYTES, Vault } from '../vault/index.ts';
+import { Vault } from '../vault/index.ts';
 import { Desk } from './desk.ts';
 import { operatorCalls } from './operator.ts';
 import { type PageHost, startPage } from './page.ts';
 import { loginCheck } from './login-check.ts';
 import { tidy } from './script-desk.ts';
 import { scriptRunner } from './script-runner.ts';
-import { tidyVault } from './server-desk.ts';
+import { vaultSide } from './stores.ts';
 import { Visitors } from './visitors.ts';
 
 interface Outside {
@@ -27,6 +27,7 @@ interface Outside {
   readonly runScript: CliProcess['runScript'];
 }
 
+const clock = { wall: () => Date.now(), elapsed: () => systemClock.now(), after: (ms: number, run: () => void) => systemClock.after(ms, run) };
 /** In the log beside each job. */
 const NAME = 'main';
 
@@ -47,14 +48,13 @@ export async function serve(folder: DataFolder, { io, twarrant, page: wanted, ru
     const store = scriptStore(folder);
     // An unlock proves what the file of the sign-in says, and before one nothing runs.
     const scripts: Catalogue = new Catalogue(store, () => signIn.state.scripts);
-    const [vault, vaultStore] = [new Vault(), checksumStore(folder, 'vault', 2 * MAX_VAULT_BYTES)];
+    const vault = new Vault();
     const access = { secretOf: (target: string, name: string) => vault.secretOf(target, name), loginTo: (target: string) => vault.loginTo(target) };
     const environment = create({
       ...{ name: NAME, runtime: systemRuntime, journal: log },
       ...{ scripts: () => scripts.scripts(), places: () => vault.places, runner: scriptRunner(scripts, access, runsIn(folder), runScript), onClosed: () => { vault.close(); } },
     });
     const tryLogin = loginCheck((order, signal) => runScript(order, runsIn(folder), signal));
-    const clock = { wall: () => Date.now(), elapsed: () => systemClock.now(), after: (ms: number, run: () => void) => systemClock.after(ms, run) };
     const signIn: SignIn = new SignIn({
       stored,
       store: (bytes) => keepSignIn(folder, bytes),
@@ -62,7 +62,7 @@ export async function serve(folder: DataFolder, { io, twarrant, page: wanted, ru
       onWrong: (reason) => void environment.operator.record({ type: 'sign-in-failed', reason }),
     });
     await tidy(store, signIn.state);
-    tidyVault(vaultStore, signIn.state);
+    const { keeper, inbox, ends } = vaultSide(folder, signIn, vault, (event) => environment.operator.record(event));
     // Now, and not when the first agent waits for it.
     scripts.scripts();
     const started = wanted === null ? null : await startPage(wanted, signIn, clock);
@@ -70,7 +70,7 @@ export async function serve(folder: DataFolder, { io, twarrant, page: wanted, ru
     const visitors: Visitors = new Visitors({
       agentSide: (client) => waitingSide(environment.forClient(client), systemClock),
       operator: operatorCalls(environment.operator, signIn, vault, () => visitors.agents, site !== null),
-      desk: () => new Desk({ signIn, environment, page: site?.desk ?? null, scripts: store, vaultStore, vault, tryLogin, keys: () => listClients(folder), after: (ms, run) => systemClock.after(ms, run) }),
+      desk: () => new Desk({ signIn, environment, page: site?.desk ?? null, scripts: store, keeper, inbox, vault, tryLogin, keys: () => listClients(folder), after: (ms, run) => systemClock.after(ms, run) }),
       now: () => systemClock.now(),
     });
     let listener: Listener | null = null;
@@ -78,11 +78,12 @@ export async function serve(folder: DataFolder, { io, twarrant, page: wanted, ru
     try {
       listener = await listen(folder, (visitor) => visitors.admit(visitor));
       const [says, args] = NEXT[signIn.state.is];
-      const lines = ['twarrantd: serving, locked', '', `   Folder  ${folder.path}`, ...pageLine(wanted, started), '   Stop    Ctrl+C', '', `${says} In another terminal:`, '', `   ${twarrant(args)}`, ''];
-      for (const line of lines) io.out(line);
+      greet(io, [`   Folder  ${folder.path}`, ...pageLine(wanted, started)], says, twarrant(args));
+      ends.start();
       await stopped;
     } finally {
       // Also when nobody could come in: the log must not look as if this had been killed.
+      ends.stop();
       signIn.stop();
       ({ unconfirmed } = await environment.operator.lock());
       await Promise.all([listener?.close(), site?.page.close()]);
@@ -94,6 +95,10 @@ export async function serve(folder: DataFolder, { io, twarrant, page: wanted, ru
     log?.close();
     claim.release();
   }
+}
+
+function greet(io: CliIo, about: readonly string[], says: string, next: string): void {
+  for (const line of ['twarrantd: serving, locked', '', ...about, '   Stop    Ctrl+C', '', `${says} In another terminal:`, '', `   ${next}`, '']) io.out(line);
 }
 
 /** Said when there is none although somebody wanted it: another program that has the port could show a false page there. */

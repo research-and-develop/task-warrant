@@ -1,4 +1,6 @@
 import type { ScriptFile } from '../scripts/script.ts';
+import type { AskedBackup, BackupAnswer, Copy } from '../backup/asked.ts';
+import type { Ending } from '../servers/ends.ts';
 import type { AskedServer, ServerAnswer } from '../servers/asked.ts';
 
 /**
@@ -52,6 +54,8 @@ export interface Asked {
   readonly trust: Readonly<Record<never, never>>;
   readonly untrust: { readonly names: readonly string[] };
   readonly server: AskedServer;
+  /** After a sign-in for servers too. */
+  readonly backup: AskedBackup;
 }
 
 /** `over`: nobody is signed in here any more. A lock, a newer sign-in or too much time came in between. */
@@ -91,6 +95,13 @@ export interface Offer {
   readonly closed_targets: number | null;
   /** Secrets that a script here wants and no server has. Empty as long as there is no server. */
   readonly missing: readonly string[];
+  /** Secrets that end soon or have ended, the first of them, with how many more. It warns, and closes nothing. */
+  readonly ending: readonly Ending[];
+  readonly more_ending: number;
+  /** So many for which nobody said an end. */
+  readonly without_end: number;
+  /** There are servers, and nothing would bring them back. */
+  readonly no_backup: boolean;
   /** Null: every trusted script, also later ones. Otherwise those of the names that open. */
   readonly only: readonly string[] | null;
   readonly read_only: boolean;
@@ -122,8 +133,8 @@ export interface Factors {
 export interface Answers {
   readonly sign_in: SignedIn | { readonly status: 'paused'; readonly until: string } | NotSignedIn;
   /** An offer without agents can't be opened: it shows who could be named. `no_key`: these have none. `not_trusted`: there are no such scripts. `no_server`: these fit none. */
-  readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] } | { readonly status: 'not_trusted' | 'no_server'; readonly names: readonly string[] } | { readonly status: 'vault_damaged' };
-  readonly open: { readonly status: 'open' | 'not_recorded' | 'vault_damaged' } | Over;
+  readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] } | { readonly status: 'not_trusted' | 'no_server'; readonly names: readonly string[] } | { readonly status: 'vault_damaged' | 'vault_newer' };
+  readonly open: { readonly status: 'open'; readonly copy: Copy | null } | { readonly status: 'not_recorded' | 'vault_damaged' | 'vault_newer' } | Over;
   readonly set_up: Secret | { readonly status: 'exists' | 'damaged' | 'bad_password' };
   readonly new_factor: Secret | Over;
   readonly confirm_app: { readonly status: 'recovery'; readonly codes: readonly string[] } | { readonly status: 'wrong' } | Over;
@@ -143,6 +154,7 @@ export interface Answers {
   readonly trust: { readonly status: 'done'; readonly open_for: readonly string[]; readonly missing: readonly string[] } | { readonly status: 'nothing' } | Over | NotKept;
   readonly untrust: { readonly status: 'done' | 'unknown' } | Over | NotKept;
   readonly server: ServerAnswer | Over | NotKept;
+  readonly backup: BackupAnswer | Over | NotKept;
   /** `last`: without it the password alone would be enough, and that is `factor_off`. `no_recovery`: the app can't go without a code left. */
   readonly remove_factor: { readonly status: 'done' | 'unknown' | 'last' | 'no_recovery' } | Over | NotKept;
 }

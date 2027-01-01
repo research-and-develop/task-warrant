@@ -1,3 +1,4 @@
+import type { Copy } from '../core/backup/asked.ts';
 import type { ServerFacts } from '../core/servers/server.ts';
 import { FORMAT, type OperatorCalls, type ServersAnswer } from '../link/index.ts';
 import type { OperatorSide } from '../service/index.ts';
@@ -7,16 +8,16 @@ import type { Vault } from '../vault/index.ts';
 /** So that one answer fits into a message, whatever the names and identities are. */
 const MOST_CHARACTERS = 128 * 1024;
 
-export function pageOf(servers: readonly ServerFacts[], after: string | null): ServersAnswer {
+export function pageOf(servers: readonly ServerFacts[], after: string | null, copy: Copy | null = null): ServersAnswer {
   const page: ServerFacts[] = [];
   let length = 0;
   for (const server of servers.filter(({ name }) => after === null || name > after)) {
     length += JSON.stringify(server).length;
     const last = page.at(-1);
-    if (last !== undefined && length > MOST_CHARACTERS) return { status: 'open', servers: page, next: last.name };
+    if (last !== undefined && length > MOST_CHARACTERS) return { status: 'open', servers: page, next: last.name, copy };
     page.push(server);
   }
-  return { status: 'open', servers: page, next: null };
+  return { status: 'open', servers: page, next: null, copy };
 }
 
 /** What the operator can do without a sign-in: take away, look at numbers, and at the servers while they are open. */
@@ -40,7 +41,7 @@ export const operatorCalls = (operator: OperatorSide, signIn: SignIn, vault: Vau
     if (session.state === 'locked') return { status: 'locked', until: null, ...about };
     return { status: 'open', until: session.end === 'never' ? 'never' : new Date(session.end).toISOString(), ...about };
   },
-  servers: (after) => (operator.view().session.state === 'open' && vault.isOpen ? pageOf(vault.servers, after) : { status: 'locked' }),
+  servers: (after) => (operator.view().session.state === 'open' && vault.isOpen ? pageOf(vault.servers, after, vault.copy) : { status: 'locked' }),
   async lock() {
     // First: whoever is about to open a session must not do it right after this.
     signIn.interrupt();

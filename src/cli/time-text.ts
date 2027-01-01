@@ -16,3 +16,6 @@ export function minutesText(minutes: number): string {
   const [size, name] = UNITS.find(([unit]) => minutes % unit === 0) ?? UNITS[2];
   return `${minutes / size} ${name}${minutes === size ? '' : 's'}`;
 }
+
+/** The day on the wall, such as `2027-06-30`: that is how somebody writes down when a secret ends. */
+export const dayOf = (ms: number): string => localTime(new Date(ms).toISOString()).slice(0, 10);

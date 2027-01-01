@@ -126,6 +126,12 @@ export class AuditLog {
       case 'servers-changed':
         this.#event(entry, seq, day, { what: entry.what, servers: entry.servers, secret: entry.secret });
         return;
+      case 'backup-changed':
+        this.#event(entry, seq, day, { what: entry.what });
+        return;
+      case 'secret-ending':
+        this.#event(entry, seq, day, { secret: entry.secret, servers: entry.servers, ends: entry.ends, days: entry.days });
+        return;
       case 'sign-in-failed':
         this.#run(
           `INSERT INTO sign_ins (hour, reason, seq, day, count, first, last) VALUES (?, ?, ?, ?, 1, ?, ?)

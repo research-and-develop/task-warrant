@@ -11,7 +11,8 @@ import { answerTo, QUESTIONS, Stopped, stopped, tooOften, withPerson } from '../
 import { signIn } from '../signing-in.ts';
 import { sayLastUnlock } from '../last-unlock.ts';
 import type { Terminal } from '../terminal.ts';
-import { localTime, minutesText } from '../time-text.ts';
+import { endText } from '../end-text.ts';
+import { dayOf, localTime, minutesText } from '../time-text.ts';
 
 type Who = Asked['offer']['who'];
 /** What stays the same, whoever it is for. */
@@ -86,6 +87,9 @@ function show(terminal: Terminal, offer: Offer, minutes: number | null): void {
   if (fresh.length > 0) row('New, closed', fresh.join(', '));
   if (more > 0) row('', `and ${more} more`);
   if (agents.length > 0) row('Open', untilText(offer, minutes));
+  for (const text of endingTexts(offer)) row('SECRET ENDS', text);
+  if (offer.without_end > 0) row('No end said', `for ${counted(offer.without_end, 'secret')}: twarrant secrets ends <NAME> <end> <server>`);
+  if (offer.no_backup) row('NO BACKUP', 'of your servers and secrets: twarrant backup on <folder>');
   if (running > 0) row('STOPS', counted(running, 'job'));
   terminal.say('');
 }
@@ -121,6 +125,11 @@ function serversIn(given: string | undefined): readonly string[] | null {
   const names = [...new Set(given.split(/[\s,]+/).filter((name) => name !== ''))];
   if (names.length === 0 || names.length > MAX_SERVERS || !names.every((name) => SERVER_PATTERN.test(name))) throw new UsageProblem('--on takes the names of servers, where * stands for any characters, such as web-01,\'db-*\'');
   return names;
+}
+
+function endingTexts({ ending, more_ending: more }: Offer): readonly string[] {
+  const today = dayOf(Date.now());
+  return [...ending.map(({ secret, ends, servers }) => `${secret} ${endText(ends, today)}, on ${servers.join(', ')}`), ...(more > 0 ? [`and ${more} more`] : [])];
 }
 
 const questionOf = ({ agents }: Offer): string =>

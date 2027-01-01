@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 
-import { base32 } from '../../../src/sign-in/base32.ts';
+import { base32 } from '../../../src/kit/base32/index.ts';
 import { appCode, newRecoveryCodes, readCode, stepOf } from '../../../src/sign-in/codes.ts';
 import { HARD, isGoodPassword, keyOf } from '../../../src/sign-in/password.ts';
 import { pauseAfter } from '../../../src/sign-in/pause.ts';

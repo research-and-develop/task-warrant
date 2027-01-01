@@ -8,7 +8,6 @@ import type { Changed, Grant, SignIn } from '../sign-in/index.ts';
 import { placesIn } from '../vault/index.ts';
 import type { DeskParts } from './desk.ts';
 import { missingIn, openFor } from './offer.ts';
-import { contentIn } from './server-desk.ts';
 
 export interface ScriptDeskParts {
   readonly signIn: SignIn;
@@ -109,11 +108,14 @@ export class ScriptDesk {
   }
 }
 
-export const scriptDeskFor = ({ signIn, scripts: store, environment, vaultStore }: DeskParts, grant: Grant): ScriptDesk => {
+export const scriptDeskFor = ({ signIn, scripts: store, environment, keeper }: DeskParts, grant: Grant): ScriptDesk => {
   const { operator } = environment;
   return new ScriptDesk({
     ...{ signIn, store, now: () => operator.now(), record: (event) => operator.record(event) },
-    missing: (scripts) => missingIn(scripts, placesIn(contentIn(vaultStore, signIn.contentFor(grant)?.vault ?? null) ?? [])),
+    missing(scripts) {
+      const book = keeper.read(signIn.contentFor(grant)?.vault ?? null);
+      return typeof book === 'string' ? [] : missingIn(scripts, placesIn(book.servers));
+    },
     openFor: (names) => openFor(operator.warrants(), environment.scripts(), names),
     stop: (names) => void operator.stopScripts(names),
   }, grant);

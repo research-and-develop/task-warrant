@@ -1,3 +1,4 @@
+import type { Copy } from '../core/backup/asked.ts';
 import type { Clock } from '../core/jobs/waiting.ts';
 import type { Answers, Asked, DeskCall } from '../core/operator/desk.ts';
 import { MAX_SERVERS, type ServerFacts } from '../core/servers/server.ts';
@@ -17,16 +18,16 @@ const LOCK_AGAIN_MS = 100;
 export const askSummary = (connect: Connect, clock: Clock): Promise<Answered<Summary>> => askOnce(connect, clock, 'summary', SUMMARY_MS, summaryAnswer);
 
 /** All of them. Many don't fit into one answer. */
-export async function askServers(connect: Connect, clock: Clock): Promise<Answered<Pick<ServersAnswer, 'status'> & { readonly servers: readonly ServerFacts[] }>> {
+export async function askServers(connect: Connect, clock: Clock): Promise<Answered<Pick<ServersAnswer, 'status'> & { readonly servers: readonly ServerFacts[]; readonly copy: Copy | null }>> {
   const all: ServerFacts[] = [];
   let after: string | null = null;
   for (let asked = 0; asked < MAX_SERVERS; asked++) {
     const answered: Answered<ServersAnswer> = await askOnce(connect, clock, 'servers', SUMMARY_MS, serversAnswer, { after });
     if (!answered.ok) return answered;
-    if (answered.answer.status === 'locked') return { ok: true, answer: { status: 'locked', servers: [] } };
+    if (answered.answer.status === 'locked') return { ok: true, answer: { status: 'locked', servers: [], copy: null } };
     all.push(...answered.answer.servers);
     after = answered.answer.next;
-    if (after === null) return { ok: true, answer: { status: 'open', servers: all } };
+    if (after === null) return { ok: true, answer: { status: 'open', servers: all, copy: answered.answer.copy } };
   }
   return { ok: false, reason: 'no_answer' };
 }

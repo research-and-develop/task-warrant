@@ -130,6 +130,8 @@ export class Person {
     await this.signsIn(typing);
     await typing.shows(`${secret} for ${servers.join(', ')}:`);
     typing.type(`${value}\r`);
+    await typing.shows('or never:');
+    typing.type('never\r');
     const { exitCode, output } = await typing.ended;
     assert.equal(exitCode, 0, output);
     return output;

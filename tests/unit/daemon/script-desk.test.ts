@@ -32,7 +32,7 @@ async function setUp() {
   const catalogue = new Catalogue(shelf, () => all.signIn.state.scripts);
   const runner = new ManualRunner();
   const demo = demoWith({ scripts: () => catalogue.scripts(), runner, runtime: all.runtime, journal: { record } });
-  const desk = (signIn = all.signIn) => new Desk({ ...noServers(), signIn, environment: demo, page: null, scripts: shelf, keys: () => ['claude'] });
+  const desk = (signIn = all.signIn) => new Desk({ ...noServers(signIn), signIn, environment: demo, page: null, scripts: shelf, keys: () => ['claude'] });
   const signsIn = async (purpose: Exclude<PagePurpose, 'passkey'> = 'trust', at = desk()) => {
     assert.equal((await finished(at.sign_in({ purpose, password: PASSWORD, code: await all.phone.nextCode() }), all.runtime)).status, 'signed_in');
     return at;

@@ -13,6 +13,9 @@ export interface ChecksumStore {
   keepOnly(checksums: ReadonlySet<string>): void;
 }
 
+/** Copies for a backup that lie ready for the command, and the one that it brings back. */
+export const [OUTBOX, INBOX] = ['outbox', 'inbox'] as const;
+
 export const CHECKSUM = /^[0-9a-f]{64}$/;
 
 /** `maxBytes`: more than any of them has. A longer one is cut off here, and then its checksum is wrong. */

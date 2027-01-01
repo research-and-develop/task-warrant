@@ -1,4 +1,5 @@
 import type { Header } from '../scripts/header.ts';
+import type { Ends } from './ends.ts';
 
 /** What may be written down about a server. None of these means anything to a shell, and none can be an option or bring a new line into the settings of `ssh`. */
 
@@ -9,6 +10,8 @@ export interface ServerFacts {
   readonly login: ServerLogin | null;
   /** Names only. */
   readonly secrets: readonly string[];
+  /** Until when each of them works. */
+  readonly ends: Readonly<Record<string, Ends>>;
 }
 
 export interface ServerLogin {

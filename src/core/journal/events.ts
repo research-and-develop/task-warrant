@@ -29,7 +29,11 @@ export type JournalEvent =
   /** The same for scripts. Before each of them agents could run something else. */
   | { readonly type: 'scripts-changed'; readonly what: 'trusted' | 'untrusted' | 'not-saved'; readonly scripts: readonly ScriptFacts[] }
   /** The same for servers and their secrets, by name only. `secret` null: it is about the server itself. */
-  | { readonly type: 'servers-changed'; readonly what: 'added' | 'changed' | 'removed' | 'secret-set' | 'secret-removed' | 'not-saved'; readonly servers: readonly string[]; readonly secret: string | null }
+  | { readonly type: 'servers-changed'; readonly what: 'added' | 'changed' | 'removed' | 'secret-set' | 'secret-end' | 'secret-removed' | 'not-saved'; readonly servers: readonly string[]; readonly secret: string | null }
+  /** The backup of the servers. `restored`: everything was replaced by what was in one. */
+  | { readonly type: 'backup-changed'; readonly what: 'on' | 'off' | 'restored' | 'not-saved' }
+  /** In so many days, which is 0 on the last day. Only while a session is open. */
+  | { readonly type: 'secret-ending'; readonly secret: string; readonly servers: readonly string[]; readonly ends: string; readonly days: number }
   /** The last two: with the right password. */
   | { readonly type: 'sign-in-failed'; readonly reason: 'wrong-password' | 'wrong-code' | 'wrong-passkey' }
   | { readonly type: 'service-started' }

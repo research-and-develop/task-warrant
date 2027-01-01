@@ -50,6 +50,10 @@ function ofEvent(line: EventLine, isAfterKill: boolean): Pick<Found, 'topic' | '
       return { topic: null, notice: { at, kind: 'scripts_changed', important: true, what: line.what, scripts: line.scripts.map(({ name }) => name) } };
     case 'servers_changed':
       return { topic: null, notice: { at, kind: 'servers_changed', important: true, what: line.what, servers: line.servers, secret: line.secret } };
+    case 'backup_changed':
+      return { topic: null, notice: { at, kind: 'backup_changed', important: true, what: line.what } };
+    case 'secret_ending':
+      return { topic: null, notice: { at, kind: 'secret_ending', important: true, secret: line.secret, servers: line.servers, ends: line.ends, days: line.days } };
     case 'sign_in_failed':
       return { topic: `sign_in_failed ${line.reason}`, notice: { at, kind: 'sign_in_failed', important: line.reason !== 'wrong_password', reason: line.reason, count: line.count, first: line.first } };
     case 'entries_lost':

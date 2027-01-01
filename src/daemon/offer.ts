@@ -1,14 +1,16 @@
 /** What an unlock would open: for whom, and which scripts. Nothing here opens anything. */
-import { type Answers, type Asked, MAX_AGENTS, type Offer } from '../core/operator/desk.ts';
+import { type Answers, type Asked, MAX_AGENTS, type Offer, type SignedIn } from '../core/operator/desk.ts';
 import type { End } from '../core/policy/end.ts';
 import { type Choice, coversChange, coversName, coversScript, coversTarget, type Warrant } from '../core/policy/warrant.ts';
 import type { TrustedScript } from '../core/scripts/trusted.ts';
-import { fitsPattern, type Place } from '../core/servers/server.ts';
+import { endingIn, isSoon } from '../core/servers/ends.ts';
+import { fitsPattern, type Place, type ServerFacts } from '../core/servers/server.ts';
 import { trustedIn } from '../scripts/index.ts';
+import type { Environment } from '../environment/index.ts';
 import type { SignIn } from '../sign-in/index.ts';
-import { placesIn } from '../vault/index.ts';
+import { factsOf, placesIn } from '../vault/index.ts';
 import type { DeskParts } from './desk.ts';
-import { contentIn } from './server-desk.ts';
+import { dayOf } from '../cli/time-text.ts';
 
 /** Of each kind that is cut short. */
 const SHOWN = 20;
@@ -21,10 +23,16 @@ export interface Offered {
   readonly choice: Choice;
 }
 
+/** What an unlock or a change takes back. */
+export function workIn({ operator }: Environment): Pick<SignedIn, 'session' | 'running'> {
+  const { session, jobs, waiting } = operator.view();
+  return { session: session.state, running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length + waiting };
+}
+
 type Before = NonNullable<ReturnType<SignIn['contentFor']>>;
 
 /** `offered` null: there is nothing to accept. */
-export function offerFor({ who, minutes, on, ...which }: Asked['offer'], before: Before, { environment, keys, scripts, vaultStore }: DeskParts, running: number): { readonly answer: Answers['offer']; readonly offered: Offered | null } {
+export function offerFor({ who, minutes, on, ...which }: Asked['offer'], before: Before, { environment, keys, scripts, keeper }: DeskParts, running: number): { readonly answer: Answers['offer']; readonly offered: Offered | null } {
   const no = (answer: Answers['offer']) => ({ answer, offered: null });
   const all = keys();
   const wanted = who === 'all' ? all : who === 'last' ? all.filter((name) => before.agents.includes(name)) : [...new Set(who)];
@@ -35,8 +43,9 @@ export function offerFor({ who, minutes, on, ...which }: Asked['offer'], before:
   const unknown = notTrusted(scriptsOf(which), trusted);
   if (unknown.length > 0) return no({ status: 'not_trusted', names: unknown });
   // Read now, although it opens only later: nobody should accept something that can't be opened.
-  const servers = contentIn(vaultStore, before.vault);
-  if (servers === null) return no({ status: 'vault_damaged' });
+  const book = keeper.read(before.vault);
+  if (typeof book === 'string') return no({ status: book });
+  const { servers } = book;
   const places = [...environment.places().filter(({ name }) => !servers.some((server) => server.name === name)), ...placesIn(servers)];
   const choice: Choice = { ...scriptsOf(which), targets: on === null ? 'all' : places.map(({ name }) => name).filter((name) => on.some((pattern) => fitsPattern(name, pattern))) };
   const fitsNone = (on ?? []).filter((pattern) => !places.some(({ name }) => fitsPattern(name, pattern)));
@@ -47,6 +56,8 @@ export function offerFor({ who, minutes, on, ...which }: Asked['offer'], before:
     ...shownAgents(wanted, all, before.known),
     ...shownServers(choice, places),
     ...shownScripts(choice, places, trusted),
+    ...shownEnds(servers.map(factsOf), dayOf(environment.operator.now())),
+    no_backup: servers.length > 0 && book.backup === null,
     is_damaged: before.scripts !== null && trustedIn(scripts, before.scripts)?.length !== trusted.length,
     environment: environment.name,
     until: end === 'never' ? end : new Date(end).toISOString(),
@@ -73,6 +84,13 @@ export const notTrusted = ({ scripts }: Pick<Choice, 'scripts'>, trusted: readon
 export function shownServers({ targets }: Choice, places: readonly Place[]): Pick<Offer, 'targets' | 'more_targets' | 'closed_targets'> {
   const names = places.map(({ name }) => name);
   return targets === 'all' ? { targets: names.slice(0, SHOWN), more_targets: Math.max(0, names.length - SHOWN), closed_targets: null } : { targets, more_targets: 0, closed_targets: names.length - targets.length };
+}
+
+/** Of all servers, also those that stay closed: a secret ends there too. */
+export function shownEnds(servers: readonly ServerFacts[], today: string): Pick<Offer, 'ending' | 'more_ending' | 'without_end'> {
+  const ending = endingIn(servers, isSoon(today));
+  const named = ending.slice(0, SHOWN).map((one) => ({ ...one, servers: one.servers.slice(0, SHOWN) }));
+  return { ending: named, more_ending: ending.length - named.length, without_end: servers.flatMap(({ ends }) => Object.values(ends)).filter((ends) => ends === null).length };
 }
 
 export function shownScripts(choice: Choice, places: readonly Place[], trusted: readonly TrustedScript[]): Pick<Offer, 'missing' | 'only' | 'read_only' | 'scripts' | 'changing' | 'more_changing' | 'held'> {

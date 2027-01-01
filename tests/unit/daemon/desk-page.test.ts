@@ -20,7 +20,7 @@ async function setUp() {
   const entries: JournalEntry[] = [];
   const demo = demoWith({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record: (entry) => { entries.push(entry); return 'kept'; } } });
   const site = { address: 'http://localhost:27613', signIn: all.page, label: (name: string) => `here (${name})` };
-  const desk = (page: typeof site | null = site) => new Desk({ ...noServers(), signIn: all.signIn, environment: demo, page, scripts: new Shelf(), keys: () => ['claude'] });
+  const desk = (page: typeof site | null = site) => new Desk({ ...noServers(all.signIn), signIn: all.signIn, environment: demo, page, scripts: new Shelf(), keys: () => ['claude'] });
   const begins = async (at: Desk, purpose: PagePurpose = 'unlock') => {
     const begun = await at.page({ purpose });
     if (begun.status !== 'page') assert.fail(begun.status);
@@ -48,7 +48,7 @@ it('a sign-in on the page opens what was offered in the terminal, and nothing be
   const answer = await at.page_result();
   assert.deepEqual(answer.status === 'signed_in' && [answer.factor, answer.session], ['code', 'locked']);
   await at.offer({ who: 'all', minutes: 5, only: null, read_only: false, on: null });
-  assert.deepEqual([await at.open(), state()], [{ status: 'open' }, 'open']);
+  assert.deepEqual([await at.open(), state()], [{ status: 'open', copy: null }, 'open']);
 });
 
 it('counts as signed in while somebody is at the page, and no longer', async () => {

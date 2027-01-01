@@ -41,6 +41,14 @@ export interface RefusalLine {
   readonly last: string;
 }
 
+/** `days`: so many were left then. */
+export interface Ended {
+  readonly secret: string;
+  readonly servers: readonly string[];
+  readonly ends: string;
+  readonly days: number;
+}
+
 export type EventLine = { readonly kind: 'event'; readonly at: string } & (
   | { readonly event: 'service_started' | 'service_stopped' }
   | { readonly event: 'session_opened'; readonly until: string; readonly warrants: readonly string[]; readonly agents: readonly string[] | null; readonly factor: Factor | null }
@@ -48,6 +56,8 @@ export type EventLine = { readonly kind: 'event'; readonly at: string } & (
   | { readonly event: 'scripts_changed'; readonly what: 'trusted' | 'untrusted' | 'not_saved'; readonly scripts: readonly ScriptFacts[] }
   /** `secret` null: it is about the server itself. */
   | { readonly event: 'servers_changed'; readonly what: string; readonly servers: readonly string[]; readonly secret: string | null }
+  | { readonly event: 'backup_changed'; readonly what: 'on' | 'off' | 'restored' | 'not_saved' }
+  | ({ readonly event: 'secret_ending' } & Ended)
   /** Counted per hour. `at` is the last one. */
   | { readonly event: 'sign_in_failed'; readonly reason: 'wrong_password' | 'wrong_code' | 'wrong_passkey'; readonly count: number; readonly first: string }
   | { readonly event: 'session_closed'; readonly why: 'locked' | 'ended' }
@@ -107,6 +117,8 @@ type Said =
   | { readonly event: 'sign-in-changed'; readonly detail: { readonly what: string } }
   | { readonly event: 'scripts-changed'; readonly detail: { readonly what: 'trusted' | 'untrusted' | 'not-saved'; readonly scripts: readonly ScriptFacts[] } }
   | { readonly event: 'servers-changed'; readonly detail: { readonly what: string; readonly servers: readonly string[]; readonly secret: string | null } }
+  | { readonly event: 'backup-changed'; readonly detail: { readonly what: 'on' | 'off' | 'restored' | 'not-saved' } }
+  | { readonly event: 'secret-ending'; readonly detail: Ended }
   | { readonly event: 'session-closed'; readonly detail: { readonly why: 'locked' | 'ended' } }
   | { readonly event: 'entries-lost'; readonly detail: { readonly count: number } };
 
@@ -121,7 +133,9 @@ const said = choice<Said>('event', {
   'session-opened': object({ event: literal('session-opened'), detail: opened }),
   'sign-in-changed': object({ event: literal('sign-in-changed'), detail: object({ what: oneOf('set-up', 'password', 'second-factor-new', 'second-factor-off', 'passkey-added', 'passkey-removed', 'app-removed', 'not-saved') }) }),
   'scripts-changed': object({ event: literal('scripts-changed'), detail: object({ what: oneOf('trusted', 'untrusted', 'not-saved'), scripts: list(object({ name: text, checksum: text }), { maxItems: 1_000 }) }) }),
-  'servers-changed': object({ event: literal('servers-changed'), detail: object({ what: oneOf('added', 'changed', 'removed', 'secret-set', 'secret-removed', 'not-saved'), servers: list(text, { maxItems: 1_000 }), secret: orNull(text) }) }),
+  'servers-changed': object({ event: literal('servers-changed'), detail: object({ what: oneOf('added', 'changed', 'removed', 'secret-set', 'secret-end', 'secret-removed', 'not-saved'), servers: list(text, { maxItems: 1_000 }), secret: orNull(text) }) }),
+  'backup-changed': object({ event: literal('backup-changed'), detail: object({ what: oneOf('on', 'off', 'restored', 'not-saved') }) }),
+  'secret-ending': object({ event: literal('secret-ending'), detail: object({ secret: text, servers: list(text, { maxItems: 1_000 }), ends: text, days: integer({ min: -4_000_000, max: 100 }) }) }),
   'session-closed': object({ event: literal('session-closed'), detail: object({ why: oneOf('locked', 'ended') }) }),
   'entries-lost': object({ event: literal('entries-lost'), detail: object({ count: number }) }),
 });
@@ -144,6 +158,10 @@ export function eventLine(row: unknown): Numbered<EventLine> {
       return { seq, line: { ...start, event: 'scripts_changed', what: it.detail.what === 'not-saved' ? 'not_saved' : it.detail.what, scripts: it.detail.scripts } };
     case 'servers-changed':
       return { seq, line: { ...start, event: 'servers_changed', what: word(it.detail.what), servers: it.detail.servers, secret: it.detail.secret } };
+    case 'backup-changed':
+      return { seq, line: { ...start, event: 'backup_changed', what: it.detail.what === 'not-saved' ? 'not_saved' : it.detail.what } };
+    case 'secret-ending':
+      return { seq, line: { ...start, event: 'secret_ending', ...it.detail } };
     case 'session-closed':
       return { seq, line: { ...start, event: 'session_closed', why: it.detail.why } };
     case 'entries-lost':

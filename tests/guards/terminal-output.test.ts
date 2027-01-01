@@ -23,6 +23,7 @@ guard({
     'src/cli/io.ts': 'the seam: escapes every line and writes it',
     'src/cli/terminal.ts': 'the seam for questions: only on a terminal, and it escapes every line too',
     'src/local/keep-bytes.ts': 'writes the sign-in and the trusted scripts, through a descriptor that it has just opened',
+    'src/local/other-folder.ts': 'writes the copies of a backup, each under a name that is checked, in the folder that the operator gave',
     'src/local/keys.ts': 'makes the file of a new key, in a folder that was checked, and never replaces one',
   },
   advice: 'write through CliIo (src/cli/io.ts)',

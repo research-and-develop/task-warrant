@@ -22,7 +22,7 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
     return 'kept' as const;
   };
   const demo = demoWith({ scripts: () => demoScripts, runner: demoRunner, runtime: all.runtime, journal: { record } });
-  const desk = (signIn = all.signIn) => new Desk({ ...noServers(), signIn, environment: demo, page: null, scripts: new Shelf(), keys: () => keys });
+  const desk = (signIn = all.signIn) => new Desk({ ...noServers(signIn), signIn, environment: demo, page: null, scripts: new Shelf(), keys: () => keys });
   const signsIn = async (at: Desk, purpose: Purpose = 'unlock') => {
     const code = await all.phone.nextCode();
     const answer = await finished(at.sign_in({ purpose, password: PASSWORD, code }), all.runtime);
@@ -61,7 +61,7 @@ it('opens the last offer, once, and nothing without one', async () => {
   assert.ok(offer.status === 'offer');
   assert.deepEqual([offer.agents, offer.until], [['codex'], new Date(runtime.time + 5 * MINUTE).toISOString()]);
   await runtime.advance(MINUTE);
-  assert.deepEqual(await at.open(), { status: 'open' });
+  assert.deepEqual(await at.open(), { status: 'open', copy: null });
   const opened = entries.at(-1);
   assert.deepEqual(opened?.type === 'session-opened' && [opened.agents, new Date(Number(opened.end)).toISOString(), opened.factor], [['codex'], offer.until, 'code']);
   assert.equal(state(), 'open');

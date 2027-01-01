@@ -24,6 +24,7 @@ mkdirSync(path.dirname(KNOWN));
 const SECRET = 'geheim-geheim';
 const LINE = /^ {3}(ecdsa-sha2-nistp384 \S+ taskwarrant)$/m;
 const GOES_ON = [/^Enter goes on, Ctrl\+C ends it: $/, ''] as const;
+const NO_END = [/^Until when does it work\?/, 'never'] as const;
 const TRIES = [/^Enter tries the login/, ''] as const;
 const reallyRuns: CliProcess['runScript'] = (order, base, signal) => runScript(order, { base, host: hostWith(), limits: RUN_LIMITS }, signal);
 
@@ -58,8 +59,8 @@ describe('servers', { concurrency: 4 }, () => {
     const agent = agentOf(t, folder, 'claude');
     const listed = await agent.scripts({});
     assert.deepEqual(listed.status === 'ok' && listed.scripts.map(({ script, targets }) => [script, targets]), [['look', []]], 'it waits for the secret');
-    const set = await operator.runs(['secrets', 'set', 'DB_PASSWORD', 'web-01'], [...operator.signIn(), [/^DB_PASSWORD for web-01: $/, 'short'], [/^DB_PASSWORD for/, SECRET]]);
-    assert.deepEqual([set.exitCode, set.out], [0, 'DB_PASSWORD is set for web-01. Your agents\' scripts get it from now on.']);
+    const set = await operator.runs(['secrets', 'set', 'DB_PASSWORD', 'web-01'], [...operator.signIn(), [/^DB_PASSWORD for web-01: $/, 'short'], [/^DB_PASSWORD for/, SECRET], NO_END]);
+    assert.deepEqual([set.exitCode, set.out], [0, 'DB_PASSWORD is set for web-01. It has no end. Your agents\' scripts get it from now on.']);
     assert.match(set.seen, /has 5 characters\. It needs at least 8/);
 
     const plan = await agent.plan({ script: 'look', target: 'web-01', arguments: {} });
@@ -71,7 +72,7 @@ describe('servers', { concurrency: 4 }, () => {
 
     const [list, json, audit, notices] = [await twarrant(folder, 'servers'), await twarrant(folder, 'servers', '--json'), await twarrant(folder, 'audit'), await twarrant(folder, 'notices')];
     assert.deepEqual(list.out, [`web-01  ${to}  ${KIND === 'old' ? 'OLD ENCRYPTION  ' : ''}DB_PASSWORD`]);
-    assert.deepEqual(JSON.parse(json.out[0] ?? ''), { name: 'web-01', login: { user: 'deploy', address: '127.0.0.1', port: ssh.port, identity: ssh.identity, is_old: KIND === 'old' }, secrets: ['DB_PASSWORD'] });
+    assert.deepEqual(JSON.parse(json.out[0] ?? ''), { name: 'web-01', login: { user: 'deploy', address: '127.0.0.1', port: ssh.port, identity: ssh.identity, is_old: KIND === 'old' }, secrets: ['DB_PASSWORD'], ends: { DB_PASSWORD: 'never' } });
     for (const { out } of [audit, notices]) assert.match(out.join('\n'), /server added: web-01[^]*secret DB_PASSWORD set on web-01/);
     const everywhere = [JSON.stringify([added, opened, set, list, json, audit, notices]), ...readdirSync(folder.path, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => readFileSync(path.join(one.parentPath, one.name), 'latin1'))];
     assert.deepEqual(everywhere.filter((text) => text.includes(SECRET)), []);
@@ -132,7 +133,7 @@ describe('servers', { concurrency: 4 }, () => {
     assert.match(again.err, /there is a server this-pc already/);
     const none = await operator.runs(['secrets', 'set', 'API_KEY', 'this-pc', 'web-09'], operator.signIn());
     assert.match(none.err, /there is no server web-09/);
-    const set = await operator.runs(['secrets', 'set', 'API_KEY', 'this-pc'], [...operator.signIn(), [/^API_KEY for/, SECRET]]);
+    const set = await operator.runs(['secrets', 'set', 'API_KEY', 'this-pc'], [...operator.signIn(), [/^API_KEY for/, SECRET], NO_END]);
     assert.match(set.seen, /No trusted script asks for API_KEY so far/);
     assert.match((await operator.runs(['servers', 'check', 'this-pc'], operator.signIn())).err, /only a name/);
     const removed = await operator.runs(['servers', 'remove', 'this-pc'], [...operator.signIn(), [/^This forgets this-pc and its secrets \(API_KEY\), and stops/, '']]);

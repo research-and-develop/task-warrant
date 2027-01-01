@@ -1,4 +1,4 @@
-export { checksumStore, type ChecksumStore } from './by-checksum.ts';
+export { checksumStore, type ChecksumStore, INBOX, OUTBOX } from './by-checksum.ts';
 export { auditFile, findAuditFile } from './audit-file.ts';
 export type { Channel, ChannelEvents } from './channel.ts';
 export { type Claim, claimFolder } from './claim.ts';
@@ -6,6 +6,7 @@ export { connect, type Connected } from './connect.ts';
 export { computerName, createFolder, type DataFolder, findFolder, IN_WSL, isFullPath, ownKnownHosts, runsIn } from './folder.ts';
 export { addKey, clientOf, ensureOperatorKey, identityOf, isClientName, listClients, OPERATOR, removeKey } from './keys.ts';
 export { listen, type Listener, type Visitor } from './listen.ts';
+export { bytesAt, codeIn, kindAt, namesAt, proveWritable, putInto } from './other-folder.ts';
 export { LocalProblem } from './problem.ts';
 export { scriptStore, type ScriptStore } from './script-store.ts';
 export { keepSignIn, readSignIn } from './sign-in-file.ts';
