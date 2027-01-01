@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { anything, choice, dictionary, integer, list, literal, object, oneOf, record, type Schema, string } from '../../../../src/kit/schema/index.ts';
+import { anything, choice, dictionary, either, integer, list, literal, object, oneOf, record, type Schema, string } from '../../../../src/kit/schema/index.ts';
 
 const word = string({ maxLength: 3, pattern: '^\\p{L}+$', description: 'letters' });
 const size = integer({ min: 0, max: 10 });
@@ -13,6 +13,7 @@ const withSymbol = { x: 1, y: 2, [Symbol('z')]: 3 };
 const cases: readonly (readonly [kind: string, schema: Schema<unknown>, good: readonly unknown[], bad: readonly unknown[]])[] = [
   ['string', word, ['a', 'abc', 'яяя', '𝒳𝒳𝒳'], ['', 'abcd', '𝒳𝒳𝒳𝒳', 'a1', 'a\n', '\ud800', 1, null, undefined, ['a'], new String('a'), 'a'.repeat(1_000_000)]],
   ['integer', size, [0, 10, 1.0], [-1, 11, 0.5, '1', Number.NaN, Number.POSITIVE_INFINITY, null, undefined, 1n, true]],
+  ['either', either(object({ a: size }), object({ b: size, c: size }), object({})), [{ a: 1 }, { b: 1, c: 2 }, {}], [{ a: 1, b: 1 }, { b: 1 }, { a: 1, b: 1, c: 1 }, { a: '1' }, { d: 1 }, null, [], 'a']],
   ['integer without a maximum', integer({ min: 0 }), [Number.MAX_SAFE_INTEGER], [Number.MAX_SAFE_INTEGER + 1, 1e300]],
   ['literal', literal('demo'), ['demo'], ['Demo', 'demo ', '', null, undefined, ['demo']]],
   ['list', list(size, { maxItems: 2 }), [[], [1], [1, 2]], [[1, 2, 3], ['1'], [1, undefined], {}, 'ab', null, { length: 1, 0: 1 }]],
@@ -95,4 +96,11 @@ describe('schemas', () => {
     const z: unknown = result.value.z;
     assert.deepEqual([x, z], [1, undefined]);
   });
+});
+
+it('either: is described as one object, and explains what is wrong with the form that fits best', () => {
+  const schema = either(object({ id: word, one: size }), object({ id: word, many: list(size, { maxItems: 2 }) }));
+  assert.deepEqual(schema.jsonSchema, { type: 'object', properties: { id: word.jsonSchema, one: size.jsonSchema, many: list(size, { maxItems: 2 }).jsonSchema }, required: ['id'], additionalProperties: false });
+  const problems = (value: unknown) => { const parsed = schema.parse(value, 'x'); return parsed.ok ? [] : parsed.problems.map(({ path }) => path); };
+  assert.deepEqual([problems({ id: 'a', many: [1, 99] }), problems({ id: 'a' }), problems({ id: 1, one: 1 })], [['x.many[1]'], ['x.one'], ['x.id']]);
 });

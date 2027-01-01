@@ -52,7 +52,7 @@ it('an agent gets what was trusted, runs our copy, and sees a new version at onc
   // What lies in the repository doesn't matter any more.
   write('report', { body: 'echo harmful' });
   const answer = await runs(claude, 'report', { limit: 3 });
-  assert.ok('version' in answer);
+  assert.ok('job_id' in answer);
   assert.deepEqual(answer, { status: 'succeeded', ...GOOD_LEFT, job_id: answer.job_id, script: 'report', version: answer.version, target: 'web-01' });
   assert.deepEqual(orders.map(({ script, target, args, folder: at }) => [script.text.includes('echo one'), target, args, at]), [[true, 'web-01', { limit: 3 }, path.join(folder.path, 'runs')]]);
 
@@ -123,6 +123,29 @@ it('an unlock can open less, says so, and the next one opens everything again', 
 
   assert.match((await operator.unlocks()).seen, /Scripts +all 3, and those that you trust later\nCan change +c\n/);
   assert.deepEqual(await listed(claude), ['a', 'b', 'c']);
+});
+
+it('an unlock can open only some servers, and names each of them', async (t) => {
+  const { folder, operator, write, trusts } = await atWork(t, 'claude');
+  const claude = agentOf(t, folder, 'claude');
+  write('a');
+  await trusts(1);
+  const servers = async () => { const answer = await claude.scripts({}); return answer.status === 'ok' ? answer.servers : answer.status; };
+  for (const [on, wanted] of [['web-01', ['web-01']], ['w*', ['web-01']], ['db-01, web-01', ['db-01', 'web-01']]] as const) {
+    const { seen } = await operator.unlocks('claude', '--on', on);
+    assert.match(seen, wanted.length === 1 ? /^Servers +only web-01\. 1 other, and one that you add later: closed$/m : /^Servers +only db-01, web-01\. One that you add later: closed$/m);
+    assert.deepEqual(await servers(), wanted);
+  }
+  await operator.unlocks('--on', 'web-01', '--read-only', '--only', 'a');
+  assert.equal((await runs(claude, 'a')).status, 'succeeded');
+  assert.deepEqual(await claude.plan({ script: 'a', target: 'db-01', arguments: {} }), { status: 'denied' });
+  assert.deepEqual(await claude.plan({ script: 'a', targets: ['web-01', 'db-01'], arguments: {} }), { status: 'denied', targets: ['db-01'] });
+
+  const wrong = await operator.runs(['unlock', '--on', 'web-01,x-*,y'], operator.signIn());
+  assert.deepEqual([wrong.exitCode, wrong.err], [1, 'twarrant unlock: no server fits x-*, y. "twarrant servers" lists them while it is open. Nothing was opened']);
+  for (const on of ['', ' , ', 'WEB', 'a;b', '/etc/*']) assert.equal((await operator.runs(['unlock', '--on', on], [])).exitCode, 2, on);
+  await operator.unlocks();
+  assert.deepEqual(await servers(), ['db-01', 'web-01']);
 });
 
 it('an untrusted script is out of the list at once, and a restart keeps what is trusted', async (t) => {

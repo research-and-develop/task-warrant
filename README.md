@@ -105,10 +105,10 @@ node dist/cli/index.js trust library
 ```
 
 `study-server` and `check-server` only read. `secure-logins` ends logins with a password, and takes itself back if nobody can log in any more. `automatic-updates` lets the server
-install its security updates. They are for Ubuntu, Debian, Alpine, Fedora, Rocky and Alma.
+install its security updates. With many servers ask: "Which of my servers are not safe?" The two that read run on all of them in one go. They are for Ubuntu, Debian, Alpine, Fedora, Rocky and Alma.
 
 Now unlock, and ask an agent to run `disk-report` on `this-pc`. An unlock opens every trusted script. For less than that there is `unlock --read-only`, and
-`unlock --only disk-report`.
+`unlock --only disk-report`, and `unlock --on web-01,'db-*'` opens only some servers.
 
 Meanwhile, from any terminal:
 

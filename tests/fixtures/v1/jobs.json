@@ -5,13 +5,13 @@
     {
       "name": "lists the scripts that the client may run",
       "steps": [
-        { "call": "scripts", "input": {}, "expect": { "status": "ok", "scripts": [{ "script": "broken-report", "version": { "$rule": "id" }, "about": "Fails, to show how that looks", "changes": null, "login": null, "minutes": 1, "secrets": ["DB_PASSWORD"], "arguments": {}, "targets": ["db-01", "web-01"] }, { "script": "disk-report", "version": { "$rule": "id" }, "about": "Which disks are fuller than a limit", "changes": null, "login": null, "minutes": 1, "secrets": [], "arguments": { "limit": "number 1 100" }, "targets": ["db-01", "web-01"] }, { "script": "pack-notes", "version": { "$rule": "id" }, "about": "Pack old notes, very slowly", "changes": "packs notes", "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": ["db-01", "web-01"] }, { "script": "slow-report", "version": { "$rule": "id" }, "about": "Takes five minutes, unless it is stopped", "changes": null, "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": ["db-01", "web-01"] }], "next": null } }
+        { "call": "scripts", "input": {}, "expect": { "status": "ok", "servers": ["db-01", "web-01"], "scripts": [{ "script": "broken-report", "version": { "$rule": "id" }, "about": "Fails, to show how that looks", "changes": null, "login": null, "minutes": 1, "secrets": ["DB_PASSWORD"], "arguments": {}, "targets": "all" }, { "script": "disk-report", "version": { "$rule": "id" }, "about": "Which disks are fuller than a limit", "changes": null, "login": null, "minutes": 1, "secrets": [], "arguments": { "limit": "number 1 100" }, "targets": "all" }, { "script": "pack-notes", "version": { "$rule": "id" }, "about": "Pack old notes, very slowly", "changes": "packs notes", "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": "all" }, { "script": "slow-report", "version": { "$rule": "id" }, "about": "Takes five minutes, unless it is stopped", "changes": null, "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": "all" }], "next": null } }
       ]
     },
     {
       "name": "the list goes on after a name",
       "steps": [
-        { "call": "scripts", "input": { "after": "disk-report" }, "expect": { "status": "ok", "scripts": [{ "script": "pack-notes", "version": { "$rule": "id" }, "about": "Pack old notes, very slowly", "changes": "packs notes", "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": ["db-01", "web-01"] }, { "script": "slow-report", "version": { "$rule": "id" }, "about": "Takes five minutes, unless it is stopped", "changes": null, "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": ["db-01", "web-01"] }], "next": null } }
+        { "call": "scripts", "input": { "after": "disk-report" }, "expect": { "status": "ok", "servers": ["db-01", "web-01"], "scripts": [{ "script": "pack-notes", "version": { "$rule": "id" }, "about": "Pack old notes, very slowly", "changes": "packs notes", "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": "all" }, { "script": "slow-report", "version": { "$rule": "id" }, "about": "Takes five minutes, unless it is stopped", "changes": null, "login": null, "minutes": 5, "secrets": [], "arguments": {}, "targets": "all" }], "next": null } }
       ]
     },
     {
@@ -82,6 +82,39 @@
       ]
     },
     {
+      "name": "one script on several servers, with one answer about all of them",
+      "steps": [
+        { "call": "plan", "input": { "script": "disk-report", "targets": "all", "arguments": { "limit": 80 } }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" }, "servers": 2 }, "save": { "plan": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "partial": true, "expect": { "status": "running", "group_id": { "$rule": "id" }, "script": "disk-report", "version": { "$rule": "id" }, "servers": 2 }, "save": { "group": "group_id" } },
+        { "call": "status", "input": { "group_id": { "$saved": "group" } }, "until": true, "expect": { "status": "ended", "group_id": { "$saved": "group" }, "script": "disk-report", "version": { "$rule": "id" }, "servers": 2, "results": [{ "on": "all", "status": "succeeded", "exit_code": 0, "may_still_run": false }], "output": [{ "on": "all", "text": "/dev/sda1 64G 52G 82% /" }, { "on": ["db-01"], "text": "Disks of db-01 from 80 % on:" }, { "on": ["web-01"], "text": "Disks of web-01 from 80 % on:" }], "errors": [], "shortened": false } },
+        { "call": "status", "input": { "group_id": { "$saved": "group" }, "target": "web-01" }, "expect": { "status": "succeeded", "exit_code": 0, "output": "Disks of web-01 from 80 % on:\n/dev/sda1 64G 52G 82% /\n", "errors": "", "may_still_run": false, "job_id": { "$rule": "id" }, "script": "disk-report", "version": { "$rule": "id" }, "target": "web-01" } },
+        { "call": "status", "input": { "group_id": { "$saved": "group" }, "target": "db-99" }, "expect": { "status": "not_found" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "partial": true, "expect": { "status": "ended", "group_id": { "$saved": "group" } } }
+      ]
+    },
+    {
+      "name": "a group that is cancelled stops everywhere",
+      "steps": [
+        { "call": "plan", "input": { "script": "slow-report", "targets": ["web-01", "db-01"], "arguments": {} }, "expect": { "status": "planned", "plan_id": { "$rule": "id" }, "expires_at": { "$rule": "time" }, "servers": 2 }, "save": { "plan": "plan_id" } },
+        { "call": "run", "input": { "plan_id": { "$saved": "plan" } }, "expect": { "status": "running", "group_id": { "$rule": "id" }, "script": "slow-report", "version": { "$rule": "id" }, "servers": 2, "ended": 0, "running": 2, "waiting": 0 }, "save": { "group": "group_id" } },
+        { "call": "cancel", "input": { "group_id": { "$saved": "group" } }, "expect": { "status": "cancelling", "group_id": { "$saved": "group" }, "script": "slow-report", "version": { "$rule": "id" }, "servers": 2, "ended": 0, "running": 2, "waiting": 0 } },
+        { "call": "status", "input": { "group_id": { "$saved": "group" } }, "until": true, "partial": true, "expect": { "status": "ended", "results": [{ "on": "all", "status": "cancelled", "exit_code": null, "may_still_run": false }] } }
+      ]
+    },
+    {
+      "name": "a script that changes something takes one server for each plan",
+      "steps": [
+        { "call": "plan", "input": { "script": "pack-notes", "targets": ["web-01"], "arguments": {} }, "expect": { "status": "invalid", "problems": [{ "path": "targets", "expected": "a plan for each target by itself, with \"target\": this script changes something" }] } }
+      ]
+    },
+    {
+      "name": "of several servers, those that are not open are named",
+      "steps": [
+        { "call": "plan", "input": { "script": "disk-report", "targets": ["web-01", "db-99"], "arguments": { "limit": 80 } }, "expect": { "status": "denied", "targets": ["db-99"] } },
+        { "call": "plan", "input": { "script": "reboot", "targets": "all", "arguments": {} }, "expect": { "status": "denied", "targets": [] } }
+      ]
+    },
+    {
       "name": "a target that is not open can not be planned",
       "steps": [
         { "call": "plan", "input": { "script": "disk-report", "target": "db-99", "arguments": { "limit": 80 } }, "expect": { "status": "denied" } }
@@ -122,7 +155,9 @@
         { "call": "run", "input": {}, "partial": true, "expect": { "status": "invalid" } },
         { "call": "run", "input": { "plan_id": "x", "idempotency_key": "y" }, "partial": true, "expect": { "status": "invalid" } },
         { "call": "status", "input": { "job_id": "../x" }, "partial": true, "expect": { "status": "invalid" } },
-        { "call": "cancel", "input": { "job_id": 7 }, "partial": true, "expect": { "status": "invalid" } }
+        { "call": "cancel", "input": { "job_id": 7 }, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "plan", "input": { "script": "disk-report", "target": "web-01", "targets": ["web-01"], "arguments": { "limit": 80 } }, "partial": true, "expect": { "status": "invalid" } },
+        { "call": "plan", "input": { "script": "disk-report", "targets": [], "arguments": { "limit": 80 } }, "partial": true, "expect": { "status": "invalid" } }
       ]
     }
   ]

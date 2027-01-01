@@ -3,15 +3,15 @@
  * process, so an answer comes later, and it may be that there is none. Public:
  * contracts/v1/jobs.md.
  */
-import type { JobAnswer, PlanAnswer, RunAnswer, ScriptsAnswer } from './client-side.ts';
+import type { CancelAnswer, PlanAnswer, RunAnswer, ScriptsAnswer, StatusAnswer } from './client-side.ts';
 
 export interface AgentSide {
   scripts(input: unknown): Promise<ScriptsAnswer | NotReached>;
   plan(input: unknown): Promise<PlanAnswer | NotReached>;
   run(input: unknown): Promise<RunAnswer | NotReached | Unknown>;
-  /** Waits for the job to end, at most as long as WAIT_MS. */
-  status(input: unknown, waiter: Waiter): Promise<JobAnswer | NotReached>;
-  cancel(input: unknown): Promise<JobAnswer | NotReached | Unknown>;
+  /** Waits for the end of it, at most as long as WAIT_MS. */
+  status(input: unknown, waiter: Waiter): Promise<StatusAnswer | NotReached>;
+  cancel(input: unknown): Promise<CancelAnswer | NotReached | Unknown>;
 }
 
 /** Nothing was done. */

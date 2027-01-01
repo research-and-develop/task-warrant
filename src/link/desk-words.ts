@@ -1,7 +1,7 @@
 /** The operator's calls after a sign-in, checked at both ends. Internal, like the rest of the link: both come in one package. */
 import { type Answers, type Asked, type DeskCall, MAX_AGENTS, MAX_MINUTES, MAX_PASSKEYS } from '../core/operator/desk.ts';
 import { MAX_SCRIPT_BYTES } from '../core/scripts/script.ts';
-import { MAX_SERVERS } from '../core/servers/server.ts';
+import { MAX_SERVERS, SERVER_PATTERN } from '../core/servers/server.ts';
 import { askedServer, serverAnswers } from './server-words.ts';
 import { choice, integer, list, literal, object, oneOf, orNull, type Schema, string } from '../kit/schema/index.ts';
 
@@ -10,6 +10,7 @@ const [secretText, codeText] = [text(1_024), text(100)];
 const names = (maxItems: number) => list(string({ maxLength: 32, pattern: '^[a-z0-9-]+$', description: 'an agent' }), { maxItems });
 const word = text(100);
 const count = integer({ min: 0 });
+const pattern = string({ maxLength: 63, pattern: SERVER_PATTERN.source, description: 'the name of a server, or a pattern with *' });
 const flag: Schema<boolean> = { jsonSchema: { type: 'boolean' }, parse: (value, path) => (value === true ? literal(true) : literal(false)).parse(value, path) };
 const nothing = object({});
 const scriptText = text(MAX_SCRIPT_BYTES);
@@ -26,7 +27,7 @@ const minutes: Schema<number | null> = {
 
 export const deskInputs: { readonly [C in DeskCall]: Schema<Asked[C]> } = {
   sign_in: object({ purpose: oneOf('unlock', 'password', 'second-factor', 'trust', 'servers'), password: secretText, code: codeText }),
-  offer: object({ who: orElse(names(MAX_AGENTS), oneOf('last', 'all')), minutes, only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag }),
+  offer: object({ who: orElse(names(MAX_AGENTS), oneOf('last', 'all')), minutes, only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag, on: orNull(list(pattern, { maxItems: MAX_SERVERS })) }),
   open: nothing,
   set_up: object({ password: secretText }),
   new_factor: nothing,
@@ -52,7 +53,7 @@ const only = <const S extends string>(...words: readonly S[]): Readonly<Record<s
 
 const offer = object({
   status: literal('offer'), environment: word, agents: names(MAX_AGENTS), added: names(MAX_AGENTS), closed: names(MAX_AGENTS), fresh: names(MAX_AGENTS), more: count,
-  targets: list(word, { maxItems: MAX_SERVERS }), more_targets: count, missing: list(word, { maxItems: 100 }), only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag, scripts: count, changing: list(word, { maxItems: 100 }), more_changing: count, held: count, is_damaged: flag,
+  targets: list(word, { maxItems: MAX_SERVERS }), more_targets: count, closed_targets: orNull(count), missing: list(word, { maxItems: 100 }), only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag, scripts: count, changing: list(word, { maxItems: 100 }), more_changing: count, held: count, is_damaged: flag,
   until: word, running: count,
 });
 const secret = object({ status: literal('secret'), secret: word });
@@ -67,7 +68,7 @@ export const deskAnswers: { readonly [C in DeskCall]: Schema<Answers[C]> } = {
     paused: object({ status: literal('paused'), until: word }),
     ...only('wrong', 'interrupted', 'not_saved', 'not_set_up', 'damaged'),
   }),
-  offer: choice<Answers['offer']>('status', { offer, no_key: object({ status: literal('no_key'), agents: names(MAX_AGENTS) }), not_trusted: object({ status: literal('not_trusted'), names: list(word, { maxItems: MAX_SCRIPT_NAMES }) }), ...only('too_many_agents', 'vault_damaged', 'over') }),
+  offer: choice<Answers['offer']>('status', { offer, no_key: object({ status: literal('no_key'), agents: names(MAX_AGENTS) }), no_server: object({ status: literal('no_server'), names: list(word, { maxItems: MAX_SERVERS }) }), not_trusted: object({ status: literal('not_trusted'), names: list(word, { maxItems: MAX_SCRIPT_NAMES }) }), ...only('too_many_agents', 'vault_damaged', 'over') }),
   open: choice<Answers['open']>('status', only('open', 'not_recorded', 'vault_damaged', 'over')),
   set_up: choice<Answers['set_up']>('status', { secret, ...only('exists', 'damaged', 'bad_password') }),
   new_factor: choice<Answers['new_factor']>('status', { secret, ...only('over') }),

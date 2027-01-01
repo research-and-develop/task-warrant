@@ -23,8 +23,8 @@ export interface Allowance {
   readonly targets: 'all' | readonly string[];
 }
 
-/** Which scripts an unlock opens. */
-export type Choice = Pick<Allowance, 'scripts' | 'mayChange'>;
+/** What an unlock opens, the same for every agent that it is for. */
+export type Choice = Allowance;
 
 export interface Grant {
   readonly warrant: Warrant;

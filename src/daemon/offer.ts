@@ -1,9 +1,9 @@
 /** What an unlock would open: for whom, and which scripts. Nothing here opens anything. */
 import { type Answers, type Asked, MAX_AGENTS, type Offer } from '../core/operator/desk.ts';
 import type { End } from '../core/policy/end.ts';
-import { type Choice, coversChange, coversName, coversScript, type Warrant } from '../core/policy/warrant.ts';
+import { type Choice, coversChange, coversName, coversScript, coversTarget, type Warrant } from '../core/policy/warrant.ts';
 import type { TrustedScript } from '../core/scripts/trusted.ts';
-import type { Place } from '../core/servers/server.ts';
+import { fitsPattern, type Place } from '../core/servers/server.ts';
 import { trustedIn } from '../scripts/index.ts';
 import type { SignIn } from '../sign-in/index.ts';
 import { placesIn } from '../vault/index.ts';
@@ -24,24 +24,28 @@ export interface Offered {
 type Before = NonNullable<ReturnType<SignIn['contentFor']>>;
 
 /** `offered` null: there is nothing to accept. */
-export function offerFor({ who, minutes, ...which }: Asked['offer'], before: Before, { environment, keys, scripts, vaultStore }: DeskParts, running: number): { readonly answer: Answers['offer']; readonly offered: Offered | null } {
+export function offerFor({ who, minutes, on, ...which }: Asked['offer'], before: Before, { environment, keys, scripts, vaultStore }: DeskParts, running: number): { readonly answer: Answers['offer']; readonly offered: Offered | null } {
   const no = (answer: Answers['offer']) => ({ answer, offered: null });
   const all = keys();
   const wanted = who === 'all' ? all : who === 'last' ? all.filter((name) => before.agents.includes(name)) : [...new Set(who)];
   const without = wanted.filter((name) => !all.includes(name));
   if (without.length > 0) return no({ status: 'no_key', agents: without });
   if (wanted.length > MAX_AGENTS) return no({ status: 'too_many_agents' });
-  const [choice, trusted] = [choiceOf(which), environment.scripts()];
-  const unknown = notTrusted(choice, trusted);
+  const trusted = environment.scripts();
+  const unknown = notTrusted(scriptsOf(which), trusted);
   if (unknown.length > 0) return no({ status: 'not_trusted', names: unknown });
   // Read now, although it opens only later: nobody should accept something that can't be opened.
   const servers = contentIn(vaultStore, before.vault);
   if (servers === null) return no({ status: 'vault_damaged' });
   const places = [...environment.places().filter(({ name }) => !servers.some((server) => server.name === name)), ...placesIn(servers)];
+  const choice: Choice = { ...scriptsOf(which), targets: on === null ? 'all' : places.map(({ name }) => name).filter((name) => on.some((pattern) => fitsPattern(name, pattern))) };
+  const fitsNone = (on ?? []).filter((pattern) => !places.some(({ name }) => fitsPattern(name, pattern)));
+  if (fitsNone.length > 0) return no({ status: 'no_server', names: fitsNone });
   const end: End = minutes === null ? 'never' : environment.operator.now() + minutes * MINUTE;
   const answer: Offer = {
     status: 'offer',
     ...shownAgents(wanted, all, before.known),
+    ...shownServers(choice, places),
     ...shownScripts(choice, places, trusted),
     is_damaged: before.scripts !== null && trustedIn(scripts, before.scripts)?.length !== trusted.length,
     environment: environment.name,
@@ -59,21 +63,24 @@ export function shownAgents(agents: readonly string[], all: readonly string[], k
   return { agents, added: agents.filter((name) => !isKnown(name)), closed, fresh, more: rest.length - closed.length - fresh.length };
 }
 
-export const choiceOf = ({ only, read_only: readOnly }: Pick<Asked['offer'], 'only' | 'read_only'>): Choice => ({ scripts: only === null ? 'all' : [...new Set(only)], mayChange: !readOnly });
+export const scriptsOf = ({ only, read_only: readOnly }: Pick<Asked['offer'], 'only' | 'read_only'>): Pick<Choice, 'scripts' | 'mayChange'> => ({ scripts: only === null ? 'all' : [...new Set(only)], mayChange: !readOnly });
 
 /** Names that no trusted script has. They would open nothing, and whoever wrote them thinks otherwise. */
-export const notTrusted = ({ scripts }: Choice, trusted: readonly TrustedScript[]): readonly string[] =>
+export const notTrusted = ({ scripts }: Pick<Choice, 'scripts'>, trusted: readonly TrustedScript[]): readonly string[] =>
   scripts === 'all' ? [] : scripts.filter((name) => !trusted.some(({ header }) => header.name === name));
 
-export function shownScripts(choice: Choice, places: readonly Place[], trusted: readonly TrustedScript[]): Pick<Offer, 'targets' | 'more_targets' | 'missing' | 'only' | 'read_only' | 'scripts' | 'changing' | 'more_changing' | 'held'> {
-  const allowance = { ...choice, targets: 'all' } as const;
-  const named = trusted.filter(({ header }) => coversName(allowance, header.name));
-  const open = named.filter(({ header }) => coversChange(allowance, header));
+/** Those that somebody chose are never cut short: nothing opens that is not shown. */
+export function shownServers({ targets }: Choice, places: readonly Place[]): Pick<Offer, 'targets' | 'more_targets' | 'closed_targets'> {
+  const names = places.map(({ name }) => name);
+  return targets === 'all' ? { targets: names.slice(0, SHOWN), more_targets: Math.max(0, names.length - SHOWN), closed_targets: null } : { targets, more_targets: 0, closed_targets: names.length - targets.length };
+}
+
+export function shownScripts(choice: Choice, places: readonly Place[], trusted: readonly TrustedScript[]): Pick<Offer, 'missing' | 'only' | 'read_only' | 'scripts' | 'changing' | 'more_changing' | 'held'> {
+  const named = trusted.filter(({ header }) => coversName(choice, header.name));
+  const open = named.filter(({ header }) => coversChange(choice, header));
   const changing = open.filter(({ header }) => header.changes !== null).map(({ header }) => header.name);
   return {
-    targets: places.slice(0, SHOWN).map(({ name }) => name),
-    more_targets: Math.max(0, places.length - SHOWN),
-    missing: missingIn(open, places),
+    missing: missingIn(open, places.filter(({ name }) => coversTarget(choice, name))),
     only: choice.scripts === 'all' ? null : open.map(({ header }) => header.name),
     read_only: !choice.mayChange,
     scripts: open.length,

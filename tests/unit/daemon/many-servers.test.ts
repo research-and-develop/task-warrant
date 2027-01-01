@@ -34,5 +34,5 @@ it('are kept, listed whole, and offered to an agent', async () => {
   const environment = createEnvironment({ name: 'main', scripts: () => [trusted('a'), trusted('b')], places: () => vault.places, runner: new ManualRunner(), runtime: new FakeRuntime(), journal: { record: () => 'kept' }, onClosed: () => {} });
   environment.operator.open('never', environment.warrantsFor(['claude'], 'never', EVERYTHING), 'code');
   const listed = environment.forClient('claude').scripts({});
-  assert.deepEqual(listed.status === 'ok' && listed.scripts.map(({ targets }) => targets.length), [MAX_SERVERS, MAX_SERVERS]);
+  assert.deepEqual(listed.status === 'ok' && [listed.servers.length, ...listed.scripts.map(({ targets }) => targets)], [MAX_SERVERS, 'all', 'all']);
 });

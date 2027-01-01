@@ -10,9 +10,13 @@ export interface Limits {
   /** Jobs whose script has not come back: of one client, and of all together. */
   readonly runningJobs: number;
   readonly runningInAll: number;
+  /** Of the jobs of one client so many may belong to groups, so that it can do something else meanwhile. */
+  readonly runningInGroups: number;
   /** Per client: plans that were not run, and jobs. The oldest make room. */
   readonly storedPlans: number;
   readonly storedJobs: number;
+  /** Per client. One that has not ended never makes room. */
+  readonly storedGroups: number;
   /** Jobs the operator can still see, over all sessions. */
   readonly history: number;
 }
@@ -23,8 +27,10 @@ export const DEFAULT_LIMITS: Limits = {
   cleanupMs: 5_000,
   runningJobs: 16,
   runningInAll: 32,
+  runningInGroups: 12,
   storedPlans: 100,
   storedJobs: 100,
+  storedGroups: 5,
   history: 1_000,
 };
 
@@ -38,5 +44,6 @@ export function checkLimits(limits: Limits): Limits {
   }
   if (limits.minuteMs * MAX_MINUTES > LONGEST_TIMER) throw new RangeError('limit minuteMs is too long for a script that takes many of them');
   if (limits.storedJobs < limits.runningJobs) throw new RangeError('limit storedJobs must be at least runningJobs');
+  if (limits.runningJobs < limits.runningInGroups) throw new RangeError('limit runningJobs must be at least runningInGroups');
   return limits;
 }

@@ -116,20 +116,20 @@ An answer, once all have ended:
 
 ## Tasks
 
-- [ ] **1. Put lines together,** and show such an answer to real models before anything else is built
+- [x] **1. Put lines together,** and show such an answer to real models before anything else is built
   - Files: new `src/core/jobs/together.ts`, its unit test
   - Proof: nothing is lost or given to the wrong server, with random outputs; the largest answer fits into one message; the worst case is measured. Claude Code and Codex answer ten
     questions about 100 made-up servers, such as "which ones have an open database?". If they fail, the form changes first
-- [ ] **2. Groups in the service:** taking turns, a lock in the middle, skipped servers
+- [x] **2. Groups in the service:** taking turns, a lock in the middle, skipped servers
   - Files: new `src/service/group.ts`, `client.ts`, `sessions.ts`, `work-session.ts`, `client-work.ts`, `limits.ts`, `src/core/policy/`
   - Proof: each row of the table above; 200 servers; two agents at once; the clock and the log
-- [ ] **3. The five calls,** on the way to the agent
+- [x] **3. The five calls,** on the way to the agent
   - Files: `contracts/v1/jobs.md`, `mcp.md`, `tests/fixtures/v1/`, `src/core/jobs/client-side.ts`, `src/link/agent-answers.ts`, `src/mcp/tools.ts`, `src/service/offered.ts`, `src/demo/`
   - Proof: the cases of the contract, also through both versions of MCP; one server works as before
-- [ ] **4. `unlock --on`**
+- [x] **4. `unlock --on`**
   - Files: `src/cli/commands/unlock.ts`, `src/daemon/offer.ts`, `src/environment/index.ts`, `src/core/operator/desk.ts`, `contracts/v1/service.md`, `cli.md`
   - Proof: a server added later stays closed; 200 names on the screen; a pattern that fits nothing; together with `--only` and `--read-only`
-- [ ] **5. `check-server` with `show`:** `all` or `problems`, and both guides for agents
+- [x] **5. `check-server` with `show`:** `all` or `problems`, and both guides for agents
   - Files: `library/check-server.sh`, `library/server/check-server.sh`, `src/cli/guide-servers.ts`, `guide.ts`
   - Proof: on all eight systems; no problem is missing in the short form
 - [ ] **6. Ubuntu 26.04,** beside the eight systems of `npm run library`
@@ -151,6 +151,15 @@ An answer, once all have ended:
 - Changing many servers in one call (decision 2)
 
 ## Changes while building
+
+All on 2027-01-01:
+
+- **The form held:** Claude Code and Codex answered 10 of 10 questions about 100 made-up servers, each twice, before anything else was built. The worst output takes 0.2 s to put together.
+- **A group has the id of its plan.** Whoever lost the answer of `run` can ask for it, and `twarrant audit <plan>` finds all its jobs.
+- **`denied` for several servers is one entry in the log,** not one for each: otherwise one call could write 200.
+- **The input of a tool is described as one object** with fields that may be left out. Some clients refuse a tool whose input is a choice.
+- **The short form says `No problem was found`** when there is none. An empty output would look like a failure.
+- **Ubuntu 26.04 has other small programs and another `sudo`,** both written in Rust. `check-server` needed no change there.
 
 ## Review notes
 

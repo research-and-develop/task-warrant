@@ -97,7 +97,7 @@ it('a new version counts at once for whoever works, and an untrusted script is s
 it('says for whom it is open only where the unlock covers it', async () => {
   const { demo, trusts, trusted } = await setUp();
   await trusts(given('a'));
-  demo.operator.open('never', demo.warrantsFor(['claude'], 'never', { scripts: ['a'], mayChange: false }), 'code');
+  demo.operator.open('never', demo.warrantsFor(['claude'], 'never', { scripts: ['a'], mayChange: false, targets: 'all' }), 'code');
   assert.deepEqual(await trusts(given('b')), TRUSTED);
   assert.deepEqual(await trusts(given('a', trusted()[0]?.checksum ?? '', 'new')), { ...DONE, open_for: ['claude'], missing: [] });
 });

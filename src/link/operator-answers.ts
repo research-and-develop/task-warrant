@@ -15,6 +15,8 @@ export interface Summary {
   /** Different agents that are connected. */
   readonly agents: number;
   readonly running: number;
+  /** Servers of groups where nothing has begun yet. */
+  readonly waiting: number;
   /** Told to stop, and nobody knows whether they did. */
   readonly unconfirmed: number;
   /** What the journal could not keep. */
@@ -46,10 +48,10 @@ export const serversInput = object({ after: orNull(targetSchema) });
 export const serversAnswer: Schema<ServersAnswer> = choice<ServersAnswer>('status', { locked: object({ status: literal('locked') }), open: object({ status: literal('open'), servers: list(serverFacts, { maxItems: MAX_SERVERS }), next: orNull(targetSchema) }) });
 
 const count = integer({ min: 0 });
-const about = { agents: count, running: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off'), app: oneOf('on', 'off'), page: oneOf('on', 'off', 'unknown') };
+const about = { agents: count, running: count, waiting: count, unconfirmed: count, unrecorded: count, log_full: count, format: count, sign_in: oneOf('none', 'ready', 'damaged', 'unknown'), second_factor: oneOf('on', 'off'), app: oneOf('on', 'off'), page: oneOf('on', 'off', 'unknown') };
 const moment = string({ maxLength: 40, pattern: '^[0-9A-Za-z:.-]+$', description: 'a time or "never"' });
 
-export const summaryAnswer: Schema<Summary> = known(['status', 'until', ...Object.keys(about)], { log_full: 0, sign_in: 'unknown', second_factor: 'off', app: 'on', page: 'unknown' }, choice<Summary>('status', {
+export const summaryAnswer: Schema<Summary> = known(['status', 'until', ...Object.keys(about)], { waiting: 0, log_full: 0, sign_in: 'unknown', second_factor: 'off', app: 'on', page: 'unknown' }, choice<Summary>('status', {
   open: object({ status: literal('open'), until: moment, ...about }),
   locked: object({ status: literal('locked'), until: literal(null), ...about }),
 }));

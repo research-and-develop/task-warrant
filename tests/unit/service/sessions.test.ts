@@ -246,7 +246,7 @@ describe('the end', () => {
     assert.equal(client.status(job).status, 'cancelled');
     assert.equal(client.run(plan).status, 'not_found');
     assert.deepEqual(client.plan(request()), { status: 'denied' });
-    assert.deepEqual(client.scripts({}), { status: 'ok', scripts: [], next: null });
+    assert.deepEqual(client.scripts({}), { status: 'ok', servers: [], scripts: [], next: null });
   });
 
   it('may be far away or never, without a timer that waits for it: one looks every minute', async () => {
@@ -318,7 +318,7 @@ describe('a client', () => {
   it('without a warrant gets nothing', () => {
     const { service, target } = setUp();
     const stranger = service.forClient('agent-03');
-    assert.deepEqual([stranger.scripts({}), stranger.plan(request())], [{ status: 'ok', scripts: [], next: null }, { status: 'denied' }]);
+    assert.deepEqual([stranger.scripts({}), stranger.plan(request())], [{ status: 'ok', servers: [], scripts: [], next: null }, { status: 'denied' }]);
     assert.equal(target.calls.length, 0);
   });
 
@@ -333,7 +333,7 @@ describe('a client', () => {
     const listed = client.scripts({});
     assert.ok(listed.status === 'ok');
     assert.equal(listed.scripts.length, 1);
-    Object.assign(listed.scripts[0]?.targets ?? [], { 0: 'web-02' });
+    Object.assign(listed.servers, { 0: 'web-02' });
     assert.deepEqual(client.plan(request('web-02')), { status: 'denied' });
   });
 

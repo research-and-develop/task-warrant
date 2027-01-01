@@ -56,5 +56,5 @@ export function sayWhatHappened(terminal: Terminal, purpose: PagePurpose, { wron
 /** A change takes back what is open. Whoever has long jobs running can still leave. */
 export async function confirmStop({ terminal }: Session, { session, running }: SignedIn): Promise<void> {
   if (session === 'locked') return;
-  await answerTo(terminal, `Agents can work now. This change locks${running === 0 ? '' : ` and STOPS ${counted(running, 'running job')}`}. Enter goes on, Ctrl+C leaves it: `);
+  await answerTo(terminal, `Agents can work now. This change locks${running === 0 ? '' : ` and STOPS ${counted(running, 'job')}`}. Enter goes on, Ctrl+C leaves it: `);
 }

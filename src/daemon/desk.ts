@@ -201,8 +201,8 @@ export class Desk implements OperatorDesk {
   }
 
   #now(): Pick<SignedIn, 'session' | 'running'> {
-    const { session, jobs } = this.#parts.environment.operator.view();
-    return { session: session.state, running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length };
+    const { session, jobs, waiting } = this.#parts.environment.operator.view();
+    return { session: session.state, running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length + waiting };
   }
 
   #signedIn(purpose?: PagePurpose): Grant | null {

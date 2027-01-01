@@ -34,7 +34,7 @@ function print(io: CliIo, summary: Summary, setup: string): void {
   if (summary.sign_in === 'damaged') row('sign-in', 'DAMAGED: "twarrant unlock" says what to do');
   if (summary.sign_in === 'ready' && summary.second_factor === 'off') row('second factor', 'OFF');
   row('agents', `${summary.agents} connected`);
-  row('jobs', `${summary.running} running`);
+  row('jobs', `${summary.running} running${summary.waiting > 0 ? `, ${summary.waiting} waiting for their turn` : ''}`);
   if (summary.unconfirmed > 0) row('unconfirmed', `${counted(summary.unconfirmed, 'job')} stopped, but the targets did not confirm it`);
   if (summary.unrecorded > 0) row('unrecorded', `${counted(summary.unrecorded, 'event')} could not be recorded`);
   if (summary.log_full > 0) row('log full', `for ${counted(summary.log_full, 'agent')}: no jobs until you begin a new log. "twarrant audit" shows for whom`);

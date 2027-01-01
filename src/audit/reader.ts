@@ -31,9 +31,9 @@ export const readAudit = (file: string, question: AuditQuestion): readonly Audit
   return lines.sort((a, b) => a.seq - b.seq).slice(-last).map(({ line }) => line);
 });
 
-/** The job with this id, or the one that was started from the plan with it. */
+/** The job with this id, or those that were started from the plan with it: one for each server of a group, which has the id of its plan. */
 export const findInAudit = (file: string, id: string): readonly AuditLine[] =>
-  reading<readonly AuditLine[]>(file, [], (database, version) => database.prepare(`SELECT ${jobColumns(version)} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq LIMIT 1`).all(id, id).map((row) => jobLine(row).line));
+  reading<readonly AuditLine[]>(file, [], (database, version) => database.prepare(`SELECT ${jobColumns(version)} FROM jobs WHERE job = ? OR plan = ? ORDER BY seq`).all(id, id).map((row) => jobLine(row).line));
 
 /** `nothing` is the answer for a file that was never written to. */
 export function reading<T>(file: string, nothing: T, read: (database: DatabaseSync, version: number) => T): T {

@@ -94,6 +94,9 @@ describe('the reader', () => {
     assert.deepEqual(jobs({ client: 'b', unconfirmed: true, last: 1 }), ['3']);
     for (const id of ['2', 'plan-2']) assert.deepEqual(findInAudit(file, id).map((line) => line.kind === 'job' && line.job_id), ['2']);
     assert.deepEqual(findInAudit(file, "' OR 1=1 --"), []);
+    // One script on several servers has one plan.
+    for (const n of ['5', '6']) log.record(started(n, START + 9_000, 'a', 'plan-of-many'));
+    assert.deepEqual(findInAudit(file, 'plan-of-many').map((line) => line.kind === 'job' && line.job_id), ['5', '6']);
   });
 
   it('leaves nothing behind that lets the side file grow', (t) => {

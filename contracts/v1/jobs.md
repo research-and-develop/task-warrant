@@ -11,22 +11,22 @@ Each call takes one object. All fields are required, except `after`, and no othe
 | Call | Input | Answers besides `invalid`, `locked` and `unavailable` |
 | --- | --- | --- |
 | `scripts` | `{}`, or `after`, a name | `ok` with `scripts` and `next` |
-| `plan` | a [request](#request) | `planned`, `denied` |
-| `run` | `plan_id` | a [job](#job), `denied`, `not_found`, `busy`, `outdated`, `unknown` |
-| `status` | `job_id` | a job, `not_found` |
-| `cancel` | `job_id` | a job, `not_found`, `unknown` |
+| `plan` | a [request](#request), for one server or [several](#several-servers) | `planned`, `denied` |
+| `run` | `plan_id` | a [job](#job) or a [group](#several-servers), `denied`, `not_found`, `busy`, `outdated`, `unknown` |
+| `status` | `job_id`; or `group_id`; or `group_id` and `target` | a job, or a group, or one server of it, `not_found` |
+| `cancel` | `job_id`, or `group_id` | a job or a group, `not_found`, `unknown` |
 
 Every answer is an object with a `status`.
 
 | `status` | Means | Other fields |
 | --- | --- | --- |
-| `ok` | what this client may run now | [`scripts`](#the-list), `next` |
-| `planned` | nothing has happened yet, and nothing is granted | `plan_id`, `expires_at` |
+| `ok` | what this client may run now | [`servers`, `scripts`](#the-list), `next` |
+| `planned` | nothing has happened yet, and nothing is granted | `plan_id`, `expires_at`; for several servers also `servers`, their number |
 | `invalid` | the input is malformed | `problems`: a list of `path` and `expected` |
 | `locked` | no session is open | |
-| `denied` | not allowed; never says why | |
+| `denied` | not allowed; never says why | for several servers `targets`: those of them that are not open |
 | `not_found` | the id doesn't exist, has expired, or belongs to another client or an earlier session: never says which | |
-| `busy` | too many jobs run, of this client or in all; or this script, which changes something, runs on this target already, for whomever | |
+| `busy` | too many jobs run, of this client or in all; or five groups of this client have not ended; or this script, which changes something, runs on this target already, for whomever | |
 | `outdated` | another version of the script is trusted by now than the one that was planned. Plan again | |
 | `unavailable` | nothing was done | `reason`, see [below](#a-service-that-cant-be-reached) |
 | `unknown` | the connection was lost after asking: it may have been done | |
@@ -45,7 +45,7 @@ Every answer is an object with a `status`.
 
 ## The list
 
-Every script that this client may run now, in the order of the names. It is always what is trusted at this moment.
+`servers` names all that are open for this client, and `scripts` every script that it may run now, in the order of the names. It is always what is trusted at this moment.
 
 | Field | |
 | --- | --- |
@@ -55,7 +55,7 @@ Every script that this client may run now, in the order of the names. It is alwa
 | `changes` | what it changes, or null: it says that it only reads |
 | `login` | `ssh` if it logs in to the target, or null |
 | `arguments` | an object with the kind of each argument, in the words of the script: `{ "limit": "number 1 100" }` |
-| `targets` | the [servers](service.md#servers) where it may run now: those that have all its secrets, and a login if it wants one. Empty: the operator has to add something first |
+| `targets` | the [servers](service.md#servers) where it may run now: those that have all its secrets, and a login if it wants one. `all`: every one of `servers`. An empty list: the operator has to add something first |
 
 One answer has up to 50 scripts, and fewer when they say much of themselves. `next` is null at the end. Otherwise it is a name:
 `after` with that name gives what follows. Its code and its place are never in an answer.
@@ -70,6 +70,7 @@ One answer has up to 50 scripts, and fewer when they say much of themselves. `ne
 | --- | --- |
 | `script` | a name [as in its first lines](scripts.md#the-first-lines) |
 | `target` | 1 to 63 characters `a`–`z`, `0`–`9`, `.`, `-`; the first and last are a letter or digit |
+| `targets` | instead of `target`: `all`, which means those that the list shows for this script at that moment, or 1 to 200 different names |
 | `arguments` | exactly those of the script, each of its [kind](scripts.md#the-first-lines). A `number` is a number, the others are texts |
 
 ## Decision
@@ -86,6 +87,8 @@ What a client may do comes from an [unlock](service.md#unlocking). The first que
 | 6 | Are the arguments those of the script? | `invalid` |
 | 7 | Is the target covered? | `denied` |
 
+- **For several servers** each one is decided like that. If one of them is not allowed, nothing is planned. Then comes one more question: does the script only read? If not, the answer is `invalid`, because one that changes
+  something takes one server for each plan.
 - Nothing starts before the last yes.
 - **`denied` never says why.** An unknown target, an unknown script and a forbidden one get the same answer.
 - **`invalid`** says which field is wrong and what is expected. It never repeats what was sent.
@@ -142,6 +145,30 @@ the second one did nothing. Then only the operator can find out. A client that c
   `cancelling`; what follows is read with `status`. The first final state stays.
   `cancel` on a finished job changes nothing and returns it.
 - **A job ends with the version it began with,** also when another one is trusted meanwhile.
+
+## Several servers
+
+One script that only reads, on up to 200 servers. Each of them is a [job](#job) of its own, with its own decision, its own minutes and its own entry in the log. `run` answers with the group:
+
+| Field | |
+| --- | --- |
+| `status` | `running`, `cancelling`, and `ended` once nothing of it runs or waits any more |
+| `group_id` | the id of its plan |
+| `script`, `version`, `servers` | the last one is their number |
+| `ended`, `running`, `waiting` | how many, as long as it has not ended |
+| `results` | once it has ended: how, as `status`, `code`, `exit_code` and `may_still_run` of a job, with `on` |
+| `output`, `errors` | once it has ended: what they printed, as a list of `text` with `on` |
+| `shortened` | once it has ended: some lines are missing |
+
+- **`on`** says which servers: `"all"`, a list of names, or `{ "all_but": […] }` when that is shorter.
+- **Lines that are the same are there once,** those of most servers first. An indented line belongs to the one above it, and both count as one. Empty lines are left out.
+- **Together they have the room of one job,** 24 KiB of output and 8 KiB of errors, the names included. It is shared evenly among the servers, and what one doesn't need goes to the others. Of each server at most 500 lines count.
+- **Everything that one of them printed,** in its order, comes with `target` beside `group_id`, also while others still run. Where nothing has begun, the `status` there is `waiting` or `skipped`.
+- **They take turns.** The groups of one client use at most 12 of its 16 places. Whenever one is free, the next server begins.
+- **One that fails doesn't stop the others.**
+- **`skipped`:** nothing was done there. `reason` is `cancelled`; `denied`, when it was not allowed any more at its turn; `outdated`, when another version was trusted by then; or `not_recorded`. The last two hold for all that still wait.
+- **A lock** ends a group like a job, and `cancel` stops what runs and skips the rest.
+- The last five groups of a client can be read. One that has not ended is never forgotten.
 
 ## Demo environment
 

@@ -46,7 +46,7 @@ export function setUp(t: Pick<TestContext, 'after'>, limits: AuditLimits = SMALL
 
 const facts = (job: string, client: string) => ({ job, client, script: 'disk-report', checksum: 'a'.repeat(64), target: 'web-01' });
 
-export const started = (job: string, at = START, client = 'a'): JournalEntry => ({ at, type: 'job-started', plan: `plan-${job}`, environment: 'test', warrantId: 'w-1', ...facts(job, client) });
+export const started = (job: string, at = START, client = 'a', plan = `plan-${job}`): JournalEntry => ({ at, type: 'job-started', plan, environment: 'test', warrantId: 'w-1', ...facts(job, client) });
 export const ended = (job: string, at = START + 1, returned = true): JournalEntry => ({ at, type: 'job-ended', status: 'succeeded', problem: null, exitCode: 0, returned, ...facts(job, 'a') });
 export const refused = (target: string | null, at = START, client = 'a'): JournalEntry => ({
   ...{ at, type: 'refused', client, call: 'plan', reason: target === null ? 'malformed-request' : 'target-not-covered' },

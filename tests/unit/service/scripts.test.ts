@@ -88,8 +88,8 @@ describe('the list', () => {
     const { client, operator } = setUp();
     const allows = [{ scripts: 'all' as const, mayChange: false, targets: ['web-01'] }, { scripts: ['disk-report', 'gone'], mayChange: true, targets: ['web-01', 'web-02'] }];
     operator.open('never', [{ id: 'w', client: 'agent-01', environment: 'test', end: 'never', allows }], 'code');
-    const report = { script: 'disk-report', version: 'a'.repeat(12), about: 'x', changes: null, login: null, minutes: 1, secrets: [], arguments: { limit: 'number 1 100' }, targets: ['web-01', 'web-02'] };
-    assert.deepEqual(client.scripts({}), { status: 'ok', scripts: [report], next: null });
+    const report = { script: 'disk-report', version: 'a'.repeat(12), about: 'x', changes: null, login: null, minutes: 1, secrets: [], arguments: { limit: 'number 1 100' }, targets: 'all' as const };
+    assert.deepEqual(client.scripts({}), { status: 'ok', servers: ['web-01', 'web-02'], scripts: [report], next: null });
   });
 
   it('comes in parts when it is long, however much each script says', () => {

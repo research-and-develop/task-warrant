@@ -60,8 +60,9 @@ this program, unless it is installed. No other answer has a path.
   `structuredContent`, and the same JSON as text in `content`.
 - `isError` is set when the answer is `invalid`. All other refusals are ordinary
   answers.
-- **`twarrant_jobs_status` waits** while the job is `running` or `cancelling`, for at
+- **`twarrant_jobs_status` waits** while the job or group is `running`, `cancelling` or `waiting`, for at
   most about 45 seconds. The other tools answer at once.
+- **Alternatives in an input**, such as `target` or `targets`, are not in its JSON Schema, because some clients refuse a tool with a choice there. The answer `invalid` explains them.
 - **Cancelling a request** means that no answer comes. It never cancels a job.
 - **Too many calls:** a client can make 50 calls at once and then 10 per second, and
   have 32 without an answer. A call beyond that does nothing and gets `isError` with

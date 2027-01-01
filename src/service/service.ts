@@ -32,7 +32,7 @@ export interface OperatorSide {
   open(end: End, warrants: readonly Warrant[], factor: Factor): boolean;
   lock(): Promise<LockReport>;
   view(): OperatorView;
-  /** Stops every job that runs one of these. */
+  /** Stops every job that runs one of these, and what waits for its turn. The same below. */
   stopScripts(names: readonly string[]): void;
   /** Stops every job on this target. */
   stopOn(target: string): void;
@@ -64,6 +64,6 @@ export function createService(parts: ServiceParts): Service {
   const sessions = new Sessions(limits, recorder, runtime.now, runtime.after, () => parts.onClosed?.());
   return {
     operator: sessions,
-    forClient: (client) => new ServiceClient(client, { environment: parts.environment, scripts: () => parts.scripts(), places: () => parts.places(), broker: parts.broker, runtime, recorder, limits, sessions }),
+    forClient: (client) => new ServiceClient(client, { environment: parts.environment, scripts: () => parts.scripts(), places: () => parts.places(), broker: parts.broker, runtime, recorder, limits, sessions, onReturned: () => sessions.goOn() }),
   };
 }

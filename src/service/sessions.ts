@@ -18,6 +18,8 @@ export interface LockReport {
 export interface OperatorView {
   readonly session: Session;
   readonly jobs: readonly OperatorJobView[];
+  /** Servers of groups where nothing has begun yet. */
+  readonly waiting: number;
   /** Entries the journal could not keep. */
   readonly unrecorded: number;
   /** Clients whose jobs don't start, because their share of the journal is used up. */
@@ -52,7 +54,7 @@ export class Sessions {
     if (!isRunning(end, this.#now())) throw new RangeError("a session needs an end in the future, or 'never'");
     this.current();
     this.#close('locked');
-    const next = new WorkSession({ state: 'open', end }, warrants, this.#limits);
+    const next = new WorkSession({ state: 'open', end }, warrants, this.#limits, this.jobs);
     const agents = [...new Set(warrants.map(({ client }) => client))];
     if (!this.record({ type: 'session-opened', end, warrants: warrants.map(({ id }) => id), agents, factor })) return false;
     this.#open = next;
@@ -89,11 +91,18 @@ export class Sessions {
     return this.current()?.warrants ?? [];
   }
 
+  /** A place is free. */
+  goOn(): void {
+    this.current()?.turns.go();
+  }
+
   stopScripts(names: readonly string[]): void {
+    this.#open?.turns.skip((script) => names.includes(script));
     for (const job of this.jobs.unreturned) if (names.includes(job.facts.script)) job.stop();
   }
 
   stopOn(target: string): void {
+    this.#open?.turns.skip((_script, on) => on === target);
     for (const job of this.jobs.unreturned) if (job.facts.target === target) job.stop();
   }
 
@@ -105,6 +114,7 @@ export class Sessions {
     return {
       session: this.current()?.session ?? { state: 'locked' },
       jobs: this.jobs.views(),
+      waiting: this.#open?.turns.waiting ?? 0,
       unrecorded: this.#recorder.lost,
       logFull: this.#recorder.full,
     };

@@ -52,7 +52,7 @@ under the same account can read all keys in the folder.
 
 | Command | Prints | Exit code 1 when |
 | --- | --- | --- |
-| `twarrant status` | `session` with `open` and its end, or `locked`; how many `agents` are connected; how many `jobs` are running; more lines only for what needs attention, such as a second factor that is off | no service answers |
+| `twarrant status` | `session` with `open` and its end, or `locked`; how many `agents` are connected; how many `jobs` are running, and how many servers wait for their turn; more lines only for what needs attention, such as a second factor that is off | no service answers |
 | `twarrant lock` | `locked`. From then on nothing starts, and every job was told to stop. It waits for that at most about five seconds. Jobs that did not confirm it are counted on stderr | none is running, or it is **not** certain that it is locked. stderr says which |
 
 Neither needs a sign-in: one shows no names, the other only takes away. `lock` keeps
@@ -133,7 +133,7 @@ shows a link and two words, opens the link in the browser, and waits.
 
 ## Unlocking
 
-`twarrant unlock [agent...] [--all] [--for <time>] [--read-only] [--only <script>,<script>...]` signs in, shows what would open, and opens
+`twarrant unlock [agent...] [--all] [--for <time>] [--read-only] [--only <script>,<script>...] [--on <server>,<server>...]` signs in, shows what would open, and opens
 exactly that when Enter is pressed.
 
 - **For whom:** the agents named; or, with `--all`, all that have a key at that moment; or
@@ -146,11 +146,13 @@ exactly that when Enter is pressed.
 - **Less than that,** for this unlock only. The next one without them opens everything again:
   - `--read-only`: only scripts that say that they change nothing. One whose new version begins to change something is closed from then on.
   - `--only disk-report,hello-world`: only these. Exit code 1 when one of them isn't trusted.
+  - `--on web-01,'db-*'`: only these servers, where `*` stands for any characters. The offer names every one of them, and says how many stay closed. **One that is added later stays closed too.** Exit code 1 when a name or a
+    pattern fits no server. Put a pattern in quotes, or the shell may take it for files.
 - **Trusted scripts that can't be read** stay closed, and the offer says so.
 - **How long:** `30m`, `8h`, `90d`, at most ten years, or `never`. Eight hours if left out.
 - **Before the offer** it says when the last unlock was and with which factor, and how many
   [notices](notices.md) came since. An unlock that was somebody else's is seen there.
-- **An open session is replaced,** and its jobs are stopped. How many is said before.
+- **An open session is replaced,** and its jobs are stopped, also those that wait for their turn. How many is said before.
 - **It says what is missing:** secrets that a script wants and that no server has, with the command for each.
 
 ## Servers

@@ -44,7 +44,7 @@ async function setUp() {
   const does = async (asked: AskedServer) => (await signsIn()).server(asked);
   const unlocks = async () => {
     const at = await signsIn('unlock');
-    const offer = await at.offer({ who: 'all', minutes: null, only: null, read_only: false });
+    const offer = await at.offer({ who: 'all', minutes: null, only: null, read_only: false, on: null });
     return [offer, await at.open()] as const;
   };
   const told = () => entries.flatMap((entry) => (entry.type === 'servers-changed' ? [`${entry.what} ${entry.servers.join(' ')} ${entry.secret ?? ''}`.trim()] : []));
@@ -94,6 +94,18 @@ it('changes, removes and takes secrets away, for all that are named or none', as
   assert.deepEqual(told(), ['added web-01', 'secret-set web-01 DB_PASSWORD', 'changed web-01', 'secret-removed web-01 DB_PASSWORD', 'removed web-01']);
 });
 
+it('an unlock for some servers opens what it showed, and not one that is added later', async () => {
+  const { does, signsIn, environment } = await setUp();
+  for (const name of ['web-01', 'web-02', 'db-01']) await does(add(name));
+  const at = await signsIn('unlock');
+  const offer = await at.offer({ who: 'all', minutes: null, only: null, read_only: false, on: ['web-*'] });
+  assert.deepEqual(offer.status === 'offer' && [offer.targets, offer.closed_targets], [['web-01', 'web-02'], 1]);
+  assert.deepEqual(await at.open(), { status: 'open' });
+  await does(add('web-03'));
+  const listed = environment.forClient('claude').scripts({});
+  assert.deepEqual(listed.status === 'ok' && listed.servers, ['web-01', 'web-02']);
+});
+
 it('is open from an unlock to the lock or the end of the session, and a change counts at once', async () => {
   const { does, unlocks, vault, environment, runtime, runner } = await setUp();
   await does(add('web-01'));
@@ -103,10 +115,10 @@ it('is open from an unlock to the lock or the end of the session, and a change c
   assert.deepEqual([offer.targets, offer.missing, offer.environment, opened, vault.isOpen], [['web-01'], ['DB_PASSWORD'], 'main', { status: 'open' }, true]);
   const client = environment.forClient('claude');
   const listed = () => { const answer = client.scripts({}); return answer.status === 'ok' ? answer.scripts.map(({ script, targets }) => [script, targets]) : answer.status; };
-  assert.deepEqual(listed(), [['backup', []], ['disk-report', ['web-01']]], 'open, and nowhere to run yet');
+  assert.deepEqual(listed(), [['backup', []], ['disk-report', 'all']], 'open, and nowhere to run yet');
   await does(secret(SECRET, 'web-01'));
   await does(add('web-02', null));
-  assert.deepEqual([listed(), vault.secretOf('web-01', 'DB_PASSWORD')], [[['backup', ['web-01']], ['disk-report', ['web-01', 'web-02']]], SECRET]);
+  assert.deepEqual([listed(), vault.secretOf('web-01', 'DB_PASSWORD')], [[['backup', ['web-01']], ['disk-report', 'all']], SECRET]);
 
   const plan = client.plan({ script: 'disk-report', target: 'web-01', arguments: {} });
   client.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
@@ -121,7 +133,7 @@ it('is open from an unlock to the lock or the end of the session, and a change c
   assert.deepEqual([vault.isOpen, listed()], [false, 'locked']);
 
   const at = await (await setUp()).signsIn('unlock');
-  assert.equal((await at.offer({ who: 'all', minutes: 5, only: null, read_only: false })).status, 'offer');
+  assert.equal((await at.offer({ who: 'all', minutes: 5, only: null, read_only: false, on: null })).status, 'offer');
   await unlocks();
   environment.operator.open(environment.operator.now() + 1_000, [], 'code');
   vault.open([]);
@@ -148,7 +160,7 @@ it('damaged between the offer and Enter: nothing opens', async () => {
   const { does, signsIn, vaultStore, environment } = await setUp();
   await does(add('web-01'));
   const at = await signsIn('unlock');
-  await at.offer({ who: 'all', minutes: null, only: null, read_only: false });
+  await at.offer({ who: 'all', minutes: null, only: null, read_only: false, on: null });
   vaultStore.files.clear();
   assert.deepEqual([await at.open(), environment.operator.view().session.state], [{ status: 'vault_damaged' }, 'locked']);
 });

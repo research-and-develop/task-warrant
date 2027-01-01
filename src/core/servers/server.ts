@@ -54,6 +54,24 @@ export function destinationOf(text: string): Destination | null {
 
 export const destinationText = ({ user, address, port }: Destination): string => `${user}@${address.includes(':') ? `[${address}]` : address}${port === 22 ? '' : `:${port}`}`;
 
+/** The name of a server, or a pattern in which `*` stands for any characters. */
+export const SERVER_PATTERN = /^[a-z0-9.*-]{1,63}$/;
+
+/** Piece after piece, so that no pattern takes long. */
+export function fitsPattern(name: string, pattern: string): boolean {
+  const [first = '', ...rest] = pattern.split('*');
+  const last = rest.pop();
+  if (last === undefined) return name === pattern;
+  if (!name.startsWith(first)) return false;
+  let at = first.length;
+  for (const piece of rest) {
+    const found = name.indexOf(piece, at);
+    if (found < 0) return false;
+    at = found + piece.length;
+  }
+  return name.length - last.length >= at && name.endsWith(last);
+}
+
 /** Where scripts can run now, as far as a decision needs it. `all`: whatever a script asks for, as in the demo. */
 export interface Place {
   readonly name: string;

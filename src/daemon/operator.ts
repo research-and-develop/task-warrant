@@ -22,11 +22,12 @@ export function pageOf(servers: readonly ServerFacts[], after: string | null): S
 /** What the operator can do without a sign-in: take away, look at numbers, and at the servers while they are open. */
 export const operatorCalls = (operator: OperatorSide, signIn: SignIn, vault: Vault, agents: () => number, hasPage: boolean): OperatorCalls => ({
   summary() {
-    const { session, jobs, unrecorded, logFull } = operator.view();
+    const { session, jobs, waiting, unrecorded, logFull } = operator.view();
     const { is, app, passkeys } = signIn.state;
     const about = {
       agents: agents(),
       running: jobs.filter(({ status }) => status === 'running' || status === 'cancelling').length,
+      waiting,
       unconfirmed: jobs.filter(({ cleanup }) => cleanup === 'unconfirmed').length,
       unrecorded,
       log_full: logFull,

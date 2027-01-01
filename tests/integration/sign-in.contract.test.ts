@@ -24,7 +24,7 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
     const shown = await person.unlocks('a', '--for', '2h');
     assert.match(shown.replaceAll('\n', ''), /\(2 hours\)/);
     assert.equal((await a('plan', disk))['status'], 'planned');
-    assert.deepEqual([(await b('plan', disk))['status'], await b('scripts', {})], ['denied', { status: 'ok', scripts: [], next: null }]);
+    assert.deepEqual([(await b('plan', disk))['status'], await b('scripts', {})], ['denied', { status: 'ok', servers: [], scripts: [], next: null }]);
     twarrant('clients', 'add', 'made-by-itself');
     const c = await askOver(agent('made-by-itself'), 'modern');
     assert.equal((await c('plan', disk))['status'], 'denied');

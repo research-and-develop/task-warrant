@@ -112,7 +112,7 @@ describe('unlock', () => {
     addKey(folder, identityOf('helper'));
     const second = await operator.unlocks();
     assert.match(second.seen, /Opens for +claude, codex\nNew, closed +helper\n/);
-    assert.deepEqual(await agentOf(t, folder, 'helper').scripts({}), { status: 'ok', scripts: [], next: null });
+    assert.deepEqual(await agentOf(t, folder, 'helper').scripts({}), { status: 'ok', servers: [], scripts: [], next: null });
     const all = await operator.unlocks('--all', '--for', 'never');
     assert.match(all.seen, /Opens for +claude, codex, helper \(NEW\)\nOpen +WITHOUT AN END\n/);
     assert.match(await status(folder), /open, until never/);
@@ -159,7 +159,7 @@ describe('unlock', () => {
     const agent = agentOf(t, folder, 'claude');
     const plan = await agent.plan(SLOW);
     await agent.run({ plan_id: plan.status === 'planned' ? plan.plan_id : '' });
-    assert.match((await operator.unlocks()).seen, /\nSTOPS +1 running job\n/);
+    assert.match((await operator.unlocks()).seen, /\nSTOPS +1 job\n/);
     assert.match(await status(folder), /jobs +0 running/);
   });
 

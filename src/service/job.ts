@@ -1,6 +1,6 @@
 /** One script on one target, from its start until nothing of it runs any more. */
 import type { JobView } from '../core/jobs/client-side.ts';
-import { endOf, isFinal, type JobState, lostEnd, type StopReason } from '../core/jobs/state.ts';
+import { endOf, type EndedJob, isFinal, type JobState, lostEnd, type StopReason } from '../core/jobs/state.ts';
 import type { JobFacts } from '../core/journal/events.ts';
 import type { Permit } from '../core/policy/decide.ts';
 import { versionOf } from '../core/scripts/trusted.ts';
@@ -13,6 +13,8 @@ export interface JobTools {
   readonly runtime: Runtime;
   readonly recorder: Recorder;
   readonly limits: Limits;
+  /** Its place is free again. Must not throw. */
+  readonly onReturned: () => void;
 }
 
 /** `pending`: it was told to stop, and somebody waits for that. `unconfirmed`: something of it may still run. */
@@ -76,6 +78,11 @@ export class Job {
     return this.#permit.script.header.changes !== null;
   }
 
+  /** Null: not yet. */
+  get end(): EndedJob | null {
+    return isFinal(this.#state) ? this.#state : null;
+  }
+
   view(): JobView {
     const { script, target } = this.#permit;
     return { ...this.#state, job_id: this.id, script: script.header.name, version: versionOf(script), target };
@@ -124,6 +131,7 @@ export class Job {
       this.#end(outcome.ok ? endOf(outcome.run, this.#stop, this.#permit.script.header.login !== null) : { ...lostEnd(this.#stop), may_still_run: !isGone }, outcome.ok ? null : outcome.problem);
     }
     this.#becomeQuiet();
+    this.#tools.onReturned();
   }
 
   /** The first reason counts. The state is final only once the script is back, or nobody waits for that any more. */

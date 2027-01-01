@@ -21,7 +21,7 @@ export interface EnvironmentParts {
   readonly onClosed?: () => void;
 }
 
-export const EVERYTHING: Choice = { scripts: 'all', mayChange: true };
+export const EVERYTHING: Choice = { scripts: 'all', mayChange: true, targets: 'all' };
 
 export interface Environment {
   readonly name: string;
@@ -40,7 +40,7 @@ export function createEnvironment({ name, scripts, places, runner, runtime, jour
     name,
     places,
     scripts,
-    warrantsFor: (clients, end, choice) => clients.map((client) => ({ id: `${name}-${client}`, client, environment: name, end, allows: [{ ...choice, targets: 'all' }] })),
+    warrantsFor: (clients, end, choice) => clients.map((client) => ({ id: `${name}-${client}`, client, environment: name, end, allows: [choice] })),
     forClient: (client) => service.forClient(client),
     operator: service.operator,
   };

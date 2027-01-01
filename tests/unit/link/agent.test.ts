@@ -8,18 +8,19 @@ import type { AgentSide } from '../../../src/core/jobs/agent-side.ts';
 import { waitingSide } from '../../../src/core/jobs/waiting.ts';
 import { openDemo, DEMO_CLIENT } from '../../../src/demo/index.ts';
 import { type Connect, createAgentEnd, Quota, serveAgent, turnAway } from '../../../src/link/index.ts';
+import type { Limits } from '../../../src/service/index.ts';
 import { RUN_LIMITS } from '../../../src/runner/index.ts';
 import { type Ask, jobsCases, runJobsCase } from '../../lib/jobs-cases.ts';
 import type { JsonObject } from '../../lib/matching.ts';
 import { trusted } from '../core/scripts/trusted.ts';
-import { about, clockOf, planned, request, setUp as setUpService, settle, started } from '../service/fakes.ts';
+import { about, clockOf, planned, request, setUp as setUpService, settle, started, warrant } from '../service/fakes.ts';
 import { inMemory } from './support.ts';
 
 const PLENTY = { pace: { burst: 10_000, perSecond: 10_000 }, callsInProgress: 1_000 };
 const nobody = new AbortController().signal;
 
-function setUp({ limits = PLENTY, side }: { limits?: typeof PLENTY; side?: Partial<AgentSide> } = {}) {
-  const service = setUpService({ limits: { minuteMs: 60_000, planMs: 60_000 } });
+function setUp({ limits = PLENTY, side, service: more = {} }: { limits?: typeof PLENTY; side?: Partial<AgentSide>; service?: Partial<Limits> } = {}) {
+  const service = setUpService({ limits: { minuteMs: 60_000, planMs: 60_000, ...more } });
   const clock = clockOf(service.runtime);
   const quota = new Quota(limits, () => clock.now());
   const state = { isWelcome: true };
@@ -191,6 +192,25 @@ describe('waiting for a job', () => {
     await runtime.advance(100);
     for (const [at, answer] of (await answers).entries()) assert.deepEqual(answer, { status: 'succeeded', exit_code: 0, output, errors, may_still_run: false, ...about(jobs[at % 2] ?? { job_id: '' }) });
     assert.equal(wires.length, 1);
+  });
+
+  it('brings the largest answer about a group there can be', async () => {
+    const names = Array.from({ length: 200 }, (_, at) => `${'x'.repeat(59)}-${String(at).padStart(3, '0')}`);
+    const { agent, operator, runtime, shelf, target } = setUp({ limits: PLENTY, service: { runningJobs: 200, runningInGroups: 200, runningInAll: 200, storedJobs: 200 } });
+    shelf.places = names.map((name) => ({ name, hasLogin: true, secrets: 'all' }));
+    operator.open('never', [{ ...warrant(), allows: [{ scripts: 'all', mayChange: true, targets: 'all' }] }], 'code');
+    for (const alike of [1, 2, 200]) {
+      const plan = await agent.plan({ script: 'disk-report', targets: 'all', arguments: { limit: 80 } });
+      const group = { group_id: plan.status === 'planned' ? plan.plan_id : assert.fail(plan.status) };
+      assert.equal((await agent.run({ plan_id: group.group_id })).status, 'running');
+      for (const [at, call] of target.calls.splice(0).entries()) call.end({ exitCode: -at - 1_000_000_000, output: `${at % alike}\u001b`.repeat(8_000), errors: `${at % alike}\u001b`.repeat(4_000) });
+      await settle();
+      const asked = agent.status(group, nobody);
+      await runtime.advance(100);
+      const answer = await asked;
+      assert.ok(answer.status === 'ended', answer.status);
+      assert.deepEqual([answer.servers, answer.results.length, answer.shortened], [200, 200, alike > 1]);
+    }
   });
 
   it('brings the longest explanation of what is wrong', async () => {

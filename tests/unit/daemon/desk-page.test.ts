@@ -47,7 +47,7 @@ it('a sign-in on the page opens what was offered in the terminal, and nothing be
   assert.deepEqual([at.isSignedIn, state()], [true, 'locked']);
   const answer = await at.page_result();
   assert.deepEqual(answer.status === 'signed_in' && [answer.factor, answer.session], ['code', 'locked']);
-  await at.offer({ who: 'all', minutes: 5, only: null, read_only: false });
+  await at.offer({ who: 'all', minutes: 5, only: null, read_only: false, on: null });
   assert.deepEqual([await at.open(), state()], [{ status: 'open' }, 'open']);
 });
 
@@ -64,7 +64,7 @@ it('is worth nothing on another connection, nor once its own has closed', async 
   const { desk, begins, signsIn, page, open, phone, runtime, signIn } = await setUp();
   const [at, other] = [desk(), desk()];
   await signsIn(at);
-  assert.deepEqual([await other.offer({ who: 'all', minutes: 5, only: null, read_only: false }), await other.page_result()], [OVER, OVER]);
+  assert.deepEqual([await other.offer({ who: 'all', minutes: 5, only: null, read_only: false, on: null }), await other.page_result()], [OVER, OVER]);
   const going = desk();
   const { ticket } = open((await begins(going)).key);
   const answered = page.answer(ticket, PASSWORD, await phone.nextCode(), '');

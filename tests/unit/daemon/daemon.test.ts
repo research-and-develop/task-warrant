@@ -122,10 +122,12 @@ describe('the commands', () => {
     const job = { status: 'cancelled', cleanup: 'unconfirmed' };
     const { io, process, exitCode } = await start(t, folder, (parts) => {
       const demo = madeUp(parts);
-      const view = () => ({ ...demo.operator.view(), jobs: [job, job, { ...job, cleanup: 'confirmed' }] as never, unrecorded: 7, logFull: 3 });
+      const view = () => ({ ...demo.operator.view(), jobs: [job, job, { ...job, cleanup: 'confirmed' }] as never, waiting: 5, unrecorded: 7, logFull: 3 });
       return { ...demo, operator: { ...unused, noteStop: () => {}, view, lock: () => Promise.resolve({ unconfirmed: 2 }) } };
     });
-    assert.deepEqual((await twarrant(folder, 'status')).out.slice(3).map((line) => line.slice(0, 16).trim()), ['jobs           0', 'unconfirmed    2', 'unrecorded     7', 'log full       f']);
+    const { out } = await twarrant(folder, 'status');
+    assert.match(out.join('\n'), /^jobs +0 running, 5 waiting for their turn$/m);
+    assert.deepEqual(out.slice(3).map((line) => line.slice(0, 16).trim()), ['jobs           0', 'unconfirmed    2', 'unrecorded     7', 'log full       f']);
     const locked = await twarrant(folder, 'lock');
     assert.deepEqual([locked.exitCode, locked.out], [0, ['locked']]);
     assert.match(locked.err.join(), /^twarrant lock: 2 jobs did not confirm/);
@@ -137,7 +139,7 @@ describe('the commands', () => {
   it('status says when the service is of another version', async (t) => {
     const folder = setUp();
     ensureOperatorKey(folder);
-    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', app: 'off', page: 'off', format: FORMAT + 1 }) as const;
+    const summary = () => ({ status: 'locked', until: null, agents: 0, running: 0, waiting: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'none', second_factor: 'off', app: 'off', page: 'off', format: FORMAT + 1 }) as const;
     const quota = new Quota({ pace: { burst: 9, perSecond: 9 }, callsInProgress: 9 }, () => 0);
     const listener = await listen(folder, ({ channel }) => serveOperator(channel, { quota, isWelcome: () => true }, { summary, lock: assert.fail, servers: () => assert.fail() }, {} as OperatorDesk));
     t.after(() => listener.close());

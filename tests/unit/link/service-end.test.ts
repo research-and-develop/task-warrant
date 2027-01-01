@@ -28,7 +28,7 @@ function agent() {
 }
 
 const HELLO = `{"format":${FORMAT}}\n`;
-const SUMMARY = { status: 'open', until: 'never', agents: 2, running: 1, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'unknown', second_factor: 'off', app: 'on', page: 'unknown', format: FORMAT } as const;
+const SUMMARY = { status: 'open', until: 'never', agents: 2, running: 1, waiting: 0, unconfirmed: 0, unrecorded: 0, log_full: 0, sign_in: 'unknown', second_factor: 'off', app: 'on', page: 'unknown', format: FORMAT } as const;
 
 /** For tests in which nobody signs in. */
 const noDesk = {} as OperatorDesk;
@@ -147,7 +147,7 @@ describe('the operator', () => {
     const { seen, say } = raw(serve);
     await say('{"id":1,"call":"lock","input":{}}\n{"id":2,"call":"summary","input":{}}\n');
     assert.deepEqual(asked, ['lock', 'summary']);
-    assert.equal(seen.text, '{"id":1,"answer":{"status":"locked","unconfirmed":0}}\n{"id":2,"answer":{"status":"open","until":"never","agents":2,"running":1,"unconfirmed":0,"unrecorded":0,"log_full":0,"sign_in":"unknown","second_factor":"off","app":"on","page":"unknown","format":3}}\n');
+    assert.equal(seen.text, '{"id":1,"answer":{"status":"locked","unconfirmed":0}}\n{"id":2,"answer":{"status":"open","until":"never","agents":2,"running":1,"waiting":0,"unconfirmed":0,"unrecorded":0,"log_full":0,"sign_in":"unknown","second_factor":"off","app":"on","page":"unknown","format":4}}\n');
   });
 
   it('has no call that gives anything away', async () => {

@@ -1,5 +1,5 @@
 import type { AgentSide, Waiter } from './agent-side.ts';
-import type { ClientSide, JobAnswer } from './client-side.ts';
+import type { ClientSide, StatusAnswer } from './client-side.ts';
 
 export interface Clock {
   /** Milliseconds that never go back. */
@@ -21,10 +21,10 @@ export const waitingSide = (client: ClientSide, clock: Clock): AgentSide => ({
   cancel: async (input) => client.cancel(input),
 });
 
-const hasEnded = ({ status }: JobAnswer): boolean => status !== 'running' && status !== 'cancelling';
+const hasEnded = ({ status }: StatusAnswer): boolean => status !== 'running' && status !== 'cancelling' && status !== 'waiting';
 
-/** Asks again until the job has ended, the time is up or nobody waits any more. */
-async function untilEnded(ask: () => JobAnswer, waiter: Waiter, clock: Clock): Promise<JobAnswer> {
+/** Asks again until it has ended, the time is up or nobody waits any more. */
+async function untilEnded(ask: () => StatusAnswer, waiter: Waiter, clock: Clock): Promise<StatusAnswer> {
   const giveUp = clock.now() + WAIT_MS;
   let answer = ask();
   while (!hasEnded(answer) && !waiter.aborted && clock.now() < giveUp) {

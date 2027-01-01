@@ -32,7 +32,7 @@ async function setUp(keys: string[] = ['claude', 'codex']) {
   return { ...all, entries, journal, demo, desk, signsIn, state: () => demo.operator.view().session.state };
 }
 
-const everything = { only: null, read_only: false };
+const everything = { only: null, read_only: false, on: null };
 const eight = { minutes: 480, ...everything };
 
 it('without a sign-in it gives nothing away and does nothing', async () => {

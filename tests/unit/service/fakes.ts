@@ -15,7 +15,7 @@ import { createService, type Journal, type Limits, type Runtime } from '../../..
 import { trusted } from '../core/scripts/trusted.ts';
 
 export const START = Date.UTC(2026, 11, 28, 9);
-export const LIMITS: Limits = { planMs: 600, minuteMs: 100, cleanupMs: 20, runningJobs: 2, runningInAll: 5, storedPlans: 3, storedJobs: 3, history: 50 };
+export const LIMITS: Limits = { planMs: 600, minuteMs: 100, cleanupMs: 20, runningJobs: 2, runningInAll: 5, runningInGroups: 1, storedPlans: 3, storedJobs: 3, storedGroups: 2, history: 50 };
 
 /** Everything that is ready to run has run: promises, not time. */
 export const settle = (): Promise<void> => setImmediate();

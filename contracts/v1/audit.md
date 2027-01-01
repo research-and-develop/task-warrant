@@ -37,7 +37,7 @@ runs under the same account can read the log, and change it.
 | Option | Shows |
 | --- | --- |
 | none | the newest 50 entries, the newest at the end |
-| `<job or plan>` | the job with this id, or the one started from this plan. No other choice goes with it |
+| `<job or plan>` | the job with this id, or those started from this plan: one for each server where it has begun. A group has the id of its plan. No other choice goes with it |
 | `--client <name>` | jobs and refusals of this client |
 | `--unconfirmed` | jobs of which something may still run, those that run now included |
 | `--since <time>`, `--before <time>` | from this moment on; before that one. A day such as `2026-12-29`, or a time as it is printed. For a job its start counts, for a refusal when it was counted last: the time that is printed first. So the oldest time printed, given to `--before`, shows what came before, but not what happened in the same millisecond |

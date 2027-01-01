@@ -131,6 +131,8 @@ What a client sees is in the [contract](../contracts/v1/jobs.md). Behind it:
   session's end. Only such short times get a timer: Node fires a timer for 30 days
   at once (tried on 26.15.1). The service's time never goes back, and when the clock
   is set back it goes on with the time that passes, so a session can't get longer.
+- **A group is a list of servers and a turn.** Nothing in the broker or the runner knows it. `decide` is asked for each server when its turn comes, and the permit is made then, so a minute of waiting
+  can't outlive a permission. Whenever a job is back, of whomever, the oldest group with a free place begins the next one. The answer is put together once, when all have ended.
 - **Bounded.** Running jobs are limited per client and in all, plans and jobs per client. A script that
   doesn't end keeps its place among the running ones, also in later
   sessions, and every lock reports it until it returns.
@@ -294,7 +296,11 @@ chosen while building and can be changed cheaply.
 | Signatures need not be post-quantum yet; our keys are ECDSA P-384 (2026-12-31) | A signature can only be forged at the moment of a login. The vault names the kind of each key, so a better one can follow |
 | A key of our own for each server, and the script never has it (2026-12-31) | It opens one server and can be taken away alone. A script can use it only while it runs |
 | A secret belongs to a server and has at least 8 characters (2026-12-31) | A shorter one can't be hidden reliably in the output |
-| An unlock opens all servers, and a new one counts at once (2026-12-31) | Adding one takes the same sign-in |
+| An unlock opens all servers, and a new one counts at once (2026-12-31) | Adding one takes the same sign-in. With `--on` it opens only those that it shows (2027-01-01) |
+| One call for several servers only for a script that reads (2027-01-01) | A mistake in one that changes something hits one server |
+| An answer about several servers has each line once, with the servers that printed it (2027-01-01) | Measured with 100 made-up servers: no two printed the same as a whole, so putting equal outputs together saved nothing. Line by line it is a quarter. Claude Code and Codex answered 10 of 10 questions about it correctly, twice |
+| The five tools take several servers too, and there is no sixth (2027-01-01) | An agent has nothing more to learn |
+| The groups of an agent use 12 of its 16 places (2027-01-01) | It can do something else while a hundred servers take their turns |
 | `sudo` without a password, for a user that only TaskWarrant uses (2026-12-31) | A password would lie in the same vault as the key, and every script would see it |
 | `untrust` stops the script where it runs (2026-12-31) | Whoever takes trust away doesn't want it to go on |
 | A script that changes something runs once at a time on a target; one that reads as often as there is room (2026-12-31) | Two that pack the same files at once could destroy them. Reading many servers at once is what agents do most |

@@ -24,6 +24,8 @@ export interface Asked {
     readonly only: readonly string[] | null;
     /** Only those that say that they only read. */
     readonly read_only: boolean;
+    /** Null: every server, also one that is added later. Otherwise names and patterns, which stand for those that there are now. */
+    readonly on: readonly string[] | null;
   };
   /** Opens the last offer, exactly as it was. */
   readonly open: Readonly<Record<never, never>>;
@@ -82,9 +84,11 @@ export interface Offer {
   readonly fresh: readonly string[];
   /** So many more stay closed. Whoever can make keys must not fill the screen with them. */
   readonly more: number;
-  /** Servers, those of the vault included. Cut short, with how many more. */
+  /** Servers, those of the vault included. Cut short, with how many more, but only when all are open. */
   readonly targets: readonly string[];
   readonly more_targets: number;
+  /** Null: every server opens. Otherwise so many stay closed. */
+  readonly closed_targets: number | null;
   /** Secrets that a script here wants and no server has. Empty as long as there is no server. */
   readonly missing: readonly string[];
   /** Null: every trusted script, also later ones. Otherwise those of the names that open. */
@@ -100,7 +104,7 @@ export interface Offer {
   readonly is_damaged: boolean;
   /** A time, or `never`. */
   readonly until: string;
-  /** Jobs that it stops. */
+  /** Jobs that it stops, with those that wait for their turn. */
   readonly running: number;
 }
 
@@ -117,8 +121,8 @@ export interface Factors {
 
 export interface Answers {
   readonly sign_in: SignedIn | { readonly status: 'paused'; readonly until: string } | NotSignedIn;
-  /** An offer without agents can't be opened: it shows who could be named. `no_key`: these have none. `not_trusted`: there are no such scripts. */
-  readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] } | { readonly status: 'not_trusted'; readonly names: readonly string[] } | { readonly status: 'vault_damaged' };
+  /** An offer without agents can't be opened: it shows who could be named. `no_key`: these have none. `not_trusted`: there are no such scripts. `no_server`: these fit none. */
+  readonly offer: Offer | Over | { readonly status: 'too_many_agents' } | { readonly status: 'no_key'; readonly agents: readonly string[] } | { readonly status: 'not_trusted' | 'no_server'; readonly names: readonly string[] } | { readonly status: 'vault_damaged' };
   readonly open: { readonly status: 'open' | 'not_recorded' | 'vault_damaged' } | Over;
   readonly set_up: Secret | { readonly status: 'exists' | 'damaged' | 'bad_password' };
   readonly new_factor: Secret | Over;
