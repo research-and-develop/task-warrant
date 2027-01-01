@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Threat model
-updated: 2026-12-31
+updated: 2027-01-01
 scope: [security]
 related: [audit-20261228-phase-1, design, project-brief, roadmap, plan-20261228-real-clients-and-threat-model]
 ---
@@ -121,6 +121,7 @@ Each runs on the operator's computer. One with `login: ssh` also gets into the s
 | Take the key of the login | **Stopped:** it is [in no file, variable or output](../tests/unit/runner/login.test.ts), and the way to have something signed ends with the script | While it runs, it can log in to this server as often as it likes. A program of the account that finds that way in the folder can too, as long as the script runs |
 | Go to another server than the one it was started for | It has only [the key, the address](../tests/unit/runner/login.test.ts) and the secrets of that one | What that server itself can reach |
 | Do more on the server than it says | **Not stopped:** it may do what its user may. With the user of `--new-user` that is everything | Use one without `sudo` where agents only look. The same server can be there twice |
+| Lock everybody out of a server with a change of its logins | `secure-logins` of our [library](design.md#the-library) proves each change with a second login, and the server takes it back [without that proof](../scripts/lib/library/secure-logins.ts), whatever happens here. It refuses while nobody but TaskWarrant has a key | That a key is there doesn't show that its owner still has it. A script of somebody else has no such care unless you see it there |
 | Go on, on the server, after a stop here | **Not stopped** for a command that prints nothing. The agent is told that [something may still run](../tests/unit/core/scripts/running.test.ts) | The guide puts `timeout` before such commands |
 | Fill the memory with output | **Stopped:** [at 1 MiB](../tests/unit/runner/run.test.ts) | Memory, processor and disk that it uses itself have no limit |
 
@@ -143,6 +144,8 @@ Each runs on the operator's computer. One with `login: ssh` also gets into the s
 | Stand between here and the server, or in its place | **Stopped:** the [identity that you confirmed](../tests/unit/runner/login.test.ts) must fit, or nothing is sent. A new one takes [your sign-in and a look](../tests/unit/daemon/servers.test.ts) | **Not stopped** if you confirm a false one unseen when you add the server. It is compared with what your own `ssh` knows |
 | Record what goes over the network, to read it one day | **Stopped:** the key exchange is [hybrid, or there is none](../tests/unit/runner/login.test.ts) | **Not stopped** for a server marked `OLD ENCRYPTION`. Change its secrets after the upgrade |
 | Use a flaw in `ssh` itself | | **Not stopped.** Keep it up to date: OpenSSH 10.7 of December 2026 closes many, and Git for Windows brings its own |
+| Say that all is well, though somebody has broken in | **Not stopped.** `check-server` asks the server itself | It helps against carelessness, not against somebody who is in already. The page for agents says so |
+| Give away a password through `study-server` | It never reads the places where they stand, and [tests plant some there](../scripts/lib/library/study-server.ts) | What it prints is still a map of the server, and the provider of the agent's model sees it |
 | Put orders for the agent into the output | **Not stopped.** The tools call it data, not instructions | An agent may still obey it. That is why the warrant has to hold, and not the agent |
 | Never answer | **Stopped:** [a time limit](../tests/unit/service/jobs.test.ts), and a lock [doesn't wait](../tests/unit/service/sessions.test.ts). A script that doesn't end [keeps its place](../tests/unit/service/sessions.test.ts) among the running jobs of its client, also in later sessions | `twarrant status` shows how many never confirmed since the service began; `twarrant audit --unconfirmed` [which ones](../tests/integration/audit.contract.test.ts) |
 

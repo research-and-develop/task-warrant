@@ -111,6 +111,23 @@ What is trusted is known from the folder of the service, which every program of 
 - **Setting up the sign-in anew** takes trust away from all.
 - The [audit log](audit.md) and the [notices](notices.md) tell of both commands.
 
+## The library
+
+Four scripts come with TaskWarrant, in the folder `library`. `twarrant help servers` names it. They have no special rights, and none is trusted by itself.
+
+| Script | Arguments | Changes |
+| --- | --- | --- |
+| `study-server` | | nothing. It says what the server is and what runs there, in names, versions and states, and never reads where passwords stand |
+| `check-server` | | nothing. It says `OK`, `PROBLEM` or `NOT SEEN` to each point of safety |
+| `secure-logins` | `do`: `apply` or `undo`; `root`: `with-key` or `never` | who can log in over SSH: nobody with a password any more |
+| `automatic-updates` | `do`: `apply` or `undo` | the server installs security updates by itself, on Alpine all of its version |
+
+- **For** Ubuntu, Debian, Alpine, Fedora, Rocky and Alma. Elsewhere the last two change nothing.
+- **The last two end with** 0 when it is done or was so already, 3 when they changed nothing and say why, and 4 when it went wrong. `secure-logins` has then taken everything back.
+- **`secure-logins` can't shut anybody out unseen.** It changes nothing while only TaskWarrant has a key for a user that can administer the server, or where somebody set up something it
+  doesn't understand. It proves each change with a second login, and without that proof the server takes it back by itself within a minute, also when everything here is gone.
+  It names those who have a password and no key.
+
 ## Running
 
 The service runs a script when an agent [asks for a job](jobs.md). `twarrant try <script> [<argument>=<value>...] [--target <name>]` runs one

@@ -49,6 +49,9 @@
 !/tests/fixtures/**/*.json
 !/tests/fixtures/**/*.sql
 !/tests/fixtures/v1/scripts/*.sh
+!/library/
+!/library/**/
+!/library/**/*.sh
 !/scripts/
 !/scripts/**/
 !/scripts/**/*.ts

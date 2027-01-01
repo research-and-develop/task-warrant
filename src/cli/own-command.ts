@@ -1,8 +1,8 @@
 /** Commands for a person to copy. They work in every folder, also when `twarrant` is not installed. */
 import type { CommandCall } from './command.ts';
 
-/** For Git Bash, PowerShell and cmd alike, or for a shell on Linux. */
-const quoted = (path: string): string => (/^([a-z]:[\\/]|\\\\)/i.test(path) ? `"${path.replaceAll('\\', '/')}"` : `'${path.replaceAll("'", "'\\''")}'`);
+/** A path, for Git Bash, PowerShell and cmd alike, or for a shell on Linux. */
+export const quoted = (path: string): string => (/^([a-z]:[\\/]|\\\\)/i.test(path) ? `"${path.replaceAll('\\', '/')}"` : `'${path.replaceAll("'", "'\\''")}'`);
 
 const isInstalled = (script: string): boolean => /[\\/]node_modules[\\/]/.test(script);
 

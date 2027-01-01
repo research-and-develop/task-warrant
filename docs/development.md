@@ -55,6 +55,13 @@ minutes, uses your quota with both, and depends on a model, so it is not part of
 It judges the recorded messages, never the words of the model. It neither reads nor
 changes your settings of the clients, and deletes the recordings.
 
+## The library
+
+`npm run library` runs the scripts of `library/` on throwaway servers: a container for each system and script, in which the system really starts, with systemd or OpenRC. It needs Docker and the network
+and takes about three minutes, so it is not part of `npm run check`. Run it after every change in `library/` or of the block for a new user.
+`npm run library -- alpine-3 secure-logins` takes only these. The cases are in `scripts/lib/library/`, the systems in `scripts/lib/test-servers.ts`. It removes its containers and keeps the images, called
+`twarrant-library`, for the next time. `tests/unit/library/` checks without Docker what can be checked here.
+
 ## Checks on GitHub
 
 `.github/workflows/check.yml` runs `npm run check` on Windows and Linux for every push. A failed

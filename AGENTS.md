@@ -32,6 +32,7 @@ session? No need to read it again.
 | add a module, a port or an adapter, or something other projects could use | [`design`](docs/design.md#modules) |
 | change what a user or client sees: commands, output, exit codes | [`contracts/v1/`](contracts/v1/cli.md) and [`development`](docs/development.md#contracts) |
 | write a script that TaskWarrant is to run | [`scripts`](contracts/v1/scripts.md) |
+| change something in `library/` | [`design`](docs/design.md#the-library) and [`development`](docs/development.md#the-library) |
 | add a CLI command | [`development`](docs/development.md#cli-commands) |
 | write or change a test | [`development`](docs/development.md#tests) |
 | add or change a guard | [`development`](docs/development.md#guards) |
@@ -68,7 +69,8 @@ src/local/      the data folder, the keys and the encrypted pipe: the only way t
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, stdio.ts, commands/
 src/daemon/     the `twarrantd` executable: connects everybody who comes with the service
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), lib/, fixtures/v1/
-scripts/        build, test, smoke, clients
+library/        scripts that come with TaskWarrant; server/ holds their parts that run on a server, for plain sh
+scripts/        build, test, smoke, clients, library
 docs/           design, roadmap, development, wiki conventions, brief, plans/, audits/
 tmp/            untracked scratch space
 ```
@@ -81,6 +83,7 @@ npm run typecheck   # src/core and src/kit without Node's types, the page's scri
 npm test            # build, then all tests; one part: npm test -- guards
 npm run docs:index  # after changing a document: writes docs/README.md
 npm run smoke       # after a build: pack, install offline elsewhere, run
+npm run library     # by hand: library/ on throwaway servers of eight systems; needs Docker
 npm run clients     # after a build, by hand: a service with real clients; uses the owner's quota
 ```
 

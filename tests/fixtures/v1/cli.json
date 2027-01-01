@@ -24,6 +24,13 @@
       "stderr": { "equals": "" }
     },
     {
+      "name": "help servers tells an agent how to get to know one",
+      "args": ["help", "servers"],
+      "exitCode": 0,
+      "stdout": { "matches": "study-server[\\s\\S]* trust [^\\n]*library[\\s\\S]*help servers\\n$" },
+      "stderr": { "equals": "" }
+    },
+    {
       "name": "help knows no other topic",
       "args": ["help", "unlock"],
       "exitCode": 2,

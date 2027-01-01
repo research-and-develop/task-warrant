@@ -16,7 +16,8 @@
     "twarrantd": "dist/daemon/index.js"
   },
   "files": [
-    "dist/"
+    "dist/",
+    "library/"
   ],
   "scripts": {
     "build": "node scripts/build.ts",
@@ -25,6 +26,7 @@
     "smoke": "node scripts/smoke.ts",
     "docs:index": "node scripts/docs-index.ts",
     "clients": "node scripts/clients.ts",
+    "library": "node scripts/library.ts",
     "check": "npm run typecheck && npm test && npm run smoke"
   },
   "devDependencies": {

@@ -63,7 +63,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   'src/runner': { layers: ['src/core', 'src/kit', 'src/ssh'], builtins: ['node:child_process', 'node:crypto', 'node:events', 'node:fs', 'node:fs/promises', 'node:path', 'node:stream'] },
   'src/cli': {
     layers: ['src/core', 'src/kit', 'src/wire', 'src/mcp', 'src/mcp/protocol', 'src/demo', 'src/link', 'src/local', 'src/audit', 'src/notices', 'src/opener', 'src/scripts', 'src/script-files', 'src/runner', 'src/ssh'],
-    builtins: ['node:crypto', 'node:fs', 'node:util'],
+    builtins: ['node:crypto', 'node:fs', 'node:path', 'node:util'],
   },
   // Of the runner only the entry knows, and it hands it in.
   'src/daemon': { layers: ['src/core', 'src/kit', 'src/page', 'src/link', 'src/local', 'src/service', 'src/audit', 'src/sign-in', 'src/scripts', 'src/vault', 'src/ssh', 'src/environment', 'src/runner', 'src/broker', 'src/cli'], builtins: ['node:crypto'] },

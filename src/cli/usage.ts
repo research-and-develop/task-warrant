@@ -15,6 +15,7 @@ export function printUsage(io: CliIo, commands: readonly CliCommand[]): void {
   io.out(`  ${'--help'.padEnd(width)}  show this help, or the help of a command`);
   io.out('');
   io.out('For AI agents, and whoever writes a script for them: twarrant help scripts');
+  io.out('For AI agents that look after servers:               twarrant help servers');
 }
 
 export function printCommandUsage(io: CliIo, title: string, command: CliCommand): void {

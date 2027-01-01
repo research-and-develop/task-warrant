@@ -18,10 +18,11 @@ const npm = (args: string[], cwd: string) =>
 
 const posix = (files: string[]) => files.map((file) => file.split(path.sep).join('/')).sort();
 
-/** One compiled file per source file, and nothing that isn't compiled from src/. */
+/** One compiled file per source file, and the scripts that come with it. */
 const expected = [
   'README.md',
   'package.json',
+  ...posix(globSync('library/**/*.sh', { cwd: ROOT })),
   ...posix(globSync('src/**/*.ts', { cwd: ROOT })).map((file) => file.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')),
 ].sort();
 
@@ -47,6 +48,9 @@ try {
   assert.equal(run(manifest.bin.twarrant, 'version'), `${manifest.version}\n`);
   assert.match(run(manifest.bin.twarrant, '--help'), /usage: twarrant/);
   assert.match(run(manifest.bin.twarrantd, '--help'), /usage: twarrantd/);
+  const library = path.join(installed, 'library');
+  assert.ok(run(manifest.bin.twarrant, 'help', 'servers').replaceAll('\\', '/').includes(`twarrant trust ${process.platform === 'win32' ? `"${library.replaceAll('\\', '/')}"` : `'${library}'`}`), 'the page for agents names the folder that was installed');
+  assert.equal(run(manifest.bin.twarrant, 'scripts', library, '--json', '--data', path.join(work, 'data')).match(/"state":"new"/g)?.length, 4, 'its scripts can be trusted');
   console.log(`smoke: ${tarball} installs offline and runs (${expected.length} files)`);
 } finally {
   rmSync(work, { recursive: true, force: true });

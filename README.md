@@ -98,6 +98,15 @@ If a script asks for a secret, such as `DB_PASSWORD`, set it for the servers it 
 node dist/cli/index.js secrets set DB_PASSWORD web-01
 ```
 
+**To get to know a server and make it safer,** four scripts come with TaskWarrant. Read and trust them, and ask an agent: "Get to know web-01, and tell me whether it is safe."
+
+```sh
+node dist/cli/index.js trust library
+```
+
+`study-server` and `check-server` only read. `secure-logins` ends logins with a password, and takes itself back if nobody can log in any more. `automatic-updates` lets the server
+install its security updates. They are for Ubuntu, Debian, Alpine, Fedora, Rocky and Alma.
+
 Now unlock, and ask an agent to run `disk-report` on `this-pc`. An unlock opens every trusted script. For less than that there is `unlock --read-only`, and
 `unlock --only disk-report`.
 

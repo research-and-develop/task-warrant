@@ -17,8 +17,8 @@ export interface Said {
 
 export interface SshServerOptions {
   readonly user?: string;
-  /** What to do for a command. `gone` settles when the client has left. */
-  run?(command: string, input: Promise<string>, gone: Promise<void>): Promise<Said> | Said;
+  /** What to do for a command. `gone` settles when the client has left, and `say` prints something before the end. */
+  run?(command: string, input: Promise<string>, gone: Promise<void>, say: (out: string) => void): Promise<Said> | Said;
 }
 
 export interface SshServer {
@@ -30,6 +30,8 @@ export interface SshServer {
   readonly commands: readonly string[];
   /** How many connections came as far as a login that was right. */
   readonly logins: number;
+  /** What it says that it takes for a login. It takes only keys all the same. */
+  offers: string;
   /** What it can do from now on. */
   upgrade(kind: keyof typeof EXCHANGES): void;
   /** As after a reinstallation: another identity, and none of the keys. */
@@ -41,7 +43,7 @@ const VERSION = 'SSH-2.0-TaskWarrantTest';
 const SERVICES = { kexInit: 20, newKeys: 21, exchange: 30, reply: 31 } as const;
 
 export async function startSshServer(kind: keyof typeof EXCHANGES = 'hybrid', { user = 'deploy', run = () => ({ code: 0 }) }: SshServerOptions = {}): Promise<SshServer> {
-  const state = { kind, host: newHost(), keys: new Set<string>(), commands: [] as string[], logins: 0, user, run };
+  const state = { kind, host: newHost(), keys: new Set<string>(), commands: [] as string[], logins: 0, offers: 'publickey', user, run };
   const open = new Set<net.Socket>();
   const server = net.createServer((socket) => {
     open.add(socket);
@@ -58,6 +60,8 @@ export async function startSshServer(kind: keyof typeof EXCHANGES = 'hybrid', { 
     keys: state.keys,
     commands: state.commands,
     get logins() { return state.logins; },
+    get offers() { return state.offers; },
+    set offers(ways) { state.offers = ways; },
     upgrade(next) { state.kind = next; },
     reinstall() {
       state.host = newHost();
@@ -81,6 +85,7 @@ interface State {
   readonly keys: ReadonlySet<string>;
   readonly commands: string[];
   logins: number;
+  offers: string;
   readonly user: string;
   readonly run: NonNullable<SshServerOptions['run']>;
 }
@@ -166,7 +171,7 @@ class Connection {
   #login(read: Reader): void {
     const [user, service, method] = [read.text(), read.text(), read.text()];
     const refuse = (): void => {
-      this.#send(Buffer.from([51]), text('publickey'), flag(false));
+      this.#send(Buffer.from([51]), text(this.#state.offers), flag(false));
     };
     if (method !== 'publickey') return refuse();
     const [isSigned, algorithm, blob] = [read.flag(), read.text(), read.bytes()];
@@ -207,9 +212,12 @@ class Connection {
       this.#inputEnds = () => { resolve(this.#input.toString('utf8')); };
     });
     const gone = new Promise<void>((resolve) => { this.#socket.once('close', () => { resolve(); }); });
-    const { code, out = '', err = '' } = await this.#state.run(command, input, gone);
+    const say = (out: string): void => {
+      for (let at = 0; at < out.length; at += 8_000) this.#send(Buffer.from([94]), uint32(0), text(out.slice(at, at + 8_000)));
+    };
+    const { code, out = '', err = '' } = await this.#state.run(command, input, gone, say);
     if (this.#socket.destroyed) return;
-    for (let at = 0; at < out.length; at += 8_000) this.#send(Buffer.from([94]), uint32(0), text(out.slice(at, at + 8_000)));
+    say(out);
     if (err !== '') this.#send(Buffer.from([95]), uint32(0), uint32(1), text(err));
     this.#send(Buffer.from([98]), uint32(0), text('exit-status'), flag(false), uint32(code));
     this.#send(Buffer.from([96]), uint32(0));

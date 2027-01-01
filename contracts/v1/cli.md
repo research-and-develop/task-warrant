@@ -10,6 +10,7 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | --- | --- |
 | `twarrant --help`, `-h`, `help` | what TaskWarrant is, the usage line and one line per command |
 | `twarrant help scripts` | how to write a [script](scripts.md), for an agent that knows nothing of TaskWarrant: one page of plain text |
+| `twarrant help servers` | how an agent gets to know a server and looks after it with the [scripts that come along](scripts.md#the-library), with the command to trust them |
 | `twarrant version` | the version and nothing else, on one line |
 | `twarrant mcp --client <name>` | an [MCP server](mcp.md) for one client, until that client goes, connected with the [service](service.md) |
 | `twarrant mcp --environment demo` | the same without a service, for trying it: a demo in its own process |

@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Design
-updated: 2026-12-31
+updated: 2027-01-01
 scope: [architecture, decisions, modules]
 related: [project-brief, roadmap, development, plan-20261228-contract-and-decisions]
 ---
@@ -48,7 +48,7 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
 | `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket but the page, and only on this machine |
-| `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:crypto`, `node:fs`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
+| `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:crypto`, `node:fs`, `node:path`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
 | `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/scripts`, `src/page`, `src/kit`, `src/vault`, `src/ssh`, `src/environment`, `src/broker`, `src/runner`, `src/cli` | `node:crypto` | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
 
@@ -303,6 +303,8 @@ chosen while building and can be changed cheaply.
 | The tools name the command for the guide with its whole path (2026-12-31) | Without an installation `twarrant` is no command. Whoever started us knows that path |
 | `twarrant help scripts` teaches an agent to write one (2026-12-31) | It works in every repository, and the tools name it |
 | Every change of a script needs trust again (2026-12-31) | The protection is that somebody has read it |
+| A few scripts come with TaskWarrant, as [files like any other](#the-library) (2026-12-31) | Nobody has to write the same study of a server again. Without special rights they can do nothing that your own can't |
+| `check-server` reports a missing firewall, and no script sets one (2026-12-31) | Docker goes past `ufw`, a swarm needs ports of its own, and a second login doesn't notice a service that was cut off |
 | The service is started by hand until the protected mode exists (2026-12-28) | An agent must not start it: it would run in the agent's process tree, with its environment |
 | Each agent has a key; the same name is the same client (2026-12-28) | Agents can't be mixed up by mistake. Under one account, a key can't stop a program that looks for it |
 | Jobs go on when their agent leaves (2026-12-28) | Otherwise each restart of an agent would throw work away |
@@ -637,6 +639,24 @@ How a script says all that is the [contract](../contracts/v1/scripts.md). Behind
 - **What it may do stands right above the question,** because the beginning of a long script is out of sight there.
 - **Line ends of Windows count as ours.** Git for Windows makes them at a clone, and Bash on Linux fails on them.
 - **A sign-in file gets version 3, and the log version 4, with the first script that is trusted,** so whoever never trusted one can go back.
+
+### The library
+
+Four scripts come with TaskWarrant, in [`library/`](../library). Built on 2027-01-01:
+
+- **They are scripts like any other.** Nothing in the program knows their names but the page for agents, `twarrant help servers`. None is trusted by itself, and after an
+  update the version that was trusted goes on running until somebody has read the new one.
+- **One belongs there only if almost every server needs it.** The rest is for the repository of the operator.
+- **`library/<name>.sh` runs here, `library/server/` there.** The part for the server goes over the connection and is never stored there. It is for plain `sh`, because Alpine has no Bash.
+- **A change that could cut off the login takes itself back.** The server makes it, prints `PROVE IT`, and waits up to 60 seconds for `keep`. Our side logs in a second time, and also asks without a key
+  what the server would take, because right after a reload the old settings may still answer. A stop, a lock or a lost network all look the same to the server: no `keep`. A timer that undoes it
+  would do that too, but could stay behind.
+- **`sshd -T -C user=…` is asked what counts for somebody.** The first value counts there, so ours stands in `00-taskwarrant.conf`, before that of cloud-init, or at the top of the main file.
+  Only for a `Match` on a place, such as an address, the files are read, with all that they include: nobody can ask `sshd` about every address. `secure-logins` then changes nothing.
+- **Only who can repair the server counts as another way in:** root, or all rights with `sudo` or `doas` that they can use, and a key that gives them a shell. A key for one command is none.
+- **Settings alone are not taken for done.** Updates are on when what starts them runs too, and a check that fails is `NOT SEEN`, never `OK`.
+- **`undo` brings back what was noted before the change,** also of each timer and service, and changes nothing where it can't tell which lines are ours.
+- **What may hold a password is not read:** environment, command lines, labels, lines of cron jobs, settings. `netstat` of Alpine shows a piece of the command line, so the name of a program comes from `/proc`.
 
 ### How a script runs
 

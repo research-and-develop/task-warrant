@@ -1,12 +1,23 @@
+import path from 'node:path';
+
 import type { CliProcess } from './command.ts';
 import { COMMANDS } from './commands/index.ts';
 import { EXIT, type ExitCode } from './exit-code.ts';
 import { guide } from './guide.ts';
-import { ownCommand } from './own-command.ts';
+import { guideToServers } from './guide-servers.ts';
+import { ownCommand, quoted } from './own-command.ts';
 import { runCommand } from './run-command.ts';
 import { printUsage } from './usage.ts';
 
 const HELP: ReadonlySet<string> = new Set(['--help', '-h', 'help']);
+
+/** Beside the compiled program, in the repository and in the package. */
+const LIBRARY = path.join(import.meta.dirname, '..', '..', 'library');
+
+function pageAbout(topic: string | undefined, command: (args: string) => string): readonly string[] | null {
+  if (topic === 'scripts') return guide(command);
+  return topic === 'servers' ? guideToServers(command, quoted(LIBRARY)) : null;
+}
 
 /** The `twarrant` command line: arguments in, exit code out. Tested without a process; index.ts is the entry. */
 export async function main(argv: readonly string[], host: CliProcess, commands = COMMANDS): Promise<ExitCode> {
@@ -16,8 +27,9 @@ export async function main(argv: readonly string[], host: CliProcess, commands =
     io.err('twarrant: no command given. Run "twarrant --help".');
     return EXIT.usage;
   }
-  if (name === 'help' && rest.length === 1 && rest[0] === 'scripts') {
-    for (const line of guide((args) => ownCommand({ script: host.script, options: {} }, args))) io.out(line);
+  const page = name === 'help' && rest.length === 1 ? pageAbout(rest[0], (args) => ownCommand({ script: host.script, options: {} }, args)) : null;
+  if (page !== null) {
+    for (const line of page) io.out(line);
     return EXIT.ok;
   }
   if (HELP.has(name)) {
