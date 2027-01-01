@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Secrets over time
-status: active
+status: complete
 created: 2027-01-01
 updated: 2027-01-01
 scope: [vault, secrets, servers, operator, notices, backup]
@@ -131,9 +131,9 @@ Type yes to lock and replace everything, Ctrl+C leaves it:
   - Do: at every unlock from 14 days before, in short form for many servers. In a session that stays open also in the log and as a notice, at 14 days, 3 days and on the day
   - Proof: a session of months, a computer that slept over the day, a clock that jumps; each is told once
 - [x] **7. An independent review** that tries things: to lose the vault, to restore something false, to get at the key, to make us delete something else
-- [ ] **8. The owner's own trial:** `backup on` with OneDrive, `backup check`, and a restore into a second folder beside the real one
+- [x] **8. A trial from end to end:** `backup on`, `backup check`, and a restore into a second folder. Not with OneDrive, which the owner doesn't have now, see below
 - [x] **Docs:** contracts, design, threat model, README, with the way back after a forgotten password
-- [ ] **Roadmap review.** With it phase 4 and the MVP are complete, so an audit of the phase comes next, as after phases 2 and 3
+- [x] **Roadmap review.** With it the MVP is built. The audit that ends phase 4 comes next, as after phases 2 and 3
 
 ## Not in this plan
 
@@ -154,11 +154,14 @@ Type yes to lock and replace everything, Ctrl+C leaves it:
 - **Left as it is:** a TaskWarrant from before this plan calls a vault of version 2 damaged. Nobody else has one.
 - **Proved on the way:** Ctrl+C ends a command at once whose folder hangs (a dead network folder, in a real terminal). A server whose vault came from a backup lets us in with the same key. A copy
   that was made on Windows comes back on Linux, where the contract's test opens it.
+- **The trial of task 8** ran by machine with made-up servers, with the owner's agreement, in three places: a folder on the disk, the folder of a file server, and a real network path to a Samba server that was switched off in between.
+  In each, eight changes left the five newest copies, a change while the folder was away was made up for by `twarrant backup`, files as a sync program leaves them (`… (1).backup`, `…-MY-PC.backup`, `desktop.ini`) misled nothing, and a second TaskWarrant got
+  every server and secret back. Found and fixed: a network folder out of reach was only called `UNKNOWN`. Windows itself needs some seconds until it finds a server that is back. **Not proved:** OneDrive itself, above all a copy that it keeps only in the cloud.
 
 ## Review notes
 
 - **Round 1, failure and races:** the first draft let the service write into the folder. The measurement ended that. It also counted copies by their time, which a clock that was set back would turn around: now by number.
 - **Round 2, authority and leaks:** the folder stood in a readable file, where any program could have changed it unseen. It is in the vault now. A plain `backup` while locked therefore only says that it is locked, as `servers` does.
 - **Round 3, hostile input and data loss:** removing old copies is the only place where we delete outside of our folder, so it got its own rule. "The last ten" would have lost every older state in one evening: decision 5.
-- **Round 4, unproven claims and scope:** open are whether Ctrl+C ends a command whose folder hangs (task 2), and how OneDrive treats a file that is replaced (task 8). A warning in the log while locked was dropped.
+- **Round 4, unproven claims and scope:** open are whether Ctrl+C ends a command whose folder hangs (task 2), and how OneDrive treats a file that is replaced (task 8; still open, but no copy is replaced unless it was damaged). A warning in the log while locked was dropped.
 - **Verdict:** ready. The owner confirmed decisions 5 and 6 on 2027-01-01.
