@@ -81,7 +81,7 @@ export const newUserBlock = (line: string, user: string): readonly string[] => [
   `rule='/etc/sudoers.d/${sudoFile(user)}'`,
   'printf \'%s ALL=(ALL) NOPASSWD: ALL\\n\' "$user" > "$rule.new"',
   'chmod 440 "$rule.new"',
-  'visudo -cqf "$rule.new"',
+  'visudo -cqf "$rule.new" >/dev/null',
   'mv "$rule.new" "$rule"',
   'echo "ready: $user"',
   'END',

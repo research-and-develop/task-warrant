@@ -26,6 +26,14 @@ export const NGINX = program('nginx', `case "$*" in
   *) echo "${SECRET} $*" ;;
 esac`);
 
+/** A clock that no time server has set yet, kept by `chrony`, which started so many seconds ago. */
+export const CLOCK = (age: number): string => `${program('timedatectl', 'echo no')}\n${program('systemctl', `case "$*" in
+  '-q is-active chrony') exit 0 ;;
+  '-q is-active '*) exit 3 ;;
+  'show -p ActiveEnterTimestampMonotonic --value chrony') awk '{ printf "%.0f\\n", ($1 - ${age}) * 1000000 }' /proc/uptime ;;
+  *) exec /usr/bin/systemctl "$@" ;;
+esac`)}`;
+
 export const UFW = program('ufw', "echo 'Status: active'; echo 'Default: deny (incoming), allow (outgoing), disabled (routed)'");
 /** `nft`, with these rules for what comes in. */
 export const NFT = (policy: string, rule: string): string => program('nft', `printf 'table inet filter {\\n\\tchain input {\\n\\t\\ttype filter hook input priority filter; policy ${policy};\\n\\t\\t${rule}\\n\\t}\\n}\\n'`);

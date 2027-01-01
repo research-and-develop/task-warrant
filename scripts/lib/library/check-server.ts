@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { type TestServer, USER } from '../test-servers.ts';
 import type { Case } from './case.ts';
-import { DOCKER, GONE, NFT, UFW } from './pretending.ts';
+import { CLOCK, DOCKER, GONE, NFT, UFW } from './pretending.ts';
 
 const KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB2mY5cV0wq3c0pU8Yc8F4mJm3v7S0l1Yk6m0b9J5x2D anna@laptop';
 
@@ -78,6 +78,18 @@ export const checkServer: readonly Case[] = [
       const right = (await server.run('check-server', { show: 'all' })).output;
       says(right, /OK {8}A firewall runs here: nftables/, /OK {8}Nobody can log in over SSH with a password/);
       if (await server.sh('if command -v dnf >/dev/null; then echo dnf; fi') === '') says(right, /OK {8}No restart is due/);
+    },
+  },
+  {
+    name: 'right after a start nobody knows yet whether the clock is right',
+    async check(server) {
+      // With sudo, Rocky and Alma don't look where the programs lie that pretend.
+      if (await server.sh(`if [ -d /run/systemd/system ] && sudo sh -c 'echo "$PATH"' | grep -q '^/usr/local/'; then echo yes; fi`) !== 'yes') return;
+      for (const [age, line] of [[60, /NOT SEEN {2}whether the clock is kept right: its service started/], [3_600, /PROBLEM {3}The clock is not kept right/]] as const) {
+        await server.sh(CLOCK(age));
+        says((await server.run('check-server', { show: 'problems' })).output, line);
+      }
+      await server.sh(GONE('timedatectl', 'systemctl'));
     },
   },
   {

@@ -176,6 +176,9 @@ clock=
 if have timedatectl && [ -n "$systemd" ]; then clock=$(ask 15 'timedatectl show -p NTPSynchronized --value'); fi
 if [ "$clock" != yes ] && have chronyc; then ask 15 'chronyc -n tracking' | grep -q '^Leap status *: Normal' && clock=yes; fi
 if [ "$clock" != yes ] && ps 2>/dev/null | grep -qE '[n]tpd'; then clock=yes; fi
-if [ "$clock" = yes ]; then good 'The clock is kept right'; elif [ -n "$clock" ]; then bad 'The clock is not kept right, so logs and codes can be wrong' 'switch on chrony or systemd-timesyncd'; else dark 'whether the clock is kept right'; fi
+# Right after a start, or an update of its service, no time server has answered yet.
+if [ "$clock" = no ] && for unit in chrony chronyd systemd-timesyncd ntpsec ntpd; do systemctl -q is-active $unit 2>/dev/null && systemctl show -p ActiveEnterTimestampMonotonic --value $unit; done |
+  awk -v up="$(cut -d. -f1 /proc/uptime)" 'up - $1 / 1000000 < 600 { new = 1 } END { exit !new }'; then clock=new; fi
+if [ "$clock" = yes ]; then good 'The clock is kept right'; elif [ "$clock" = new ]; then dark 'whether the clock is kept right: its service started a few minutes ago. Look again later'; elif [ -n "$clock" ]; then bad 'The clock is not kept right, so logs and codes can be wrong' 'switch on chrony or systemd-timesyncd'; else dark 'whether the clock is kept right'; fi
 [ -n "$found" ] || all || echo 'OK        No problem was found'
 exit 0

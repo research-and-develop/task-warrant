@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Many servers
-status: active
+status: complete
 created: 2027-01-01
 updated: 2027-01-01
 scope: [jobs, servers, mcp, operator, scripts]
@@ -135,13 +135,13 @@ An answer, once all have ended:
 - [x] **6. Ubuntu 26.04,** beside the eight systems of `npm run library`
   - Files: `scripts/lib/test-servers.ts`, `docs/development.md`
   - Proof: all four scripts and `servers add --new-user`
-- [ ] **7. The two virtual machines of the owner,** with a TaskWarrant of their own for the test. Also what plan 2 couldn't try: a real restart, a firewall, real Docker
+- [x] **7. The two virtual machines of the owner,** with a TaskWarrant of their own for the test. Also what plan 2 couldn't try: a real restart, a firewall, real Docker
   - Proof: both in one call; one of them switched off; `secure-logins` and `automatic-updates`, a restart after them, and the login still works. Their addresses never get into this repository
 - [x] **8. 100 servers at once:** 100 names for a few containers, and real clients that look at all of them
   - Proof: how long it takes, how much memory, how long a lock takes in the middle
 - [x] **9. An independent review** of groups and `--on` that tries things
-- [ ] **Docs:** contracts, design, threat model, README
-- [ ] **Roadmap review**
+- [x] **Docs:** contracts, design, threat model, README
+- [x] **Roadmap review**
 
 ## Not in this plan
 
@@ -165,6 +165,14 @@ All on 2027-01-01:
 - **The independent review** found no way to a closed server, and nothing that starts after a lock. It found five faults, all fixed with a case: with very many servers the room for errors stayed empty, because no whole line fitted into an
   even share; a group began where an older version of the script was still changing something; places of a group that doesn't stop were given away twice; with `--on`, a new server under the name of a removed one was open; and exactly
   500 lines counted as too many. It also showed that the groups of three agents could keep a fourth one out for ever, so groups leave 4 of the 32 places free.
+- **The two virtual machines,** Ubuntu Server 24.04 and 26.04 on Hyper-V, from the images that Ubuntu publishes: the block of `--new-user` pasted twice, and both checked in one call in 2 s. `secure-logins` was proved from outside:
+  a password was refused, a key let in, also after a restart with a new kernel. Undo brought passwords back, and a lock in the middle of the change left everything as it was. `automatic-updates` leaves Ubuntu alone, where updates
+  are on from the start. Switched off by hand, it switched them on, and undo gave back the same files to the byte; the daily turn of the system installed 67 updates. Behind `ufw` and behind `nftables`, a port of real Docker was reachable
+  from outside, as `check-server` warns. With one machine off, the answer took 15 s and named it.
+- **Two things only a real server showed:** seconds after a start, `check-server` called the clock wrong, although its service was still looking for a time server. Now that is `NOT SEEN` for ten minutes. And `visudo` of 26.04 talks when
+  it was told to be quiet, so the block for a new user hides that.
+
+**Not tried:** the rules of SELinux on a real server, and a firewall of a provider.
 
 ## Review notes
 
