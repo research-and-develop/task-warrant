@@ -4,8 +4,8 @@ import { chmodSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, writ
 import path from 'node:path';
 import { it } from 'node:test';
 
-import { newestIn } from '../../../src/cli/backup-file.ts';
-import { carry, carryOn } from '../../../src/cli/backup-folder.ts';
+import { mustBeWritable, newestIn } from '../../../src/cli/backup-file.ts';
+import { carry, carryOn, whyNot } from '../../../src/cli/backup-folder.ts';
 import { checksumStore, OUTBOX } from '../../../src/local/index.ts';
 import { copyName } from '../../../src/core/backup/copies.ts';
 import { sealCopy } from '../../../src/vault/index.ts';
@@ -66,6 +66,14 @@ it('a failure is said, with what to do', async () => {
   await carryOn(io, own.path, copy(1));
   assert.deepEqual(io.stdout, ['Backup written.'], 'nothing is said when it was there');
   assert.match(io.stderr.join('\n'), /^NO BACKUP of this state: the folder is not there\.[^\n]*next unlock tries again[^\n]*$/);
+});
+
+it('a folder that is out of reach is said in words, and a question ends as one', async () => {
+  const { own, folder } = await setUp();
+  assert.match(whyNot(Object.assign(new Error('unknown error'), { code: 'UNKNOWN' })), /^the folder can't be reached\. Is the computer that has it on/);
+  const gone = path.join(folder, 'gone', 'further');
+  await assert.rejects(mustBeWritable(gone, own.path), /connected\? [^.]/);
+  await assert.rejects(newestIn(gone, null), /connected\? [^.]/);
 });
 
 /** One that says of itself what its name says. */

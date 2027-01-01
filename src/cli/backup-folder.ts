@@ -16,6 +16,8 @@ const SLOW_MS = 3_000;
 
 const WHY: Readonly<Record<string, string>> = {
   ENOENT: 'the folder is not there. Is the disk or the network connected?', ENOTDIR: 'that is no folder', EACCES: 'the folder may not be written to', EPERM: 'the folder may not be written to, or another program has the file open', EROFS: 'the folder can only be read', ENOSPC: 'the disk is full', EBUSY: 'another program has the file open',
+  // All that Node says on Windows about a folder in the network when the computer is off, the name is wrong or nobody signed in.
+  UNKNOWN: 'the folder can\'t be reached. Is the computer that has it on, and are you signed in there?',
 };
 export const whyNot = (error: unknown): string => WHY[codeIn(error)] ?? `the folder can't be used (${codeIn(error)})`;
 

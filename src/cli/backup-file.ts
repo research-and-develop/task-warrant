@@ -7,7 +7,7 @@ import { newestCopies, readCopyName } from '../core/backup/copies.ts';
 import { fileNameOf } from '../core/backup/head.ts';
 import type { FarDesk } from '../link/index.ts';
 import { bytesAt, checksumStore, codeIn, findFolder, INBOX, kindAt, namesAt, proveWritable } from '../local/index.ts';
-import { headAt, MAX_COPY_BYTES, whyNot } from './backup-folder.ts';
+import { headAt, MAX_COPY_BYTES, whyNot, withStop } from './backup-folder.ts';
 import { counted } from './count-text.ts';
 import { answerTo, LEFT, QUESTIONS, type Session, Stopped, stopped, tooOften } from './person.ts';
 import { localTime } from './time-text.ts';
@@ -19,14 +19,14 @@ export async function mustBeWritable(folder: string, data: string | undefined): 
   try {
     await proveWritable(folder);
   } catch (error) {
-    throw new Stopped(`${folder}: ${whyNot(error)}. ${LEFT}`);
+    throw new Stopped(`${folder}: ${withStop(whyNot(error))} ${LEFT}`);
   }
 }
 
 /** The file itself, or the newest one in that folder. */
 export async function chosenCopy(at: string): Promise<string> {
   const { isFolder } = await kindAt(at).catch((error: unknown) => {
-    throw new Stopped(`${at}: ${codeIn(error) === 'ENOENT' ? 'there is nothing' : whyNot(error)}. ${LEFT}`);
+    throw new Stopped(`${at}: ${withStop(codeIn(error) === 'ENOENT' ? 'there is nothing' : whyNot(error))} ${LEFT}`);
   });
   return isFolder ? newestIn(at, null) : at;
 }
@@ -34,7 +34,7 @@ export async function chosenCopy(at: string): Promise<string> {
 /** `id` null: of whichever vault, as long as there is only one. One whose name says something else than its first line was renamed, and is passed over. */
 export async function newestIn(folder: string, id: string | null): Promise<string> {
   const names = await namesAt(folder).catch((error: unknown) => {
-    throw new Stopped(`${folder}: ${whyNot(error)}. ${LEFT}`);
+    throw new Stopped(`${folder}: ${withStop(whyNot(error))} ${LEFT}`);
   });
   const newest = await honestOnes(folder, names.filter((name) => id === null || readCopyName(name)?.id === id));
   const [first, ...others] = newest;
@@ -88,7 +88,7 @@ async function readCopy(file: string): Promise<Uint8Array> {
     if (size > MAX_COPY_BYTES) throw new Stopped(`${file}: ${PROBLEMS['no_backup'] ?? ''}. ${LEFT}`);
     return await bytesAt(file);
   } catch (error) {
-    throw error instanceof Stopped ? error : new Stopped(`${file}: ${whyNot(error)}. ${LEFT}`);
+    throw error instanceof Stopped ? error : new Stopped(`${file}: ${withStop(whyNot(error))} ${LEFT}`);
   }
 }
 
