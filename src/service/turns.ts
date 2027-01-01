@@ -49,12 +49,12 @@ export class Turns {
   #next() {
     for (const [index, { group }] of [...this.#groups.entries()].reverse()) if (group.hasEnded) this.#groups.splice(index, 1);
     const { unreturned } = this.#jobs;
-    if (unreturned.length >= this.#limits.runningInAll) return undefined;
-    return this.#groups.find(({ client, group }) => group.waiting.length > 0 && this.#hasPlace(client, unreturned.filter(({ facts }) => facts.client === client).length));
-  }
-
-  #hasPlace(client: string, running: number): boolean {
-    const inGroups = this.#groups.reduce((sum, { client: whose, group }) => sum + (whose === client ? group.unreturned : 0), 0);
-    return running < this.#limits.runningJobs && inGroups < this.#limits.runningInGroups;
+    const { runningJobs, runningInGroups, runningInAll } = this.#limits;
+    // As many places stay free for single jobs in all as for one client. Groups would take each place again at once.
+    if (unreturned.length >= runningInAll - (runningJobs - runningInGroups)) return undefined;
+    return this.#groups.find(({ client, group }) => {
+      const theirs = unreturned.filter(({ facts }) => facts.client === client);
+      return group.waiting.length > 0 && theirs.length < runningJobs && theirs.filter(({ isInGroup }) => isInGroup).length < runningInGroups;
+    });
   }
 }

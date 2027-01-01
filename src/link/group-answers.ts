@@ -17,7 +17,7 @@ const on: Schema<On> = {
 };
 
 const ended = { on, exit_code: orNull(integer({ min: Number.MIN_SAFE_INTEGER })), may_still_run: yesOrNo };
-const reason: Schema<SkipReason> = oneOf('cancelled', 'denied', 'outdated', 'not_recorded');
+const reason: Schema<SkipReason> = oneOf('cancelled', 'denied', 'busy', 'outdated', 'not_recorded');
 const result = choice<GroupResult>('status', {
   succeeded: object({ status: literal('succeeded'), ...ended }),
   failed: object({ status: literal('failed'), code: failureCode, ...ended }),

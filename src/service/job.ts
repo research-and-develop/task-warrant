@@ -33,6 +33,8 @@ export class Job {
   readonly id: string;
   /** Settles when the script has come back or the time for that is over. */
   readonly quiet: Promise<void>;
+  /** It keeps its place as one of a group until it is back, also when the group has ended. */
+  readonly isInGroup: boolean;
   readonly #permit: Permit;
   readonly #tools: JobTools;
   readonly #abort = new AbortController();
@@ -46,9 +48,10 @@ export class Job {
   #returned = false;
   #cancelTimer: () => void = () => {};
 
-  constructor(id: string, permit: Permit, startedAt: number, tools: JobTools) {
+  constructor(id: string, permit: Permit, startedAt: number, tools: JobTools, isInGroup: boolean) {
     const { promise, resolve } = Promise.withResolvers<void>();
     this.id = id;
+    this.isInGroup = isInGroup;
     this.quiet = promise;
     this.#becomeQuiet = resolve;
     this.#permit = permit;

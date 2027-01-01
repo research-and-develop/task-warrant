@@ -34,7 +34,7 @@ export interface OperatorSide {
   view(): OperatorView;
   /** Stops every job that runs one of these, and what waits for its turn. The same below. */
   stopScripts(names: readonly string[]): void;
-  /** Stops every job on this target. */
+  /** Stops every job on this target, which is gone. Another one of this name is closed, unless all are open. */
   stopOn(target: string): void;
   /** For what happens at the sign-in. False: it was not kept, so it must not happen. */
   record(event: JournalEvent): boolean;

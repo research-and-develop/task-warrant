@@ -162,11 +162,11 @@ One script that only reads, on up to 200 servers. Each of them is a [job](#job) 
 
 - **`on`** says which servers: `"all"`, a list of names, or `{ "all_but": […] }` when that is shorter.
 - **Lines that are the same are there once,** those of most servers first. An indented line belongs to the one above it, and both count as one. Empty lines are left out.
-- **Together they have the room of one job,** 24 KiB of output and 8 KiB of errors, the names included. It is shared evenly among the servers, and what one doesn't need goes to the others. Of each server at most 500 lines count.
+- **Together they have the room of one job,** 32 KiB, of which the output gets at most 24, the names included. It is shared evenly among the servers, and what one doesn't need goes to the others. If even one line for each is too much, some servers are missing. Of each server at most 500 lines count.
 - **Everything that one of them printed,** in its order, comes with `target` beside `group_id`, also while others still run. Where nothing has begun, the `status` there is `waiting` or `skipped`.
-- **They take turns.** The groups of one client use at most 12 of its 16 places. Whenever one is free, the next server begins.
+- **They take turns.** The groups of one client use at most 12 of its 16 places. Whenever one is free, the next server begins. Of the 32 places in all they leave 4.
 - **One that fails doesn't stop the others.**
-- **`skipped`:** nothing was done there. `reason` is `cancelled`; `denied`, when it was not allowed any more at its turn; `outdated`, when another version was trusted by then; or `not_recorded`. The last two hold for all that still wait.
+- **`skipped`:** nothing was done there. `reason` is `cancelled`; `denied`, when it was not allowed any more at its turn; `busy`, when an older version of the script was still changing something there; `outdated`, when another version was trusted by then; or `not_recorded`. The last two hold for all that still wait.
 - **A lock** ends a group like a job, and `cancel` stops what runs and skips the rest.
 - The last five groups of a client can be read. One that has not ended is never forgotten.
 

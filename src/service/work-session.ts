@@ -8,7 +8,7 @@ import { Turns } from './turns.ts';
 /** An open session with its warrants and everything done in it. A lock drops the whole object. */
 export class WorkSession {
   readonly session: OpenSession;
-  readonly warrants: readonly Warrant[];
+  #warrants: readonly Warrant[];
   readonly turns: Turns;
   readonly #limits: Limits;
   readonly #clients = new Map<string, ClientWork>();
@@ -16,9 +16,18 @@ export class WorkSession {
   constructor(session: OpenSession, warrants: readonly Warrant[], limits: Limits, jobs: JobHistory) {
     this.session = session;
     // A copy: whoever opened the session can't change it afterwards by accident.
-    this.warrants = structuredClone(warrants);
+    this.#warrants = structuredClone(warrants);
     this.#limits = limits;
     this.turns = new Turns(limits, jobs);
+  }
+
+  get warrants(): readonly Warrant[] {
+    return this.#warrants;
+  }
+
+  /** Another server can get this name. Whoever opened chosen ones did not mean that one. */
+  close(target: string): void {
+    this.#warrants = this.#warrants.map((warrant) => ({ ...warrant, allows: warrant.allows.map((one) => (one.targets === 'all' ? one : { ...one, targets: one.targets.filter((name) => name !== target) })) }));
   }
 
   of(client: string): ClientWork {

@@ -5,7 +5,7 @@ import type { ArgumentValues } from '../core/scripts/arguments.ts';
 import { type TrustedScript, versionOf } from '../core/scripts/trusted.ts';
 import type { Job } from './job.ts';
 
-/** In characters, as much as for one job. An answer has to fit into one message, when each of them takes six bytes. */
+/** In characters, together as much as for one job. Errors also get what the output leaves: when no server answers, there is nothing else. An answer has to fit into one message, when each of them takes six bytes. */
 const OUTPUT = 24 * 1024;
 const ERRORS = 8 * 1024;
 
@@ -41,11 +41,6 @@ export class Group {
 
   get waiting(): readonly string[] {
     return [...this.#servers].filter(([, one]) => one === 'waiting').map(([target]) => target);
-  }
-
-  /** Their places are still taken, also when nobody waits for them any more. */
-  get unreturned(): number {
-    return this.jobs.filter(({ returned }) => !returned).length;
   }
 
   get hasEnded(): boolean {
@@ -102,7 +97,8 @@ export class Group {
       else others.targets.push(target);
     }
     const printed = (what: 'output' | 'errors') => new Map([...this.#servers].map(([target, one]) => [target, (typeof one === 'string' ? null : one.end)?.[what] ?? '']));
-    const [output, errors] = [together(printed('output'), OUTPUT), together(printed('errors'), ERRORS)];
+    const output = together(printed('output'), OUTPUT);
+    const errors = together(printed('errors'), OUTPUT + ERRORS - output.used);
     return {
       results: [...same.values()].map(({ result, targets }): GroupResult => ({ on: onOf(targets, all), ...result })),
       output: output.said,

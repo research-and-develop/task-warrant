@@ -140,14 +140,16 @@ export class ServiceClient implements ClientSide {
     const scripts = this.#tools.scripts();
     if (scripts.some(({ header, checksum }) => header.name === script && checksum !== plan.checksum)) return 'outdated';
     const decision = this.#decide({ script, target, arguments: args }, scripts);
-    if (decision.allowed) return this.#begin(work, plan, decision.permit);
-    this.#refuseDecision('run', decision);
-    return 'denied';
+    if (!decision.allowed) {
+      this.#refuseDecision('run', decision);
+      return 'denied';
+    }
+    return this.#isChanging(decision.permit) ? this.#refuseAbout('busy', { script, target }, 'busy') : this.#begin(work, plan, decision.permit);
   }
 
   /** Only what is written down begins. */
   #begin(work: ClientWork, plan: Plan, permit: Permit): Job | 'not_recorded' | 'cancelled' {
-    const job = new Job(this.#tools.runtime.newId(), permit, permit.decidedAt, this.#tools);
+    const job = new Job(this.#tools.runtime.newId(), permit, permit.decidedAt, this.#tools, 'targets' in plan.request);
     const { warrantId, environment } = permit;
     const recorded = this.#tools.recorder.tryRecord({ type: 'job-started', plan: plan.id, environment, warrantId, ...job.facts });
     if (recorded === 'full') return this.#refuse('run', 'log-full', 'not_recorded');
@@ -184,10 +186,16 @@ export class ServiceClient implements ClientSide {
   }
 
   /** Over all sessions: a script that ignores being stopped keeps its place. One that changes something never runs twice at once on a target. */
-  #isBusy({ script: { header }, target }: Permit): boolean {
+  #isBusy(permit: Permit): boolean {
+    const { script: { header }, target } = permit;
     const { sessions: { jobs: { unreturned } }, limits } = this.#tools;
     if (unreturned.length >= limits.runningInAll || unreturned.filter(({ facts }) => facts.client === this.#client).length >= limits.runningJobs) return true;
-    return unreturned.some(({ facts, mayChange }) => facts.script === header.name && facts.target === target && (mayChange || header.changes !== null));
+    return header.changes === null ? this.#isChanging(permit) : unreturned.some(({ facts }) => facts.script === header.name && facts.target === target);
+  }
+
+  /** A version of it that changes something is still at work there. */
+  #isChanging({ script, target }: Permit): boolean {
+    return this.#tools.sessions.jobs.unreturned.some(({ facts, mayChange }) => mayChange && facts.script === script.header.name && facts.target === target);
   }
 
   #grants(): readonly Grant[] {

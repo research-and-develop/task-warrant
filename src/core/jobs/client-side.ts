@@ -60,8 +60,8 @@ export type JobView = JobState & About & { readonly job_id: string };
 /** Nothing was done there. `waiting`: it begins when it is its turn. */
 export type NotBegun = About & ({ readonly status: 'waiting' } | { readonly status: 'skipped'; readonly reason: SkipReason });
 
-/** `denied`: not allowed any more when it was its turn. `outdated`: another version was trusted by then. */
-export type SkipReason = 'cancelled' | 'denied' | 'outdated' | 'not_recorded';
+/** `denied`: not allowed any more when it was its turn. `busy`: an older version of this script was changing something there. `outdated`: another version was trusted by then. */
+export type SkipReason = 'cancelled' | 'denied' | 'busy' | 'outdated' | 'not_recorded';
 
 /** One script on several servers. */
 export type GroupView = { readonly group_id: string; readonly script: string; readonly version: string; readonly servers: number } & (

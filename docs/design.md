@@ -300,7 +300,7 @@ chosen while building and can be changed cheaply.
 | One call for several servers only for a script that reads (2027-01-01) | A mistake in one that changes something hits one server |
 | An answer about several servers has each line once, with the servers that printed it (2027-01-01) | Measured with 100 made-up servers: no two printed the same as a whole, so putting equal outputs together saved nothing. Line by line it is a quarter. Claude Code and Codex answered 10 of 10 questions about it correctly, twice |
 | The five tools take several servers too, and there is no sixth (2027-01-01) | An agent has nothing more to learn |
-| The groups of an agent use 12 of its 16 places (2027-01-01) | It can do something else while a hundred servers take their turns |
+| The groups of an agent use 12 of its 16 places, and leave 4 of all 32 free (2027-01-01) | It can do something else while a hundred servers take their turns, and so can the others |
 | `sudo` without a password, for a user that only TaskWarrant uses (2026-12-31) | A password would lie in the same vault as the key, and every script would see it |
 | `untrust` stops the script where it runs (2026-12-31) | Whoever takes trust away doesn't want it to go on |
 | A script that changes something runs once at a time on a target; one that reads as often as there is room (2026-12-31) | Two that pack the same files at once could destroy them. Reading many servers at once is what agents do most |

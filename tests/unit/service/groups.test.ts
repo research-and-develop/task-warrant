@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import type { ClientSide, GroupView } from '../../../src/core/jobs/client-side.ts';
 import { trusted } from '../core/scripts/trusted.ts';
-import { setUp as plainSetUp, settle, warrant } from './fakes.ts';
+import { planned, setUp as plainSetUp, settle, warrant } from './fakes.ts';
 
 const NAMES = Array.from({ length: 8 }, (_, index) => `web-${index + 1}`);
 const LIMITS = { runningJobs: 4, runningInGroups: 3, runningInAll: 5, storedJobs: 4, storedGroups: 2 };
@@ -103,7 +103,7 @@ describe('one script on several servers', () => {
   it('two agents share the places, and the one that has none left goes on when the other is done', async () => {
     const { client, other, target } = setUp();
     const [mine, theirs] = [begun(client), begun(other)];
-    assert.deepEqual([numbers(seen(client, mine)), numbers(seen(other, theirs))], [[0, 3, 4], [0, 2, 5]]);
+    assert.deepEqual([numbers(seen(client, mine)), numbers(seen(other, theirs))], [[0, 3, 4], [0, 1, 6]]);
     assert.deepEqual(other.status(mine), { status: 'not_found' });
     client.cancel(mine);
     for (const call of target.calls.slice(0, 3)) call.end();
@@ -225,6 +225,40 @@ describe('something comes in between', () => {
     assert.deepEqual([view.status === 'ended' && view.results.at(-1), target.calls.map((call) => call.target)], [{ on: ['web-4', 'web-6'], status: 'skipped', reason: 'denied' }, ['web-1', 'web-2', 'web-3', 'web-5', 'web-7']]);
   });
 
+  it('an older version of the script is still changing something there', async () => {
+    const { client, other, target, shelf } = setUp();
+    shelf.scripts = [trusted('disk-report', { changes: 'moves files' })];
+    other.run(planned(other, { script: 'disk-report', target: 'web-1', arguments: {} }));
+    shelf.scripts = [trusted('disk-report', {}, 'c')];
+    const plan = client.plan({ script: 'disk-report', targets: ['web-1', 'web-2'], arguments: {} });
+    const group = { group_id: plan.status === 'planned' ? plan.plan_id : assert.fail() };
+    client.run({ plan_id: group.group_id });
+    target.last.end();
+    await settle();
+    const view = seen(client, group);
+    assert.deepEqual(view.status === 'ended' && view.results, [{ on: ['web-1'], status: 'skipped', reason: 'busy' }, { on: ['web-2'], status: 'succeeded', exit_code: 0, may_still_run: false }]);
+  });
+
+  it('a server that was removed stays closed when another one gets its name, unless all are open', () => {
+    const { client, operator } = setUp();
+    operator.stopOn('web-1');
+    assert.deepEqual(client.plan(asking(['web-1', 'web-2'])), { status: 'denied', targets: ['web-1'] });
+    operator.open('never', [{ ...warrant(), allows: [{ scripts: 'all', mayChange: true, targets: 'all' }] }], 'code');
+    operator.stopOn('web-1');
+    assert.equal(client.plan(asking(['web-1', 'web-2'])).status, 'planned');
+  });
+
+  it('nobody answers: all of them are named, with the whole error', async () => {
+    const { client, target, shelf, operator } = setUp({ limits: { runningJobs: 200, runningInGroups: 200, runningInAll: 200, storedJobs: 200 } });
+    shelf.places = Array.from({ length: 200 }, (_, at) => ({ name: `customer-web-${at}`, hasLogin: true, secrets: 'all' }));
+    operator.open('never', [{ ...warrant(), allows: [{ scripts: 'all', mayChange: true, targets: 'all' }] }], 'code');
+    const group = begun(client);
+    for (const call of target.calls) call.end({ exitCode: 255, output: '', errors: `ssh: connect to host ${call.target} port 22: Connection timed out\n` });
+    await settle();
+    const view = seen(client, group);
+    assert.deepEqual(view.status === 'ended' && [view.errors.length, view.shortened], [200, false]);
+  });
+
   it('the log takes no more: nothing begins that is not in it', async () => {
     let kept = 2;
     const { client, target } = setUp({ record: (entry) => (entry.type === 'job-started' && kept-- <= 0 ? 'full' : 'kept') });
@@ -243,7 +277,8 @@ describe('something comes in between', () => {
     const view = seen(client, group);
     assert.deepEqual(view.status === 'ended' && view.results[0], { on: ['web-1', 'web-2', 'web-3'], status: 'cancelled', exit_code: null, may_still_run: true });
     const next = begun(client);
-    assert.deepEqual(numbers(seen(client, next)), [0, 1, 6], 'of four places three are still taken');
+    assert.deepEqual(numbers(seen(client, next)), [0, 0, 7], 'the three places for groups are still taken');
+    assert.equal(client.run(planned(client, { script: 'pack-notes', target: 'web-1', arguments: {} })).status, 'running', 'and one is free for something else');
     for (const call of target.calls.slice(0, 3)) call.end();
     await settle();
     assert.deepEqual(numbers(seen(client, next)), [0, 3, 4]);

@@ -146,7 +146,7 @@ exactly that when Enter is pressed.
 - **Less than that,** for this unlock only. The next one without them opens everything again:
   - `--read-only`: only scripts that say that they change nothing. One whose new version begins to change something is closed from then on.
   - `--only disk-report,hello-world`: only these. Exit code 1 when one of them isn't trusted.
-  - `--on web-01,'db-*'`: only these servers, where `*` stands for any characters. The offer names every one of them, and says how many stay closed. **One that is added later stays closed too.** Exit code 1 when a name or a
+  - `--on web-01,'db-*'`: only these servers, where `*` stands for any characters. The offer names every one of them, and says how many stay closed. **One that is added later stays closed too,** also under the name of one that was removed. Exit code 1 when a name or a
     pattern fits no server. Put a pattern in quotes, or the shell may take it for files.
 - **Trusted scripts that can't be read** stay closed, and the offer says so.
 - **How long:** `30m`, `8h`, `90d`, at most ten years, or `never`. Eight hours if left out.

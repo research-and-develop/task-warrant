@@ -103,6 +103,7 @@ export class Sessions {
 
   stopOn(target: string): void {
     this.#open?.turns.skip((_script, on) => on === target);
+    this.#open?.close(target);
     for (const job of this.jobs.unreturned) if (job.facts.target === target) job.stop();
   }
 

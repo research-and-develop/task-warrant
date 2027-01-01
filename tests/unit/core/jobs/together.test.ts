@@ -30,8 +30,8 @@ describe('what many servers printed', () => {
   });
 
   it('says nothing about those that said nothing', () => {
-    assert.deepEqual(of({ a: '', b: '\n  \n' }), { said: [], shortened: false });
-    assert.deepEqual(of({}), { said: [], shortened: false });
+    assert.deepEqual(of({ a: '', b: '\n  \n' }), { said: [], shortened: false, used: 0 });
+    assert.deepEqual(of({}), { said: [], shortened: false, used: 0 });
   });
 
   it('loses nothing and gives nothing to another server', () => {
@@ -68,6 +68,22 @@ describe('when it is too long', () => {
     assert.ok(said.every(({ text }) => text.isWellFormed()));
     assert.match(said.map(({ text }) => text).join('|'), /short\|\u{1f600}+…|\u{1f600}+…\|short/u);
     assert.equal(shortened, true);
+  });
+
+  it('lets some be heard when there is not enough for all, rather than nobody', () => {
+    const silent = (count: number) => many(count, (index) => `ssh: connect to host web-${String(index).padStart(3, '0')}.example.internal port 22: Connection timed out`);
+    for (const count of [100, 120, 150, 200]) {
+      const { said, shortened, used } = of(silent(count), 8 * 1024);
+      assert.ok(said.length >= 50 && said.every(({ text }) => /timed out$|…$/.test(text)) && used > 7 * 1024, `${count}: ${said.length}, ${used}`);
+      assert.equal(shortened, true);
+    }
+    assert.ok(of(silent(200), 32 * 1024).said.every(({ text }) => text.endsWith('timed out')));
+    assert.equal(of(silent(200), 32 * 1024).said.length, 200);
+  });
+
+  it('is not too long with exactly as many lines as are compared', () => {
+    for (const end of ['', '\n', '\r\n\n']) assert.equal(of({ a: `${Array(500).fill('x').join('\n')}${end}` }).shortened, false);
+    assert.equal(of({ a: Array(501).fill('x').join('\n') }).shortened, true);
   });
 
   it('uses the room that it has, and never more, the names included', () => {

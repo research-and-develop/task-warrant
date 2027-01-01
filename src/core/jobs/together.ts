@@ -16,6 +16,8 @@ export interface Together {
   readonly said: readonly Said[];
   /** Something is missing here. */
   readonly shortened: boolean;
+  /** Of the room, as it is counted here. */
+  readonly used: number;
 }
 
 /** Of each server. Millions of very short lines would hold up everything else, a lock too. */
@@ -23,8 +25,8 @@ const MOST_LINES = 500;
 /** The words around each block, and around each name. */
 const FRAME = 24;
 const NAME_FRAME = 3;
-/** A piece of a line that is shorter says nothing. */
-const SHORTEST_PIECE = 40;
+/** The beginning of a line has to be this long to say something. */
+const SHORTEST_PIECE = 80;
 const CUT = '…';
 
 /** The same pieces of text of the same servers. */
@@ -47,16 +49,19 @@ export function together(texts: ReadonlyMap<string, string>, room: number): Toge
   const all = [...texts.keys()];
   const cut = [...texts.values()].map(piecesOf);
   const blocks = blocksOf(cut.map(({ pieces }) => pieces), all);
-  const isAllShown = share(blocks, all.length, room);
+  const { left, isAllShown } = share(blocks, all.length, room);
   return {
     said: blocks.filter(({ shown }) => shown.length > 0).map(({ on, shown }) => ({ on, text: shown.join('\n') })),
     shortened: !isAllShown || cut.some(({ isCut }) => isCut),
+    used: room - left,
   };
 }
 
 /** An indented line belongs to the one above it, such as the advice to a problem. Empty lines mean nothing once the rest is sorted. */
 function piecesOf(text: string): { readonly pieces: readonly string[]; readonly isCut: boolean } {
-  const lines = text.split(/\r?\n/, MOST_LINES + 1);
+  let end = text.length;
+  while (text[end - 1] === '\n') end -= text[end - 2] === '\r' ? 2 : 1;
+  const lines = text.slice(0, end).split(/\r?\n/, MOST_LINES + 1);
   const pieces: string[] = [];
   for (const line of lines.slice(0, MOST_LINES)) {
     if (line.trim() === '') continue;
@@ -95,9 +100,9 @@ function blocksOf(found: readonly (readonly string[])[], all: readonly string[])
 
 /**
  * Every server gets the same, and those that said something together pay for it together. What is left goes to
- * those that have more to say. So one that prints a lot takes nothing from the others. True: all of it is shown.
+ * those that have more to say. So one that prints a lot takes nothing from the others.
  */
-function share(blocks: readonly Block[], servers: number, room: number): boolean {
+function share(blocks: readonly Block[], servers: number, room: number): { readonly left: number; readonly isAllShown: boolean } {
   let left = room;
   let spent = Infinity;
   let waiting = blocks;
@@ -105,15 +110,32 @@ function share(blocks: readonly Block[], servers: number, room: number): boolean
     const talking = new Set(waiting.flatMap(({ who }) => who));
     const purse = Array.from({ length: servers }, (_, index) => (talking.has(index) ? left / talking.size : 0));
     if (spent === 0) {
-      // No whole piece fits any more. A server that said nothing yet still gets the beginning of one.
-      for (const block of waiting) if (block.shown.length === 0) showBeginning(block, purse);
-      return false;
+      // No whole piece fits into a share any more. Who said nothing yet gets the beginning of one, if that says something.
+      for (const block of waiting) if (block.shown.length === 0) left -= showBeginning(block, purse);
+      return { left: left - fill(waiting, left), isAllShown: false };
     }
     spent = waiting.reduce((sum, block) => sum + showMore(block, purse), 0);
     left -= spent;
     waiting = waiting.filter(({ pieces, shown }) => shown.length < pieces.length);
   }
-  return true;
+  return { left, isAllShown: true };
+}
+
+/** The rest of the room, a piece for each in turn and the cheapest first: to hear some of them is better than none. */
+function fill(blocks: readonly Block[], room: number): number {
+  let left = room;
+  let fitting = blocks;
+  while (fitting.length > 0) {
+    const next = fitting.map((block) => ({ block, piece: block.pieces[block.shown.length] })).flatMap(({ block, piece }) => (piece === undefined ? [] : [{ block, piece, price: piece.length + 1 + frameOf(block) }])).sort((one, other) => one.price - other.price);
+    const shown = next.filter(({ block, piece, price }) => {
+      if (price > left) return false;
+      block.shown.push(piece);
+      left -= price;
+      return true;
+    });
+    fitting = shown.map(({ block }) => block);
+  }
+  return room - left;
 }
 
 function showMore(block: Block, purse: number[]): number {
@@ -128,14 +150,16 @@ function showMore(block: Block, purse: number[]): number {
   return spent;
 }
 
-function showBeginning(block: Block, purse: number[]): void {
+function showBeginning(block: Block, purse: number[]): number {
   const [piece = ''] = block.pieces;
   const fits = Math.floor(inPurses(block, purse)) - frameOf(block) - CUT.length - 1;
-  if (fits < SHORTEST_PIECE) return;
+  if (fits < SHORTEST_PIECE) return 0;
   // Not in the middle of a character.
   const beginning = piece.slice(0, fits).replace(/[\ud800-\udbff]$/, '');
-  pay(block, purse, frameOf(block) + fits + CUT.length + 1);
+  const price = frameOf(block) + fits + CUT.length + 1;
+  pay(block, purse, price);
   block.shown.push(`${beginning}${CUT}`);
+  return price;
 }
 
 /** Only for its first piece. */
