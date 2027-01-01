@@ -174,7 +174,7 @@ describe('a service that comes and goes', () => {
     const caller = await call(folder);
     await caller.ask('hi');
     await listener.close();
-    await until(() => caller.events.closed > 0);
+    await until(() => caller.events.closed > 0 && visitors[0]?.closed === true);
     assert.deepEqual([caller.events.closed, visitors[0]?.closed], [1, true]);
     assert.deepEqual((await call(folder)).result, { ok: false, reason: 'not_running' });
   });
