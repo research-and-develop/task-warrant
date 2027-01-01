@@ -78,7 +78,7 @@ changed. While the service is at work it ends them too, and `twarrant status` sa
 | `twarrant second-factor off` | from then on the password is enough, and `twarrant status` says so. No passkeys, no codes |
 
 - **Password:** 15 to 256 characters, no other rule. Different ways to type the same
-  character are the same. **Nobody can recover it, and without it the [secrets of the servers](#secrets) are lost too.** Keep the originals elsewhere.
+  character are the same. **Nobody can recover it, and without it the [secrets of the servers](#secrets) are lost too,** unless there is a [backup](#backup).
 - **Code:** of an app that knows RFC 6238 with SHA-1, 6 digits and 30 seconds. The code before
   and the one after count too. Each works once, and then none before it.
 - **Recovery code:** works once instead of a code, never instead of the password. Small
@@ -154,6 +154,7 @@ exactly that when Enter is pressed.
   [notices](notices.md) came since. An unlock that was somebody else's is seen there.
 - **An open session is replaced,** and its jobs are stopped, also those that wait for their turn. How many is said before.
 - **It says what is missing:** secrets that a script wants and that no server has, with the command for each.
+- **It warns, and closes nothing for it:** of secrets that end within 14 days or have ended, each with its servers; of secrets without an [end](#secrets); and when there are servers and no [backup](#backup).
 
 ## Servers
 
@@ -161,7 +162,7 @@ A server is a place where scripts can work. TaskWarrant keeps its address, a log
 
 | Command | Does |
 | --- | --- |
-| `twarrant servers` | lists them, with the names of their secrets. No sign-in, but exit code 1 while locked. `--json` prints one object per line: `name`, `login` (null, or `user`, `address`, `port`, `identity`, `is_old`) and `secrets`, their names |
+| `twarrant servers` | lists them, with the names of their secrets. No sign-in, but exit code 1 while locked. `--json` prints one object per line: `name`, `login` (null, or `user`, `address`, `port`, `identity`, `is_old`), `secrets`, their names, and `ends`, for each name a day, `never`, or null when nobody said it |
 | `twarrant servers add <name> [<user>@<address>[:<port>]] [--new-user]` | adds one. Without an address it is only a name, for scripts that work on this computer or with a service on the internet |
 | `twarrant servers change <name> [<user>@<address>[:<port>]]` | another address or user, or a new identity after the server was installed again. Its key and its secrets stay |
 | `twarrant servers check <name>` | tries the login |
@@ -181,16 +182,44 @@ different users.
   warning. It is marked `OLD ENCRYPTION`, and the first `check` after that has changed ends the exception by itself.
 - **Exit code 1** when the login was not proved. The server is kept all the same, and `check` tries it again.
 - **It counts at once** when a session is open. None of these locks.
-- **If the file with the servers is damaged or gone,** nothing opens, and `unlock` says so. `servers add` asks before it begins a new one.
+- **If the file with the servers is damaged or gone,** nothing opens, and `unlock` says so. [`restore`](#backup) brings it back, and `servers add` asks before it begins a new one. One that a later version wrote is not damaged: it is refused, and nothing replaces it.
 
 ### Secrets
 
 | Command | Does |
 | --- | --- |
-| `twarrant secrets set <NAME> <server>...` | asks for the value, hidden, and keeps it for all these servers |
+| `twarrant secrets set <NAME> <server>...` | asks for the value, hidden, and until when it works, and keeps both for all these servers |
+| `twarrant secrets ends <NAME> <end> <server>...` | another end for the value that is there |
 | `twarrant secrets remove <NAME> <server>...` | forgets it on all of them |
 
 - **The name** is what a script writes in its [`secret` line](scripts.md#the-first-lines). A script gets the value of the server it runs on.
 - **The value** is one line of 8 to 4,096 characters. A shorter one can't be hidden reliably in what a script prints. Of several pasted lines nothing is taken.
 - **It is never shown again,** by no command, in no log and in no error. A server can have 20, and all of them together 4 MiB.
+- **The end** is the last day on which it works: a day such as `2027-06-30`, `90d` for so many days from now, or `never`, which has to be said. It goes by the day of this computer. **After it the
+  secret is still given to scripts:** the date is a note, and only warns. An unlock begins 14 days before. In a session that stays open there is a [notice](notices.md) 14 days before, 3 days before and on the day.
 - **All or none:** when one of the servers doesn't exist, nothing changes, and the exit code is 1.
+
+### Backup
+
+Off until it is switched on. Then every change of the servers and their secrets also goes, encrypted, to a folder of the operator: of a cloud, on another computer, on a stick. TaskWarrant itself sends nothing anywhere.
+What the file looks like: [backup](backup.md).
+
+| Command | Does |
+| --- | --- |
+| `twarrant backup on <folder> [--new-key]` | switches it on, shows the recovery key, and wants it back from where it is kept now. When it is on already, only the folder changes, unless `--new-key` is there |
+| `twarrant backup` | the folder and the newest copy, while unlocked. Writes it if it is missing. Exit code 1 when that fails, or while locked |
+| `twarrant backup check [file]` | asks for the recovery key and says what is in the newest copy, or in that one, compared with now. Changes nothing |
+| `twarrant backup off` | ends it. The copies stay |
+| `twarrant restore <file or folder>` | replaces everything by what is in the copy, or in the newest one of that folder |
+
+- **The recovery key** opens a copy without this computer, the password and the second factor. It is shown once, by no command again, and stands in no log. The backup begins only when the key was given back.
+  **Whoever has it and a copy has everything,** so the two belong in different places. Without it a copy is worthless.
+- **Ten copies stay:** the five newest, and the last one of each of five earlier days. Only files with our exact form of name, of the same vault and with a lower number are removed, and only after the new one was written and read back.
+  A secret that was taken away stays in older copies until they go.
+- **A folder that can't be reached takes nothing back.** The change counts, stderr says that there is no backup of it, and the exit code stays. The next unlock tries again. Copying is the last thing that a command does: when the folder
+  hangs, everything else is done already, and it says so after three seconds.
+- **Before anything is restored,** it says when and where the copy was made, which servers come back, what would change on those that are here, and what would be **lost**, all by name only. If anything here would change or go, `yes` has to be typed.
+- **A restore locks first,** so no job goes on with what was before. Then everything is replaced at once. Trusted scripts, agents, the sign-in and the audit log stay as they are here.
+- **Without a backup here,** it goes on in the folder of the restored copy, with the same key.
+- **After a lost password, or a lost phone with all recovery codes:** stop `twarrantd`, rename its folder, start it, `twarrant setup`, `twarrant restore <folder>`. Then trust the scripts and add the agents again.
+

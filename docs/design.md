@@ -47,7 +47,7 @@ and a new folder under `src/` fails until it has an entry there.
 | `src/mcp/protocol` | `src/kit`, `src/wire` | none | An MCP server for any tools. Knows nothing about TaskWarrant, so another project can take it together with these two |
 | `src/mcp` | `src/core`, `src/kit`, `src/mcp/protocol` | none | The agent's side: five tools over the calls of one client. It belongs to the untrusted side, so it can't see the service, the broker or the operator's end of the link |
 | `src/link` | `src/core`, `src/kit`, `src/wire` | none | What agents, the operator's commands and the service [say to each other](#between-the-agents-and-the-service), and both ends of it. Never sees a socket |
-| `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys and the pipe. The only way to a socket but the page, and only on this machine |
+| `src/local` | nothing | those for files, sockets, TLS, SQLite and randomness | The data folder, the keys, the pipe, and for commands only the folder of the [backup](#backup). The only way to a socket but the page, and only on this machine |
 | `src/cli` | all but `src/service`, `src/broker`, `src/daemon` | `node:crypto`, `node:fs`, `node:path`, `node:util` | `twarrant`: reads its own package file, prints, and connects an MCP client with the service or a demo of its own |
 | `src/daemon` | `src/core`, `src/link`, `src/local`, `src/service`, `src/audit`, `src/sign-in`, `src/scripts`, `src/page`, `src/kit`, `src/vault`, `src/ssh`, `src/environment`, `src/broker`, `src/runner`, `src/cli` | `node:crypto` | `twarrantd`: connects everybody who comes with the service, and says who gets which side |
 | `tests/integration` | `tests/lib` | what it needs to start a process | Tests any executable from the outside, so it must never see our code |
@@ -297,6 +297,10 @@ chosen while building and can be changed cheaply.
 | A key of our own for each server, and the script never has it (2026-12-31) | It opens one server and can be taken away alone. A script can use it only while it runs |
 | A secret belongs to a server and has at least 8 characters (2026-12-31) | A shorter one can't be hidden reliably in the output |
 | An unlock opens all servers, and a new one counts at once (2026-12-31) | Adding one takes the same sign-in. With `--on` it opens only those that it shows (2027-01-01) |
+| The service never touches the folder of the [backup](#backup); the command carries the copy there (2027-01-01) | Measured: four hanging calls to a dead network folder made a sign-in take 21 seconds instead of a quarter of one |
+| The [backup](#backup) has a recovery key of its own, not the password (owner, 2027-01-01) | It lies in a cloud, where a password could be guessed without end. And it has to help after the password is lost |
+| Ten copies: the five newest, and the last one of each of five earlier days (owner, 2027-01-01) | The last ten would all be from one evening with many changes |
+| A secret whose end has passed is still given (owner, 2027-01-01) | The date is a note, and a wrong one must not stop a server |
 | One call for several servers only for a script that reads (2027-01-01) | A mistake in one that changes something hits one server |
 | An answer about several servers has each line once, with the servers that printed it (2027-01-01) | Measured with 100 made-up servers: no two printed the same as a whole, so putting equal outputs together saved nothing. Line by line it is a quarter. Claude Code and Codex answered 10 of 10 questions about it correctly, twice |
 | The five tools take several servers too, and there is no sixth (2027-01-01) | An agent has nothing more to learn |
@@ -475,9 +479,9 @@ where the agents run**, no sync, no server. The operator puts the secrets in, th
 agents on this machine use them through warrants and never see them. For many
 users this is all they ever need, so nothing in it may depend on sharing.
 
-- **Backup is optional** and off until switched on. A backup is encrypted, and its
+- **[Backup](#backup) is optional** and off until switched on. A backup is encrypted, and its
   key is never kept beside it. Restoring an old one brings back old secrets, so
-  the operator is shown what is older than before.
+  the operator is shown what would change or go.
 - **Sharing is optional too:** [shared vaults](#shared-vaults) are a later adapter
   behind the same port.
 - **The hard part is the shared machine.** Programs under one account are not
@@ -518,6 +522,19 @@ What a user sees is in the [contract](../contracts/v1/service.md#servers). Built
 - **`servers add` looks before the sign-in,** with `ssh-keyscan`, and compares with the `known_hosts` of the operator. It gives nothing away and can take its time.
 - **With `sudo`, `timeout` stands behind it** in the guide. In front it worked as well where it was tried (Debian 13), but there it has to end a program of another user.
 - **A stop here doesn't reach the server** when the command there prints nothing. So a job that was stopped says `may_still_run` when its script logs in.
+
+### Backup
+
+What a user sees is in the [contract](../contracts/v1/service.md#backup), and the file in [its own](../contracts/v1/backup.md). Built on 2027-01-01. Behind it:
+
+- **The service lays a copy ready, and the command carries it.** After a change the service writes the encrypted copy into `outbox` in its own folder, under the checksum of the vault that it belongs to.
+  The command puts it into the operator's folder as the very last thing. A folder in a cloud or on a network can hang for 20 seconds, and the calls of Node for files share four threads with the password check.
+- **The next unlock makes up for what is missing:** a copy that isn't ready is made again, with the same number, and one that isn't in the folder is carried there.
+- **The folder, the recovery key and the number are in the vault.** In a readable file another program could send the copies elsewhere unseen. The key has to be there, because every change is encrypted with it; the copy itself has neither.
+- **Numbers decide which copy is the newest, never times.** A clock can be wrong. A restore begins a new name for its copies, so two computers that came from the same backup never remove each other's.
+- **Only files of our exact form of name are removed,** of the same vault, with a lower number, and after the new one was read back. It is the only place where we delete outside of our folder.
+- **A restore goes through `inbox`.** The command puts the file there, the service decrypts it, says what is different, and keeps it in memory until the answer. So the file can't be exchanged after it was shown.
+- **The vault stays in its first version** until something needs the second: an end or a backup. Until then an older TaskWarrant can read it.
 
 ## Shared vaults
 

@@ -7,7 +7,7 @@ trusted service checks every call and keeps the credentials. TypeScript 7, Node
 
 **Now:** `twarrantd` decides, runs trusted scripts for agents on servers from an encrypted vault, and keeps sessions. It
 starts locked. Agents reach it with `twarrant mcp --client <name>`, which serves an MCP
-client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`, `servers`, `secrets`, `scripts`, `trust`, `untrust`, `try`,
+client five tools; the operator has `twarrant setup`, `unlock`, `lock`, `status`, `notices`, `audit`, `servers`, `secrets`, `backup`, `restore`, `scripts`, `trust`, `untrust`, `try`,
 `clients`, `password` and `second-factor`, and signs in there or on a page at `localhost`. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
 
 This file holds only what every task needs. The detail is in `docs/`.
@@ -65,7 +65,7 @@ src/environment/ the one place that connects broker and service
 src/demo/       two servers that are only names, and made-up scripts
 src/mcp/        the agent's side: the five tools; protocol/ is an MCP server for any tools
 src/link/       what agents, the operator's commands and the service say to each other; both ends, no socket
-src/local/      the data folder, the keys and the encrypted pipe: the only way to a socket but the page
+src/local/      the data folder, the keys and the encrypted pipe: the only way to a socket but the page. other-folder.ts is for the backup, and only for commands
 src/cli/        the `twarrant` executable: index.ts (entry), main.ts, io.ts, stdio.ts, commands/
 src/daemon/     the `twarrantd` executable: connects everybody who comes with the service
 tests/          guards/ (repo rules), unit/, integration/ (the compiled CLI from outside), lib/, fixtures/v1/

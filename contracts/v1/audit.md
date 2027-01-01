@@ -87,5 +87,7 @@ Times are UTC, as `2026-12-29T09:00:00.000Z`. Every field is always there. New v
 | `entries_lost` | `count` |
 | `sign_in_changed` | `what`: `set_up`, `password`, `second_factor_new`, `second_factor_off`, `passkey_added`, `passkey_removed`, `app_removed`, or `not_saved` when the change before it was not kept after all |
 | `scripts_changed` | `what`: `trusted`, `untrusted`, or `not_saved` when the change before it was not kept after all; `scripts`, a list of `name` and `checksum` |
-| `servers_changed` | `what`: `added`, `changed`, `removed`, `secret_set`, `secret_removed`, or `not_saved` when the change before it was not kept after all; `servers`, a list of names; `secret`, its name, or null when it is about the server itself |
+| `servers_changed` | `what`: `added`, `changed`, `removed`, `secret_set`, `secret_end`, `secret_removed`, or `not_saved` when the change before it was not kept after all; `servers`, a list of names; `secret`, its name, or null when it is about the server itself |
+| `backup_changed` | `what`: `on`, `off`, `restored`, or `not_saved` when the change before it was not kept after all |
+| `secret_ending` | `secret`, `servers`, a list of names, `ends`, a day, and `days`, how many were left then. 0 is the last day, and below it has ended. Only in a session that stays open |
 | `sign_in_failed` | `reason`: `wrong_password`, or `wrong_code` or `wrong_passkey`, each with the right password; `count`, `first`. `at` is the last one |

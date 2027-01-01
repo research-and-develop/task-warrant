@@ -39,6 +39,8 @@ fields may come.
 | `sign_in_changed` | yes | `what`, as in the log |
 | `scripts_changed` | yes | `what`, as in the log; `scripts`, their names |
 | `servers_changed` | yes | `what`, `servers` and `secret`, as in the log |
+| `backup_changed` | yes | `what`, as in the log |
+| `secret_ending` | yes | `secret`, `servers`, `ends` and `days`, as in the log |
 | `sign_in_failed` | with the right password | `reason`, `count`, `first` |
 | `service_killed` | yes | nothing. `at` is when it started again |
 | `entries_lost` | yes | `count`, `first` |

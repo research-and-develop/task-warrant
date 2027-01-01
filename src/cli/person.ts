@@ -17,7 +17,7 @@ const OVER = `the sign-in is over: somebody locked or signed in meanwhile, or it
 const NO_TERMINAL =
   'this asks for a password, so it needs a terminal, for its input and its output. Over SSH: ssh -t. In an old Git Bash: put "winpty" in front, and ".cmd" after twarrant';
 const DAMAGED =
-  'the sign-in is damaged. To begin again, stop twarrantd, delete the file "sign-in" in its folder, start it and run "twarrant setup"';
+  'the sign-in is damaged. To begin again, stop twarrantd, delete the file "sign-in" in its folder, start it and run "twarrant setup". Your servers and secrets come back only from a backup: twarrant restore <folder>';
 
 export const NO_PAGE = `the service has no page. Where twarrantd was started, it says why. ${LEFT}`;
 

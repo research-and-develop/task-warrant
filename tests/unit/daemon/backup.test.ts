@@ -12,7 +12,7 @@ import { atWorkWith, PASSWORD } from './sign-in.support.ts';
 import { twarrant } from './support.ts';
 
 const SECRET = 'geheim-geheim';
-const KEY = /^ {2}((?:[A-Z2-7]{4}-){6}[A-Z2-7]{4})\n {2}((?:[A-Z2-7]{4}-){6}[A-Z2-7]{4})$/m;
+const KEY = /^ {2}((?:[A-Z2-7]{4}-){13}[A-Z2-7]{4})$/m;
 const VALUE = [/^DB_PASSWORD for /, SECRET] as const;
 const UNTIL = /^Until when does it work\?/;
 const today = dayOf(Date.now());
@@ -26,7 +26,7 @@ async function setUp(t: TestContext) {
   const sets = (until: string, ...servers: string[]) => operator.runs(['secrets', 'set', 'DB_PASSWORD', ...servers], [...operator.signIn(), VALUE, [UNTIL, until]]);
   let key = '';
   const switchesOn = async (...more: string[]) => {
-    const done = await operator.runs(['backup', 'on', place, ...more], [...operator.signIn(), [/^Paste it here/, 'nothing'], [/^Paste it here/, (seen) => { const [, one, two] = KEY.exec(seen) ?? assert.fail(seen); key = `${one}-${two}`; return key; }]]);
+    const done = await operator.runs(['backup', 'on', place, ...more], [...operator.signIn(), [/^Paste it here/, 'nothing'], [/^Paste it here/, (seen) => { key = KEY.exec(seen)?.[1] ?? assert.fail(seen); return key; }]]);
     return { ...done, key };
   };
   const copies = () => readdirSync(place).sort();

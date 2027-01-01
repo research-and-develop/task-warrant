@@ -133,7 +133,8 @@ describe('unlock', () => {
     assert.deepEqual((await operator.runs(['unlock', 'claude'], [...operator.signIn(), [/Enter opens it/, null]])).err, 'twarrant unlock: nothing was opened or changed');
     const wrong = [[/^Password/, 'not the right one'], [/code/, '123456']] as const;
     const { exitCode, err, seen } = await operator.runs(['unlock', 'claude'], [...wrong, ...wrong, ...wrong]);
-    assert.deepEqual([exitCode, err], [1, 'twarrant unlock: the password or the code was wrong three times, and nothing was opened or changed']);
+    assert.equal(exitCode, 1);
+    assert.match(err, /^twarrant unlock: the password or the code was wrong three times, and nothing was opened or changed\. If it is lost for good and you have a backup: /);
     assert.equal(seen.match(/is wrong/g)?.length, 2);
     assert.match(await status(folder), /locked/);
     const next = await operator.unlocks('claude');

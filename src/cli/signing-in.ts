@@ -8,6 +8,7 @@ import type { Terminal } from './terminal.ts';
 import { localTime } from './time-text.ts';
 
 const TRIES = 3;
+const WAY_BACK = 'If it is lost for good and you have a backup: stop twarrantd, rename its folder, start it, and run "twarrant setup" and "twarrant restore <folder>"';
 
 export function mustBeReady({ sign_in }: Summary): void {
   if (sign_in !== 'ready') throw stopped(sign_in === 'damaged' ? 'damaged' : 'not_set_up');
@@ -40,7 +41,7 @@ export async function signIn(session: Session, purpose: Purpose): Promise<{ read
     if (signed.status !== 'wrong') throw stopped(signed.status);
     if (tried < TRIES) terminal.say('The password or the code is wrong. A code works only once, so wait for the next one. If it keeps happening, compare the clocks of this computer and your phone.');
   }
-  throw new Stopped(`the password or the code was wrong three times, and ${LEFT}`);
+  throw new Stopped(`the password or the code was wrong three times, and ${LEFT}. ${WAY_BACK}`);
 }
 
 const leftText = (left: number): string =>

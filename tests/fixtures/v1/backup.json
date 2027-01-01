@@ -1,0 +1,57 @@
+{
+  "contract": "backup",
+  "contractVersion": 1,
+  "recovery_key": "AAAQ-EAYE-AUDA-OCAJ-BIFQ-YDIO-B4IB-CEQT-CQKR-MFYY-DENB-WHA5-DYPQ-MMG4",
+  "file_name": "taskwarrant-3f9a1c20-000012-2027-01-02.backup",
+  "file_base64": "eyJ0YXNrd2FycmFudF9iYWNrdXAiOjEsInZhdWx0IjoiM2Y5YTFjMjAiLCJudW1iZXIiOjEyLCJtYWRlIjoiMjAyNy0wMS0wMlQxODo0NDoxMC4wMDBaIiwiY29tcHV0ZXIiOiJteS1wYyIsImtleSI6IjI1MGI1MDNjNzYwMzQyOTIifQpzQyfAzOdNvrSWj9xusUdISNVpo11FGbXWAzOPleRWhtoDyLTfS+g8CUGz7Y49mYKJH8H/FRRZjF2BYX+K6HVvIx9oGVDMlr0iyqa6Ob7GLn0C/+PZHu68cWbjS3AsmHszMsn4n7DsGIBd4mY6wLfEb2HSS6dmMVG/91JaaVG1YJbwvHvgZ9o/kEdExO02AaTH+ATnKdKxtVIguxdLU1c7/WdvnzU/VI3KqtDwnoNel3CvxA8v+meuS+/AGRhosNrOfQrEV7FnMOoRJQXdQzCFmnS8aYHe2XxDkV4ops/esxIppAmOF4iQ3OTI5bX0cYdS7yfHj/ypeghCIHZLVnR6aSFtcdZfgCPJJEXWFi/Y1uEqBph9pE98mjZ9DNEd0VjUWXwsBJ0196XU7ENGkhjJQsImSOvCciqkDW8GoSHKEglKCSb4kgyjD/GDEjyeoyhbtj4bq9jznp/nPA0JQehnV6O2vORbGLWkeY9TIVTyVfeHN6V1jMt3vQT08RKxG9kk9owBTahkC+932cgB/XvUwboRTePsS5zEaBV2HmJLGamRo7z5lSJk40lNzr205bSs0xprMxb6M13j7N5ejidwXvYTAtXS6YHbVRTPUBqPeHg6dj51AOFFAckLinARWyoHtbrEz5J2e77JoqcaWzMIJox7lscErlPfPsXJZsA2dy6eWsRgtE/9BxmEW3Zx0JGZxBWmd07qOnvXhUcVnTxDK/baU3RZnA==",
+  "first_line": {
+    "taskwarrant_backup": 1,
+    "vault": "3f9a1c20",
+    "number": 12,
+    "made": "2027-01-02T18:44:10.000Z",
+    "computer": "my-pc",
+    "key": "250b503c76034292"
+  },
+  "content": {
+    "version": 2,
+    "servers": [
+      {
+        "name": "db-01",
+        "login": null,
+        "secrets": {
+          "DB_PASSWORD": {
+            "value": "synthetic-password",
+            "ends": "2027-06-30"
+          },
+          "OLD_TOKEN": {
+            "value": "synthetic-token-ä",
+            "ends": null
+          }
+        }
+      },
+      {
+        "name": "web-01",
+        "login": {
+          "to": {
+            "user": "deploy",
+            "address": "203.0.113.5",
+            "port": 22,
+            "identity": "ssh-ed25519 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "is_old": false
+          },
+          "key": {
+            "kind": "ecdsa-p384",
+            "private": "bm90IGEgcmVhbCBrZXk="
+          }
+        },
+        "secrets": {
+          "API_KEY": {
+            "value": "synthetic-api-key",
+            "ends": "never"
+          }
+        }
+      }
+    ],
+    "backup": null
+  }
+}

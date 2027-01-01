@@ -22,7 +22,9 @@ cases in [`tests/fixtures/v1/cli.json`](../../tests/fixtures/v1/cli.json)
 | `twarrant audit` | what agents did and were refused, from the [audit log](audit.md) |
 | `twarrant servers` | the [servers](service.md#servers) and the names of their secrets, while unlocked |
 | `twarrant servers add`, `change`, `check`, `remove` | after some questions, how that [server](service.md#servers) stands |
-| `twarrant secrets set <NAME> <server>...`, `remove` | after some questions, that the [secret](service.md#secrets) is set or gone |
+| `twarrant secrets set <NAME> <server>...`, `ends`, `remove` | after some questions, that the [secret](service.md#secrets) is set or gone |
+| `twarrant backup`, `on <folder>`, `off`, `check [file]` | how the [backup](service.md#backup) of the servers stands |
+| `twarrant restore <file or folder>` | after some questions, that the servers and secrets are [back](service.md#backup) |
 | `twarrant scripts [file or folder]` | which [scripts](scripts.md#checking) are trusted, or how those in a folder stand |
 | `twarrant trust <file or folder>...`, `untrust <script>...` | after some questions, which [scripts](scripts.md#trusting) are trusted now, or no longer |
 | `twarrant try <script> [<argument>=<value>...]` | what a trusted script [prints](scripts.md#running), with made-up secrets |

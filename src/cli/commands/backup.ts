@@ -79,10 +79,9 @@ const on = (call: CommandCall, folder: string, isNewKey: boolean): Promise<ExitC
 async function handOverKey({ terminal }: Session, desk: FarDesk, folder: string): Promise<void> {
   const { key } = await ask(desk, { do: 'new_key' }, 'key');
   terminal.aside();
-  for (const line of ['Your recovery key. It opens the backup, also without this computer, your password and your phone:', '', `  ${key.slice(0, 34)}`, `  ${key.slice(35)}`, '', 'Keep both lines in your password manager or on paper, never beside the backup.', 'It is shown only now. Without it nobody can open the backup, not even you.', '']) terminal.say(line);
+  for (const line of ['Your recovery key. It opens the backup, also without this computer, your password and your phone:', '', `  ${key}`, '', 'Keep it in your password manager or on paper, never beside the backup.', 'It is shown only now. Without it nobody can open the backup, not even you.', '']) terminal.say(line);
   for (let tried = 0; tried < QUESTIONS; tried++) {
     const typed = await answerTo(terminal, 'Paste it here from where you keep it now: ', 'hidden');
-    // Copied as two lines, only the first one arrives.
     const given = await desk.ask('backup', { do: 'on', folder, key: typed });
     if (given.status === 'done') return;
     if (given.status !== 'bad_key') throw stopped(given.status);

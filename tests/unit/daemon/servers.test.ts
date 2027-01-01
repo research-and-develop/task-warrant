@@ -126,6 +126,21 @@ describe('servers', { concurrency: 4 }, () => {
     assert.match(err, /no SSH server answers there/);
   });
 
+  it('lets us in again after everything here was lost, with the key from the backup', async (t) => {
+    const here = await withServer(t);
+    assert.equal((await here.adds()).exitCode, 0);
+    const copies = path.join(temporaryFolder().path, 'copies');
+    let key = '';
+    const on = await here.operator.runs(['backup', 'on', copies], [...here.operator.signIn(), [/^Paste it here/, (seen) => { key = /^ {2}([A-Z2-7-]{69})$/m.exec(seen)?.[1] ?? assert.fail(seen); return key; }]]);
+    assert.equal(on.exitCode, 0, on.err);
+    const { operator } = await atWorkWith(t, ['claude'], createEnvironment, reallyRuns);
+    const back = await operator.runs(['restore', copies], [...operator.signIn(), [/^Recovery key/, key], [/^Enter brings it back/, '']]);
+    assert.equal(back.exitCode, 0, back.err);
+    const checked = await operator.runs(['servers', 'check', 'web-01'], operator.signIn());
+    assert.deepEqual([checked.exitCode, here.ssh.keys.size], [0, 1], checked.err);
+    assert.match(checked.out, /web-01/);
+  });
+
   it('a name without an address, changes of secrets, and what is taken away', async (t) => {
     const { operator, folder } = await withServer(t);
     assert.equal((await operator.runs(['servers', 'add', 'this-pc'], operator.signIn())).exitCode, 0);

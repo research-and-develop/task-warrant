@@ -7,8 +7,8 @@ it. A **warrant** is a time-limited grant to run trusted scripts on named target
 every call and gives the script the login and the secrets of that server. The agent never sees them.
 
 **Status: early.** AI agents can connect over MCP and run the scripts that you trust, on your servers too. You decide with a password and a code who may work and how
-long, lock everything, and look up later what each agent did. Logins and secrets are encrypted. **Not finished yet:** there is no backup of them, so keep
-the originals in your password manager, and [a program under your own account](docs/threat-model.md#by-a-neighbour-under-the-same-account) that sets out to get them can, while it is unlocked.
+long, lock everything, and look up later what each agent did. Logins and secrets are encrypted, and so is their [backup](#backup).
+**Not finished yet:** [a program under your own account](docs/threat-model.md#by-a-neighbour-under-the-same-account) that sets out to get them can, while it is unlocked.
 
 ## Try it
 
@@ -98,6 +98,8 @@ If a script asks for a secret, such as `DB_PASSWORD`, set it for the servers it 
 node dist/cli/index.js secrets set DB_PASSWORD web-01
 ```
 
+It also asks until when the value works. Two weeks before that day `unlock` begins to remind you. `never` is an answer too.
+
 **To get to know a server and make it safer,** four scripts come with TaskWarrant. Read and trust them, and ask an agent: "Get to know web-01, and tell me whether it is safe."
 
 ```sh
@@ -106,6 +108,28 @@ node dist/cli/index.js trust library
 
 `study-server` and `check-server` only read. `secure-logins` ends logins with a password, and takes itself back if nobody can log in any more. `automatic-updates` lets the server
 install its security updates. With many servers ask: "Which of my servers are not safe?" The two that read run on all of them in one go. They are for Ubuntu, Debian, Alpine, Fedora, Rocky and Alma.
+
+### Backup
+
+Switch it on once, with a folder that is not only on this computer, such as one of OneDrive, or a stick:
+
+```sh
+node dist/cli/index.js backup on "/path/to/a/folder"
+node dist/cli/index.js backup check
+```
+
+It shows a **recovery key**, once. Keep it in your password manager or on paper, and not in that folder: whoever has both has your servers. From then on every change of your servers and secrets goes
+there, encrypted. `backup check` proves that your key opens the newest copy.
+
+**On a new computer, or after a lost password:** if there is a folder `.taskwarrant` in your home, stop `twarrantd` and rename it. Start `twarrantd`, run `setup`, and then
+
+```sh
+node dist/cli/index.js restore "/path/to/a/folder"
+```
+
+It says what comes back, and what would be lost, before anything happens. Your agents and trusted scripts are not in it: add and trust them again.
+
+### Work
 
 Now unlock, and ask an agent to run `disk-report` on `this-pc`. An unlock opens every trusted script. For less than that there is `unlock --read-only`, and
 `unlock --only disk-report`, and `unlock --on web-01,'db-*'` opens only some servers.
