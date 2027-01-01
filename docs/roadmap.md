@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Roadmap
-updated: 2026-12-31
+updated: 2027-01-01
 scope: [planning]
 related: [project-brief, design, plan-20261228-contract-and-decisions, plan-20261228-service-and-fake-broker]
 ---
@@ -67,7 +67,7 @@ will change them.
 | # | Plan for phase 4 | Delivers |
 | ---: | --- | --- |
 | 1 | [The first real server](plans/202612/plan-20261231-first-real-server.md), complete | the vault with servers, logins and secrets; scripts log in over SSH and never see the key; the identity of the server is verified |
-| 2 | Study and secure a server | the script that studies a server, and its overview; a check of its security and a script that puts it right, without locking anybody out |
+| 2 | [Study and secure a server](plans/202612/plan-20261231-study-and-secure-a-server.md) | the script that studies a server, and its overview; a check of its security and a script that puts it right, without locking anybody out |
 | 3 | Many servers | one call for several servers; choosing servers at the unlock |
 | 4 | Secrets over time | an end date with a notice before it; backup and restoring |
 

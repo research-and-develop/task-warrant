@@ -9,6 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
+| active | [Study and secure a server](plans/202612/plan-20261231-study-and-secure-a-server.md) | scripts, servers, security, guide | 2027-01-01 |
 | complete | [Agents run scripts](plans/202612/plan-20261231-agents-run-scripts.md) | scripts, agents, warrants, mcp, security | 2026-12-31 |
 | complete | [The first real server](plans/202612/plan-20261231-first-real-server.md) | servers, vault, secrets, ssh, security | 2026-12-31 |
 | complete | [Run a script](plans/202612/plan-20261231-run-a-script.md) | scripts, running, secrets, security | 2026-12-31 |
@@ -38,7 +39,7 @@ Work in progress comes first. How documents are named and labelled is in the
 | [Design](design.md) | architecture, decisions, modules | 2026-12-31 |
 | [Development](development.md) | tooling, testing | 2026-12-29 |
 | [Project brief](project-brief.md) | product, security | 2026-12-24 |
-| [Roadmap](roadmap.md) | planning | 2026-12-31 |
+| [Roadmap](roadmap.md) | planning | 2027-01-01 |
 | [Threat model](threat-model.md) | security | 2026-12-31 |
 | [Documentation conventions](wiki-conventions.md) | docs, skills | 2026-12-28 |
 
