@@ -118,7 +118,7 @@ Four scripts come with TaskWarrant, in the folder `library`. `twarrant help serv
 | Script | Arguments | Changes |
 | --- | --- | --- |
 | `study-server` | | nothing. It says what the server is and what runs there, in names, versions and states, and never reads where passwords stand |
-| `check-server` | | nothing. It says `OK`, `PROBLEM` or `NOT SEEN` to each point of safety |
+| `check-server` | `show`: `all` or `problems` | nothing. It says `OK`, `PROBLEM` or `NOT SEEN` to each point of safety. `problems` is the short form for many servers, without `OK` and without advice |
 | `secure-logins` | `do`: `apply` or `undo`; `root`: `with-key` or `never` | who can log in over SSH: nobody with a password any more |
 | `automatic-updates` | `do`: `apply` or `undo` | the server installs security updates by itself, on Alpine all of its version |
 

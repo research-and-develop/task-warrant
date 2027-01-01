@@ -1,20 +1,25 @@
-# Runs on the server, in any sh, after people.sh, ports.sh and updates.sh, and only reads.
+# Runs on the server, in any sh, after people.sh, ports.sh and updates.sh, and only reads. `show`: all, or only the
+# problems and what was not seen, each in one line, so that the same of many servers can be put together.
 export LC_ALL=C PATH="$PATH:/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 ask() { timeout "$1" sh -c "$2" 2>/dev/null </dev/null; }
 row() { tr '\n' ' ' | sed 's/ *$//'; }
-good() { echo "OK        $1"; }
-bad() { echo "PROBLEM   $1"; [ -z "${2:-}" ] || echo "          -> $2"; }
-dark() { echo "NOT SEEN  $1"; }
+all() { [ "$show" = all ]; }
+found=
+good() { ! all || echo "OK        $1"; }
+bad() { found=yes; echo "PROBLEM   $1"; ! all || [ -z "${2:-}" ] || echo "          -> $2"; }
+dark() { found=yes; echo "NOT SEEN  $1"; }
+more() { ! all || echo "          $1"; }
+part() { ! all || { echo; echo "== $1"; }; }
 root=; [ "$(id -u)" != 0 ] || root=yes
 systemd=; [ ! -d /run/systemd/system ] || systemd=yes
 . /etc/os-release 2>/dev/null
 today=$(date +%Y-%m-%d)
 
-echo "${PRETTY_NAME:-unknown system}, ${today}$([ -n "$root" ] || echo '. Without sudo, so much is NOT SEEN')"
+! all || echo "${PRETTY_NAME:-unknown system}, ${today}$([ -n "$root" ] || echo '. Without sudo, so much is NOT SEEN')"
 
-echo; echo '== LOGINS'
+part LOGINS
 sshd=; [ -n "$root" ] && have sshd && sshd -T >/dev/null 2>&1 && sshd=yes
 if [ -z "$sshd" ]; then dark 'who can log in over SSH: this needs root and OpenSSH'; else
   with_password= with_key= OUR_KEYS=$(our_keys)
@@ -40,7 +45,7 @@ if [ -z "$sshd" ]; then dark 'who can log in over SSH: this needs root and OpenS
     no) good 'Root can not log in over SSH' ;;
     *) good 'Root can log in over SSH only with a key' ;;
   esac
-  echo "          Keys besides ours:${with_key:- none. Nobody but TaskWarrant gets in with a key}"
+  more "Keys besides ours:${with_key:- none. Nobody but TaskWarrant gets in with a key}"
   weak=$(for who in $(people); do key_files "$who" | while read -r file; do ssh-keygen -lf "$file" 2>/dev/null | awk -v who="$who" '/\(DSA\)$/ || (/\(RSA\)$/ && $1 < 2048) { print who }'; done; done | sort -u | row)
   if ! have ssh-keygen; then dark 'whether a key is weak'; elif [ -n "$weak" ]; then bad "Weak keys: $weak" 'replace them with ed25519'; else good 'No key is weak'; fi
   if sshd -T 2>/dev/null | grep -qE '^kexalgorithms .*(mlkem768x25519|sntrup761x25519)'; then good 'SSH knows the new encryption'
@@ -53,7 +58,7 @@ fi
 rooted=$(awk -F: '$3 == 0 && $1 != "root" { print $1 }' /etc/passwd | row)
 if [ -n "$rooted" ]; then bad "More accounts are root: $rooted" 'find out why. This is unusual'; else good 'Only root is root'; fi
 
-echo; echo '== UPDATES'
+part UPDATES
 if [ -n "${SUPPORT_END:-}" ]; then ends=$SUPPORT_END
 elif [ -r "/usr/share/distro-info/${ID:-}.csv" ]; then ends=$(awk -F, -v code="${VERSION_CODENAME:-}" 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "eol") at = i } $3 == code { print $at }' "/usr/share/distro-info/$ID.csv")
 else ends=; fi
@@ -105,7 +110,7 @@ else
 fi
 case "$due" in yes) bad 'A restart is due, so some updates do not count yet' 'choose a good time for it' ;; no) good 'No restart is due' ;; *) dark 'whether a restart is due' ;; esac
 
-echo; echo '== NETWORK'
+part NETWORK
 if [ -z "$root" ]; then dark 'whether a firewall runs'; else
   # One rule against one address closes nothing. Only what refuses all the rest counts. "4" and "6" are the kinds of addresses.
   wall= shut=
@@ -144,7 +149,7 @@ open=$(printf '%s\n' "$open"; docker_ports)
 # Not those that listen only for this computer.
 open=$(printf '%s\n' "$open" | awk '$2 !~ /^(127\.|\[::1\]|::1:|\[::ffff:127\.)/ && $2 !~ /%lo:/ && NF { port = $2; sub(/.*:/, "", port); print port "/" substr($1, 1, 3), $3 }' | sort -u | sort -n)
 if [ -z "$open" ]; then dark 'which ports are open'; else
-  echo "          Open to the network: $(printf '%s\n' "$open" | awk '{ print $1 "(" $2 ")" }' | head -n 60 | row)"
+  more "Open to the network: $(printf '%s\n' "$open" | awk '{ print $1 "(" $2 ")" }' | head -n 60 | row)"
   risky=$(printf '%s\n' "$open" | awk '
     BEGIN { split("2375 Docker,2379 etcd,3306 MySQL,5432 PostgreSQL,6379 Redis,9200 Elasticsearch,11211 memcached,27017 MongoDB,1433 SQL-Server,5984 CouchDB,8086 InfluxDB,9000 MinIO-or-PHP,2049 NFS,445 Samba,139 Samba,111 rpcbind,23 telnet,21 FTP,3389 remote-desktop,5900 VNC", list, ",")
             for (i in list) { split(list[i], pair, " "); name[pair[1]] = pair[2] } }
@@ -152,7 +157,7 @@ if [ -z "$open" ]; then dark 'which ports are open'; else
   if [ -n "$risky" ]; then bad "Open to the network, and seldom meant for everybody: $risky" 'let it listen on 127.0.0.1 or in a network of its own, or close it in front. From Docker: publish it as 127.0.0.1:<port>:<port>'; else good 'No database or the like is open to the network'; fi
 fi
 
-echo; echo '== INSIDE'
+part INSIDE
 if ! have docker; then :
 elif ! ask 15 'docker ps -q' >/dev/null; then dark 'Docker: it does not answer, or not to this user'
 elif ! list=$(ask 60 'docker ps -q | xargs -r docker inspect --format "{{.Name}} privileged={{.HostConfig.Privileged}} pid={{.HostConfig.PidMode}} caps={{.HostConfig.CapAdd}} {{range .Mounts}}from={{.Source}} {{end}}"'); then dark 'whether a container could take over the server: Docker reports an error'
@@ -161,7 +166,7 @@ else
     / privileged=true / || / pid=host / || /[ [](CAP_)?(ALL|SYS_ADMIN|SYS_MODULE|SYS_RAWIO|DAC_READ_SEARCH)[] ]/ || / from=(\/|\/(etc|root|boot|dev|usr|var|home|proc|sys|run|var\/run|var\/lib|var\/lib\/docker|run\/docker\.sock|var\/run\/docker\.sock)) / { sub(/^\//, "", $1); print $1 }' | head -n 30 | row)
   if [ -n "$powerful" ]; then bad "These containers could take over or read the whole server: $powerful" 'they are privileged, or hold the socket of Docker or folders of the system. Some need it, such as Portainer, Traefik or a monitor: then keep them up to date and away from the network'; else good 'No container could take over the server by its settings'; fi
   members=$(getent group docker | cut -d: -f4)
-  [ -z "$members" ] || echo "          In the group docker, which is as much as root: $members"
+  [ -z "$members" ] || more "In the group docker, which is as much as root: $members"
 fi
 if [ -z "$root" ]; then dark 'files that everybody can change'; else
   loose=$(ask 30 'find /etc /usr/local/bin /usr/local/sbin /root -xdev -type f -perm -0002' | head -n 10 | row)
@@ -172,4 +177,5 @@ if have timedatectl && [ -n "$systemd" ]; then clock=$(ask 15 'timedatectl show 
 if [ "$clock" != yes ] && have chronyc; then ask 15 'chronyc -n tracking' | grep -q '^Leap status *: Normal' && clock=yes; fi
 if [ "$clock" != yes ] && ps 2>/dev/null | grep -qE '[n]tpd'; then clock=yes; fi
 if [ "$clock" = yes ]; then good 'The clock is kept right'; elif [ -n "$clock" ]; then bad 'The clock is not kept right, so logs and codes can be wrong' 'switch on chrony or systemd-timesyncd'; else dark 'whether the clock is kept right'; fi
+[ -n "$found" ] || all || echo 'OK        No problem was found'
 exit 0

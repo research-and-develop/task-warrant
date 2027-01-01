@@ -34,7 +34,7 @@ async function refuses(server: TestServer, says: RegExp): Promise<void> {
   assert.equal(await server.sh(STATE), before);
 }
 
-const waiting = async (server: TestServer): Promise<string> => /^.*(?:updates are waiting|others).*$/m.exec((await server.run('check-server')).output)?.[0] ?? 'nothing said';
+const waiting = async (server: TestServer): Promise<string> => /^.*(?:updates are waiting|others).*$/m.exec((await server.run('check-server', { show: 'all' })).output)?.[0] ?? 'nothing said';
 
 export const automaticUpdates: readonly Case[] = [
   {

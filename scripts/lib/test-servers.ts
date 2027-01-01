@@ -26,6 +26,8 @@ CMD ["/sbin/init"]`;
 export const SYSTEMS = {
   'ubuntu-22': apt('ubuntu:22.04'),
   'ubuntu-24': apt('ubuntu:24.04'),
+  // Its sudo and its small programs are other ones, written in Rust.
+  'ubuntu-26': apt('ubuntu:26.04'),
   'debian-12': apt('debian:12-slim'),
   'debian-13': apt('debian:13-slim'),
   'alpine-3': alpine,
@@ -68,12 +70,12 @@ async function must(args: readonly string[], input = '', ms = CALL_MS): Promise<
 
 export class TestServer {
   readonly #id: string;
-  readonly #login: Login;
+  readonly login: Login;
   readonly #base = mkdtempSync(path.join(tmpdir(), 'tw-library-'));
 
   private constructor(id: string, login: Login) {
     this.#id = id;
-    this.#login = login;
+    this.login = login;
   }
 
   /** `user`: whom we log in as. Anybody but root is made with the block that `servers add --new-user` shows. */
@@ -106,7 +108,7 @@ export class TestServer {
   async run(name: string, args: ArgumentValues = {}, signal = new AbortController().signal): Promise<ScriptRun & { readonly ended: 'by_itself' | 'stopped' | 'timed_out' | 'too_much_output' }> {
     const read = findScripts(path.join(import.meta.dirname, '..', '..', 'library', `${name}.sh`)).found[0]?.read;
     assert.ok(read?.ok === true, `${name} is not right: ${JSON.stringify(read)}`);
-    const ran = await runScript({ script: read.script, target: 'web-01', args, secretOf: () => null, loginTo: () => this.#login }, { base: path.join(this.#base, 'runs'), host: process, limits: RUN_LIMITS }, signal);
+    const ran = await runScript({ script: read.script, target: 'web-01', args, secretOf: () => null, loginTo: () => this.login }, { base: path.join(this.#base, 'runs'), host: process, limits: RUN_LIMITS }, signal);
     assert.ok(ran.ended !== 'not_started', JSON.stringify(ran));
     return ran;
   }
@@ -115,7 +117,7 @@ export class TestServer {
   async offers(): Promise<string> {
     const { output } = await new Promise<Done>((resolve, reject) => {
       const nowhere = process.platform === 'win32' ? 'NUL' : '/dev/null';
-      const child = spawn('ssh', ['-F', 'none', '-o', 'StrictHostKeyChecking=no', '-o', `UserKnownHostsFile=${nowhere}`, '-o', 'PreferredAuthentications=none', '-o', 'BatchMode=yes', '-p', String(this.#login.port), `${this.#login.user}@127.0.0.1`, 'true'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      const child = spawn('ssh', ['-F', 'none', '-o', 'StrictHostKeyChecking=no', '-o', `UserKnownHostsFile=${nowhere}`, '-o', 'PreferredAuthentications=none', '-o', 'BatchMode=yes', '-p', String(this.login.port), `${this.login.user}@127.0.0.1`, 'true'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let said = '';
       child.stderr.setEncoding('utf8').on('data', (text: string) => { said += text; });
       child.once('error', reject).once('close', (code) => resolve({ code, output: said }));

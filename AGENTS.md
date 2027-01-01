@@ -83,7 +83,7 @@ npm run typecheck   # src/core and src/kit without Node's types, the page's scri
 npm test            # build, then all tests; one part: npm test -- guards
 npm run docs:index  # after changing a document: writes docs/README.md
 npm run smoke       # after a build: pack, install offline elsewhere, run
-npm run library     # by hand: library/ on throwaway servers of eight systems; needs Docker
+npm run library     # by hand: library/ on throwaway servers of nine systems; needs Docker
 npm run clients     # after a build, by hand: a service with real clients; uses the owner's quota
 ```
 
