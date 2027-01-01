@@ -1,9 +1,10 @@
 /** The one way in which the vault is read and changed. With each change goes a copy for the backup. */
 import type { Copy } from '../core/backup/asked.ts';
+import { fileNameOf, headOf } from '../core/backup/head.ts';
 import type { JournalEvent } from '../core/journal/events.ts';
 import type { ChecksumStore } from '../local/index.ts';
 import type { Grant, SignIn } from '../sign-in/index.ts';
-import { EMPTY, fileNameOf, headOf, openVault, sealCopy, sealVault, type Vault, type VaultBook, type VaultMark } from '../vault/index.ts';
+import { EMPTY, openVault, sealCopy, sealVault, type Vault, type VaultBook, type VaultMark } from '../vault/index.ts';
 
 export interface KeeperParts {
   readonly signIn: SignIn;
@@ -20,6 +21,7 @@ export interface KeeperParts {
 }
 
 export type VaultProblem = 'vault_damaged' | 'vault_newer';
+interface Planned { readonly copy: Copy | null; readonly bytes: Uint8Array | null }
 type Kept = { readonly status: 'done'; readonly copy: Copy | null } | { readonly status: 'too_many' | 'over' | 'not_recorded' | 'not_saved' };
 
 /** What the vault holds for this mark: nothing when there never was one. */
@@ -58,24 +60,42 @@ export class VaultKeeper {
     if (status === 'not_saved') record('what' in event && event.type === 'servers-changed' ? { ...event, what: 'not-saved' } : { type: 'backup-changed', what: 'not-saved' });
     if (status !== 'done') return { status };
     store.keepOnly(new Set([sealed.mark.checksum]));
-    const copy = await this.copyOf(book, sealed.mark);
-    // At once for whoever works now, as with a new version of a script.
-    if (vault.isOpen) vault.open(book, copy);
-    return { status, copy };
+    const planned = this.#plan(book, sealed.mark);
+    // At once for whoever works now, as with a new version of a script. Not after the disk: by then somebody else may have changed something.
+    if (vault.isOpen) vault.open(book, planned.copy);
+    await this.#lay(planned);
+    return { status, copy: planned.copy };
   }
 
   /** Lays the copy ready, unless it is already. If that fails, the command finds none, says so, and the next unlock tries again. */
-  async copyOf({ servers, backup }: VaultBook, { checksum }: VaultMark): Promise<Copy | null> {
+  async copyOf(book: VaultBook, mark: VaultMark): Promise<Copy | null> {
+    const planned = this.#plan(book, mark);
+    await this.#lay(planned);
+    return planned.copy;
+  }
+
+  /** `bytes` null: nothing has to be laid. */
+  #plan({ servers, backup }: VaultBook, { checksum }: VaultMark): Planned {
     const { outbox, now, computer } = this.#parts;
     if (backup === null) {
       outbox.keepOnly(new Set());
-      return null;
+      return { copy: null, bytes: null };
     }
     const lies = outbox.read(checksum);
     const made = new Date(now()).toISOString();
     const name = lies === null ? null : nameIn(lies);
-    if (name === null && (await outbox.keep(checksum, sealCopy(servers, backup, made, computer)))) outbox.keepOnly(new Set([checksum]));
-    return { folder: backup.folder, ready: checksum, name: name ?? fileNameOf({ vault: backup.id, number: backup.number, made }) };
+    return {
+      copy: { folder: backup.folder, ready: checksum, name: name ?? fileNameOf({ vault: backup.id, number: backup.number, made }) },
+      bytes: name === null ? sealCopy(servers, backup, checksum, made, computer) : null,
+    };
+  }
+
+  /** Afterwards only that of the vault that counts then stays, which may be a later one. */
+  async #lay({ copy, bytes }: Planned): Promise<void> {
+    const { outbox, signIn } = this.#parts;
+    if (copy === null || bytes === null || !(await outbox.keep(copy.ready, bytes))) return;
+    const { vault } = signIn.state;
+    outbox.keepOnly(new Set(vault === null ? [] : [vault]));
   }
 }
 

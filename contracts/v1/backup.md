@@ -14,7 +14,7 @@ What [`twarrant backup`](service.md#backup) writes, so that it can be opened wit
 ## Name
 
 `taskwarrant-<vault>-<number>-<day>.backup`, such as `taskwarrant-3f9a1c20-000012-2027-01-02.backup`. The number has at least six digits and only grows. The newest copy of a vault is the
-one with the highest number, whatever the days say. A file with any other name is never read as the newest, and never removed.
+one with the highest number, whatever the days say. A file with any other name is never read as the newest, and never removed. Neither is one read as the newest whose first line says another vault, number or day than its name: it was renamed.
 
 ## Recovery key
 
@@ -37,6 +37,7 @@ The first line:
 | `taskwarrant_backup` | `1`. A higher number is a later version, and nothing else may be assumed about it |
 | `vault` | eight hexadecimal digits, random for each vault |
 | `number` | of this copy, from 1 |
+| `state` | 16 hexadecimal digits that stand for what is in it. Two copies with the same number and different ones come from a vault that was set back, or that exists twice |
 | `made` | a time in UTC with three decimals |
 | `computer` | small letters, digits and `-`, may be empty |
 | `key` | the first 16 hexadecimal digits of the SHA-256 of `taskwarrant recovery key`, a line feed and the 32 bytes of the key. Tells another key from damage |

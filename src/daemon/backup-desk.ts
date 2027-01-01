@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { AskedBackup, BackupAnswer } from '../core/backup/asked.ts';
 import type { ChecksumStore } from '../local/index.ts';
-import type { Grant } from '../sign-in/index.ts';
+import type { Grant, SignIn } from '../sign-in/index.ts';
 import { type BackupSetting, differencesOf, MAX_FOLDER, newRecoveryKey, openCopy, readRecoveryKey, recoveryText, type VaultBook, type VaultContent } from '../vault/index.ts';
 import type { DeskParts } from './desk.ts';
 import type { VaultKeeper } from './vault-keeper.ts';
@@ -11,7 +11,8 @@ import type { VaultKeeper } from './vault-keeper.ts';
 export interface BackupDeskParts {
   readonly keeper: VaultKeeper;
   /** Where the command puts the file that it was given: the service itself opens nothing elsewhere. */
-  readonly inbox: ChecksumStore;
+  readonly inbox: Pick<ChecksumStore, 'read'>;
+  readonly signIn: Pick<SignIn, 'whenLocked'>;
   /** Ends the session and its jobs. */
   lock(): void;
 }
@@ -28,6 +29,7 @@ const isFolder = (text: string): boolean => text.length <= MAX_FOLDER && FOLDER.
 export class BackupDesk {
   readonly #parts: BackupDeskParts;
   readonly #grant: Grant;
+  readonly #forgetAtLock: () => void;
   /** Shown, and not yet given back. */
   #newKey: Uint8Array | null = null;
   #seen: { readonly servers: VaultContent; readonly key: Uint8Array } | null = null;
@@ -35,12 +37,16 @@ export class BackupDesk {
   constructor(parts: BackupDeskParts, grant: Grant) {
     this.#parts = parts;
     this.#grant = grant;
+    this.#forgetAtLock = parts.signIn.whenLocked(() => {
+      this.close();
+    });
   }
 
+  /** The connection is gone, or everything was locked. */
   close(): void {
+    this.#forgetAtLock();
     this.#newKey = null;
     this.#seen = null;
-    this.#parts.inbox.keepOnly(new Set());
   }
 
   async ask(asked: AskedBackup): Promise<Answer> {
@@ -100,7 +106,7 @@ export class BackupDesk {
   }
 }
 
-export const backupDeskFor = ({ keeper, inbox, environment }: DeskParts, grant: Grant): BackupDesk => new BackupDesk({
-  ...{ keeper, inbox },
+export const backupDeskFor = ({ keeper, inbox, environment, signIn }: DeskParts, grant: Grant): BackupDesk => new BackupDesk({
+  ...{ keeper, inbox, signIn },
   lock: () => void environment.operator.lock(),
 }, grant);

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createCipheriv } from 'node:crypto';
 import { describe, it } from 'node:test';
 
+import { fileNameOf, headOf } from '../../../src/core/backup/head.ts';
 import type { ServerLogin } from '../../../src/core/servers/server.ts';
-import { differencesOf, fileNameOf, headOf, newRecoveryKey, openCopy, openVault, readRecoveryKey, recoveryText, sealCopy, sealVault, type VaultContent, withEnds, withLogin, withoutSecret, withSecret, withServer } from '../../../src/vault/index.ts';
+import { differencesOf, newRecoveryKey, openCopy, openVault, readRecoveryKey, recoveryText, sealCopy, sealVault, type VaultContent, withEnds, withLogin, withoutSecret, withSecret, withServer } from '../../../src/vault/index.ts';
 
 const LOGIN: ServerLogin = { user: 'deploy', address: '203.0.113.5', port: 22, identity: `ssh-ed25519 ${'A'.repeat(68)}`, is_old: false };
 const good = (content: VaultContent | string): VaultContent => (typeof content === 'string' ? assert.fail(content) : content);
@@ -10,13 +12,14 @@ const two = good(withServer(good(withServer([], 'web-01', LOGIN)), 'db-01', null
 const servers = good(withSecret(two, ['web-01', 'db-01'], 'DB_PASSWORD', 'geheim-geheim', '2027-06-30'));
 const key = newRecoveryKey();
 const setting = { key: Buffer.from(key).toString('base64'), folder: '/media/stick', id: '3f9a1c20', number: 12 };
+const READY = `${'0123456789abcdef'}${'f'.repeat(48)}`;
 const MADE = '2027-01-02T18:44:10.000Z';
 
 describe('the file of a backup', () => {
-  const bytes = sealCopy(servers, setting, MADE, 'my-pc');
+  const bytes = sealCopy(servers, setting, READY, MADE, 'my-pc');
 
   it('comes back whole with its key, and shows only when, where and for which key it was made', () => {
-    const head = { taskwarrant_backup: 1, vault: '3f9a1c20', number: 12, made: MADE, computer: 'my-pc', key: headOf(bytes)?.key ?? '' } as const;
+    const head = { taskwarrant_backup: 1, vault: '3f9a1c20', number: 12, state: '0123456789abcdef', made: MADE, computer: 'my-pc', key: headOf(bytes)?.key ?? '' } as const;
     assert.deepEqual(openCopy(bytes, key), { head, servers });
     assert.deepEqual([headOf(bytes), fileNameOf(head)], [head, 'taskwarrant-3f9a1c20-000012-2027-01-02.backup']);
     for (const text of ['web-01', 'deploy', '203.0.113.5', 'DB_PASSWORD', 'geheim', '/media/stick', setting.key, recoveryText(key).slice(0, 4), servers[1]?.login?.key.private ?? '']) assert.equal(Buffer.from(bytes).includes(text), false, text);
@@ -30,7 +33,7 @@ describe('the file of a backup', () => {
       if (at % 5 === 0) assert.equal(typeof openCopy(bytes.subarray(0, at), key), 'string', `cut at ${at}`);
     }
     assert.equal(openCopy(Buffer.concat([bytes, Buffer.from('x')]), key), 'damaged');
-    const other = sealCopy(servers, { ...setting, number: 99 }, MADE, 'my-pc');
+    const other = sealCopy(servers, { ...setting, number: 99 }, READY, MADE, 'my-pc');
     const line = (all: Uint8Array) => Buffer.from(all).indexOf('\n') + 1;
     assert.equal(openCopy(Buffer.concat([other.subarray(0, line(other)), bytes.subarray(line(bytes))]), key), 'damaged', 'an old one under the line of a newer one');
   });
@@ -39,6 +42,20 @@ describe('the file of a backup', () => {
     const first = (value: object) => Buffer.from(`${JSON.stringify(value)}\nrest`);
     assert.deepEqual([openCopy(bytes, newRecoveryKey()), openCopy(Buffer.from('hello\n'), key), openCopy(new Uint8Array(), key), openCopy(first({ taskwarrant_backup: 2, more: [] }), key), openCopy(first({ taskwarrant_backup: 1 }), key)], ['other_key', 'no_backup', 'no_backup', 'newer', 'damaged']);
   });
+});
+
+it('a later content inside is newer, and not damaged', () => {
+  const own = Buffer.from(setting.key, 'base64');
+  const line = Buffer.from(`${JSON.stringify({ ...headOf(sealCopy(servers, setting, READY, MADE, 'my-pc')) })}\n`);
+  const nonce = Buffer.alloc(12, 7);
+  const cipher = createCipheriv('aes-256-gcm', own, nonce).setAAD(line);
+  assert.equal(openCopy(Buffer.concat([line, nonce, cipher.update(JSON.stringify({ version: 3, more: true })), cipher.final(), cipher.getAuthTag()]), key), 'newer');
+});
+
+it('says how many would lose a secret of those that are not named', () => {
+  const many = Array.from({ length: 60 }, (_, at) => ({ name: `web-${at}`, login: null, secrets: { DB: { value: 'geheim-geheim', ends: null } } }));
+  const { changes, more_changes: more, more_losing: losing } = differencesOf(many, many.map((server, at) => ({ ...server, secrets: at < 55 ? {} : { DB: { value: 'another-value', ends: null } } })));
+  assert.deepEqual([changes.length, more, losing], [50, 10, 5]);
 });
 
 describe('the recovery key', () => {
@@ -81,13 +98,13 @@ it('names every difference, and never a value', () => {
   const then = good(withServer(good(withSecret(moved, ['db-01'], 'DB_PASSWORD', 'another-value', '2027-06-30')), 'cache-01', LOGIN));
   const seen = differencesOf(now, then);
   assert.deepEqual(seen, {
-    brings: ['cache-01'], loses: ['web-09'], more_changes: 0, same: 0,
+    brings: ['cache-01'], loses: ['web-09'], more_changes: 0, more_losing: 0, same: 0,
     changes: [
       { name: 'db-01', login: false, key: false, other: ['DB_PASSWORD'], brings: [], loses: ['NEW'] },
       { name: 'web-01', login: true, key: false, other: [], brings: [], loses: ['DB_PASSWORD'] },
     ],
   });
-  assert.deepEqual(differencesOf(servers, servers), { brings: [], loses: [], changes: [], more_changes: 0, same: 2 });
+  assert.deepEqual(differencesOf(servers, servers), { brings: [], loses: [], changes: [], more_changes: 0, more_losing: 0, same: 2 });
   const again = good(withServer(good(withServer([], 'web-01', LOGIN)), 'db-01', null));
   assert.equal(differencesOf(two, again).changes[0]?.key, true, 'removed and added again, it has another key');
 });

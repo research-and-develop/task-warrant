@@ -26,11 +26,17 @@ it('tells each mark once in a session of months', () => {
   assert.deepEqual(all, ['DB 14 web-01', 'DB 3 web-01', 'DB 0 web-01']);
 });
 
-it('tells late what came while the computer slept, and nothing twice when the clock goes back', () => {
+it('tells late what came while the computer slept, and nothing twice on a journey to the west', () => {
   const { to } = watching({ DB: '2027-06-30', API: '2027-06-20' });
   assert.deepEqual(to('2027-06-28'), ['API -8 web-01', 'DB 2 web-01']);
-  assert.deepEqual([to('2027-06-10'), to('2027-06-28')], [[], []]);
+  assert.deepEqual([to('2027-06-27'), to('2027-06-28')], [[], []]);
   assert.deepEqual(to('2027-07-05'), ['DB -5 web-01']);
+});
+
+it('a clock that was wrong once takes no warning away', () => {
+  const { to } = watching({ DB: '2027-06-30' });
+  assert.deepEqual(to('2028-06-01'), ['DB -337 web-01']);
+  assert.deepEqual(['2027-06-02', '2027-06-16', '2027-06-27', '2027-06-30'].map(to), [[], ['DB 14 web-01'], ['DB 3 web-01'], ['DB 0 web-01']]);
 });
 
 it('begins anew with each unlock, which has shown what is near, and ends with the service', () => {

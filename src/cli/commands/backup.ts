@@ -4,7 +4,7 @@ import type { Answers, Asked } from '../../core/operator/desk.ts';
 import type { Copy } from '../../core/backup/asked.ts';
 import { readCopyName } from '../../core/backup/copies.ts';
 import { askServers, type FarDesk } from '../../link/index.ts';
-import { carry } from '../backup-folder.ts';
+import { carry, withStop } from '../backup-folder.ts';
 import { chosenCopy, contentText, lookInto, mustBeWritable, newestIn } from '../backup-file.ts';
 import { systemClock } from '../clock.ts';
 import type { CliCommand, CommandCall } from '../command.ts';
@@ -52,7 +52,7 @@ async function state(call: CommandCall): Promise<ExitCode> {
   io.out(`folder   ${copy.folder}`);
   io.out(`newest   ${typeof result === 'object' ? 'NOT THERE' : `${aboutName(copy)}${result === 'written' ? ', written just now' : ''}`}`);
   if (typeof result !== 'object') return EXIT.ok;
-  io.err(`twarrant backup: ${result.why}`);
+  io.err(`twarrant backup: ${withStop(result.why)}${result.next === null ? '' : ` ${result.next}`}`);
   return EXIT.failed;
 }
 

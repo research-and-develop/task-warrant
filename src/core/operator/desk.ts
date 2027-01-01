@@ -96,7 +96,7 @@ export interface Offer {
   /** Secrets that a script here wants and no server has. Empty as long as there is no server. */
   readonly missing: readonly string[];
   /** Secrets that end soon or have ended, the first of them, with how many more. It warns, and closes nothing. */
-  readonly ending: readonly Ending[];
+  readonly ending: readonly (Ending & { readonly more_servers: number })[];
   readonly more_ending: number;
   /** So many for which nobody said an end. */
   readonly without_end: number;

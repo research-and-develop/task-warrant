@@ -1,12 +1,14 @@
 /** Copies on their way into a real folder. */
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'node:test';
 
+import { newestIn } from '../../../src/cli/backup-file.ts';
 import { carry, carryOn } from '../../../src/cli/backup-folder.ts';
 import { checksumStore, OUTBOX } from '../../../src/local/index.ts';
 import { copyName } from '../../../src/core/backup/copies.ts';
+import { sealCopy } from '../../../src/vault/index.ts';
 import { temporaryFolder } from '../local/support.ts';
 import { bufferIo } from './buffer-io.ts';
 
@@ -64,4 +66,42 @@ it('a failure is said, with what to do', async () => {
   await carryOn(io, own.path, copy(1));
   assert.deepEqual(io.stdout, ['Backup written.'], 'nothing is said when it was there');
   assert.match(io.stderr.join('\n'), /^NO BACKUP of this state: the folder is not there\.[^\n]*next unlock tries again[^\n]*$/);
+});
+
+/** One that says of itself what its name says. */
+const sealed = (number: number, state: string, day = '2027-01-02') => sealCopy([], { key: Buffer.alloc(32, 1).toString('base64'), id: '3f9a1c20', number }, state.repeat(64), `${day}T10:00:00.000Z`, 'my-pc');
+
+it('never writes over another state, as after the folder of the service was set back', async () => {
+  const { own, folder, copy } = await setUp();
+  await checksumStore(own, OUTBOX, 1_000_000).keep(ready, sealed(7, 'a'));
+  for (const [number, day] of [[7, '2027-01-02'], [7, '2027-01-01'], [9, '2027-01-02']] as const) {
+    const [name, bytes] = [named(number, day), sealed(number, 'b', day)];
+    writeFileSync(path.join(folder, name), bytes);
+    const result = await carry(own.path, copy(7));
+    assert.match(typeof result === 'object' ? `${result.why} ${result.next ?? ''}` : result, new RegExp(`^number ${number} is there already, of another state[^]*--new-key$`));
+    assert.deepEqual(readFileSync(path.join(folder, name)), Buffer.from(bytes));
+    rmSync(path.join(folder, name));
+  }
+  // The same state once more, an older one, and one with a false name are no reason.
+  for (const [number, state, as] of [[7, 'a', 7], [6, 'b', 6], [2, 'b', 900]] as const) writeFileSync(path.join(folder, named(as, number === 7 ? '2027-01-01' : '2027-01-02')), sealed(number, state));
+  assert.equal(await carry(own.path, copy(7)), 'written');
+});
+
+it('repairs its own file when it is damaged, and writes through no link', async () => {
+  const { own, folder, copy } = await setUp();
+  const victim = path.join(folder, '..', 'victim.txt');
+  writeFileSync(victim, 'mine');
+  linkSync(victim, path.join(folder, `${named(1)}.new`));
+  linkSync(victim, path.join(folder, named(2)));
+  assert.deepEqual([await carry(own.path, copy(1)), await carry(own.path, copy(2)), readFileSync(victim, 'utf8')], ['written', 'written', 'mine']);
+  writeFileSync(path.join(folder, named(2)), Buffer.alloc(6));
+  assert.deepEqual([await carry(own.path, copy(2)), await carry(own.path, copy(2)), readFileSync(path.join(folder, named(2)), 'utf8')], ['written', 'there', 'sealed']);
+});
+
+it('the newest is the one that says so itself, not the one with the highest name', async () => {
+  const { folder } = await setUp();
+  for (const [number, as] of [[1, 1], [2, 2], [1, 900], [2, 950]] as const) writeFileSync(path.join(folder, named(as)), sealed(number, 'a'));
+  assert.equal(await newestIn(folder, null), path.join(folder, named(2)));
+  writeFileSync(path.join(folder, named(3)), 'damaged');
+  assert.equal(await newestIn(folder, null), path.join(folder, named(3)), 'a damaged one is no secret');
 });

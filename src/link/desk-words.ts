@@ -55,7 +55,7 @@ const only = <const S extends string>(...words: readonly S[]): Readonly<Record<s
 
 const offer = object({
   status: literal('offer'), environment: word, agents: names(MAX_AGENTS), added: names(MAX_AGENTS), closed: names(MAX_AGENTS), fresh: names(MAX_AGENTS), more: count,
-  targets: list(word, { maxItems: MAX_SERVERS }), more_targets: count, closed_targets: orNull(count), missing: list(word, { maxItems: 100 }), ending: list(object({ secret: word, ends: word, servers: list(word, { maxItems: MAX_SERVERS }) }), { maxItems: 100 }), more_ending: count, without_end: count, no_backup: flag, only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag, scripts: count, changing: list(word, { maxItems: 100 }), more_changing: count, held: count, is_damaged: flag,
+  targets: list(word, { maxItems: MAX_SERVERS }), more_targets: count, closed_targets: orNull(count), missing: list(word, { maxItems: 100 }), ending: list(object({ secret: word, ends: word, servers: list(word, { maxItems: MAX_SERVERS }), more_servers: count }), { maxItems: 100 }), more_ending: count, without_end: count, no_backup: flag, only: orNull(list(word, { maxItems: MAX_SCRIPT_NAMES })), read_only: flag, scripts: count, changing: list(word, { maxItems: 100 }), more_changing: count, held: count, is_damaged: flag,
   until: word, running: count,
 });
 const secret = object({ status: literal('secret'), secret: word });

@@ -532,6 +532,7 @@ What a user sees is in the [contract](../contracts/v1/service.md#backup), and th
 - **The next unlock makes up for what is missing:** a copy that isn't ready is made again, with the same number, and one that isn't in the folder is carried there.
 - **The folder, the recovery key and the number are in the vault.** In a readable file another program could send the copies elsewhere unseen. The key has to be there, because every change is encrypted with it; the copy itself has neither.
 - **Numbers decide which copy is the newest, never times.** A clock can be wrong. A restore begins a new name for its copies, so two computers that came from the same backup never remove each other's.
+- **A number that is there with another state stops the copy.** The first line of each has a mark of the vault it was made of. So a folder of the service that came back from a snapshot doesn't write over what is newer.
 - **Only files of our exact form of name are removed,** of the same vault, with a lower number, and after the new one was read back. It is the only place where we delete outside of our folder.
 - **A restore goes through `inbox`.** The command puts the file there, the service decrypts it, says what is different, and keeps it in memory until the answer. So the file can't be exchanged after it was shown.
 - **The vault stays in its first version** until something needs the second: an end or a backup. Until then an older TaskWarrant can read it.

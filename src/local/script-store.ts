@@ -15,12 +15,13 @@ const POINTER = 'list';
 const MAX_BYTES = 1024 * 1024;
 
 export function scriptStore(folder: DataFolder): ScriptStore {
-  const { place, read, keep, keepOnly } = checksumStore(folder, 'scripts', MAX_BYTES);
+  const { place, read, keep, keepOnly, drop } = checksumStore(folder, 'scripts', MAX_BYTES);
   const pointer = path.join(place, POINTER);
   return {
     read,
     keep,
     keepOnly,
+    drop,
     get pointed() {
       const name = Buffer.from(bytesOf(pointer, MAX_BYTES) ?? []).toString('latin1').trim();
       return CHECKSUM.test(name) ? name : null;

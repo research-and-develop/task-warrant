@@ -23,6 +23,10 @@ export class Shelf implements ScriptStore {
     return true;
   }
 
+  drop(checksum: string): void {
+    this.files.delete(checksum);
+  }
+
   keepOnly(checksums: ReadonlySet<string>): void {
     for (const name of this.files.keys()) if (!checksums.has(name)) this.files.delete(name);
   }

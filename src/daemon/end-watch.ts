@@ -37,7 +37,7 @@ export class EndWatch {
     this.#cancel();
   }
 
-  /** A computer that slept over a mark is told late, and a clock that is set back tells nothing twice. */
+  /** A computer that slept over a mark is told late. A journey to the west tells nothing twice, but after a clock that was wrong by more the same is told again: it was not true before. */
   #look(): void {
     const { vault, today, record } = this.#parts;
     const [last, now] = [this.#last, today()];
@@ -45,6 +45,7 @@ export class EndWatch {
       this.#last = vault.isOpen ? now : null;
       return;
     }
+    if (daysBetween(last, now) < -1) this.#last = now;
     if (daysBetween(last, now) <= 0) return;
     this.#last = now;
     const passed = (ends: string) => MARKS.some((mark) => daysBetween(last, ends) > mark && daysBetween(now, ends) <= mark);

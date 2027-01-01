@@ -15,6 +15,7 @@ export function differencesOf(now: VaultContent, then: VaultContent): Difference
     loses: now.filter(({ name }) => !there.has(name)).map(({ name }) => name),
     changes: inOrder.slice(0, SHOWN),
     more_changes: Math.max(0, inOrder.length - SHOWN),
+    more_losing: inOrder.slice(SHOWN).filter(({ loses }) => loses.length > 0).length,
     same: both.length - changes.length,
   };
 }

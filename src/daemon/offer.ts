@@ -89,7 +89,7 @@ export function shownServers({ targets }: Choice, places: readonly Place[]): Pic
 /** Of all servers, also those that stay closed: a secret ends there too. */
 export function shownEnds(servers: readonly ServerFacts[], today: string): Pick<Offer, 'ending' | 'more_ending' | 'without_end'> {
   const ending = endingIn(servers, isSoon(today));
-  const named = ending.slice(0, SHOWN).map((one) => ({ ...one, servers: one.servers.slice(0, SHOWN) }));
+  const named = ending.slice(0, SHOWN).map((one) => ({ ...one, servers: one.servers.slice(0, SHOWN), more_servers: Math.max(0, one.servers.length - SHOWN) }));
   return { ending: named, more_ending: ending.length - named.length, without_end: servers.flatMap(({ ends }) => Object.values(ends)).filter((ends) => ends === null).length };
 }
 

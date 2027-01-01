@@ -9,6 +9,7 @@ export interface ChecksumStore {
   /** Null when it is missing or can't be read. Whoever asks compares the checksum. */
   read(checksum: string): Uint8Array | null;
   keep(checksum: string, bytes: Uint8Array): Promise<boolean>;
+  drop(checksum: string): void;
   /** Removes all others. What can't be removed stays, and does no harm. */
   keepOnly(checksums: ReadonlySet<string>): void;
 }
@@ -25,6 +26,9 @@ export function checksumStore({ path: folder }: DataFolder, name: string, maxByt
     place,
     read: (checksum) => (CHECKSUM.test(checksum) ? bytesOf(path.join(place, checksum), maxBytes) : null),
     keep: async (checksum, bytes) => CHECKSUM.test(checksum) && keepIn(place, checksum, bytes),
+    drop(checksum) {
+      if (CHECKSUM.test(checksum)) remove(path.join(place, checksum));
+    },
     keepOnly(checksums) {
       for (const file of namesIn(place)) if (isOurs(file) && !checksums.has(file)) remove(path.join(place, file));
     },

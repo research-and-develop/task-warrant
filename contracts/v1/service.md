@@ -218,6 +218,7 @@ What the file looks like: [backup](backup.md).
   A secret that was taken away stays in older copies until they go.
 - **A folder that can't be reached takes nothing back.** The change counts, stderr says that there is no backup of it, and the exit code stays. The next unlock tries again. Copying is the last thing that a command does: when the folder
   hangs, everything else is done already, and it says so after three seconds.
+- **Nothing newer is written over.** When the folder of TaskWarrant was set back to an older state, or exists twice, the copies there have the same or higher numbers with something else in them. Then nothing is written, and it says so. `backup on <folder> --new-key` begins a new one beside them.
 - **Before anything is restored,** it says when and where the copy was made, which servers come back, what would change on those that are here, and what would be **lost**, all by name only. If anything here would change or go, `yes` has to be typed.
 - **A restore locks first,** so no job goes on with what was before. Then everything is replaced at once. Trusted scripts, agents, the sign-in and the audit log stay as they are here.
 - **Without a backup here,** it goes on in the folder of the restored copy, with the same key.

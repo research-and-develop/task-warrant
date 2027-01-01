@@ -111,8 +111,6 @@ it('brings everything back at once, after a lock, and goes on with the same key'
   assert.deepEqual([runner.last.signal.aborted, vault.isOpen, environment.operator.view().session.state], [true, false, 'locked']);
   assert.deepEqual([copyOf(done).folder, readCopyName(copyOf(done).name)?.number, inside(here, copyOf(done), key).servers.map(({ name }) => name)], ['/media/new', 1, ['web-01']]);
   assert.notEqual(readCopyName(copyOf(done).name)?.id, readCopyName(copy.name)?.id, 'so two computers never remove the copies of each other');
-  at.closed();
-  assert.equal(inbox.files.size, 0);
   await unlocks();
   assert.equal(vault.secretOf('web-01', 'DB_PASSWORD'), SECRET);
   assert.ok(entries.some((entry) => entry.type === 'backup-changed' && entry.what === 'restored'));
@@ -138,6 +136,46 @@ it('comes back over a vault that is damaged, and keeps a backup that is on here'
   assert.deepEqual([second.status === 'copy' && [second.is_damaged, second.loses], copyOf(anew).folder], [[true, []], '/elsewhere']);
   await unlocks();
   assert.deepEqual(vault.servers.map(({ name }) => name), ['web-01']);
+});
+
+it('a slow copy brings back nothing that was removed meanwhile', async () => {
+  const all = await setUp();
+  const { does, signsIn, outbox, unlocks, vault } = all;
+  await switchOn(all);
+  for (const name of ['web-01', 'web-02']) await does(add(name));
+  await unlocks();
+  const at = await signsIn();
+  const waits = Promise.withResolvers<undefined>();
+  const keep = outbox.keep.bind(outbox);
+  outbox.keep = async (...args) => { outbox.keep = keep; await waits.promise; return keep(...args); };
+  const slow = at.server(secret(SECRET, 'web-02'));
+  while (vault.secretOf('web-02', 'DB_PASSWORD') === null) await new Promise((done) => { setImmediate(done); });
+  const later = copyOf(await does({ do: 'remove', name: 'web-02' }));
+  waits.resolve(undefined);
+  await slow;
+  assert.deepEqual([vault.servers.map(({ name }) => name), vault.secretOf('web-02', 'DB_PASSWORD'), vault.copy, [...outbox.files.keys()]], [['web-01'], null, later, [later.ready]]);
+});
+
+it('a lock forgets a key that was shown and a backup that was opened', async () => {
+  const all = await setUp();
+  const { key, copy } = await switchOn(all);
+  const at = await all.signsIn();
+  all.inbox.files.set('a'.repeat(64), all.outbox.files.get(copy.ready) ?? assert.fail());
+  assert.equal((await at.backup({ do: 'look', file: 'a'.repeat(64), key })).status, 'copy');
+  all.signIn.interrupt();
+  assert.notEqual((await at.backup({ do: 'restore', folder: FOLDER })).status, 'done');
+});
+
+it('one read that fails switches no backup off', async () => {
+  const all = await setUp();
+  await switchOn(all);
+  const at = await all.signsIn();
+  const read = all.vaultStore.read.bind(all.vaultStore);
+  let reads = 0;
+  all.vaultStore.read = (checksum) => (++reads === 2 ? null : read(checksum));
+  assert.deepEqual(await at.server(add('web-01')), { status: 'vault_damaged' });
+  all.vaultStore.read = read;
+  copyOf(await all.asks({ do: 'state' }));
 });
 
 it('what can not be written down or kept changes nothing', async () => {

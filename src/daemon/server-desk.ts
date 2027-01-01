@@ -68,7 +68,7 @@ export class ServerDesk {
       case 'try':
         return server === undefined ? UNKNOWN : this.#try(server, content);
       case 'add':
-        return this.#keep(withServer(content, asked.name, asked.login), { what: 'added', servers: [asked.name], secret: null });
+        return this.#keep(withServer(content, asked.name, asked.login), { what: 'added', servers: [asked.name], secret: null }, asked.anew);
       case 'change':
         return this.#keep(withLogin(content, asked.name, asked.login), { what: 'changed', servers: [asked.name], secret: null });
       case 'remove': {
@@ -88,13 +88,14 @@ export class ServerDesk {
     }
   }
 
-  async #keep(next: VaultContent | 'exists' | 'unknown' | 'too_many' | 'bad_secret', change: Change): Promise<Answer> {
+  async #keep(next: VaultContent | 'exists' | 'unknown' | 'too_many' | 'bad_secret', change: Change, isAnew = false): Promise<Answer> {
     if (typeof next === 'string') return { status: next };
     const { keeper } = this.#parts;
     const mark = keeper.markFor(this.#grant);
     if (mark === undefined) return OVER;
-    // A damaged one gets here only when somebody begins another, which has a key of its own and no backup.
     const before = keeper.read(mark);
+    // Only who begins another gets past a damaged one. That has a key of its own and no backup.
+    if (typeof before === 'string' && !(isAnew && before === 'vault_damaged')) return { status: before };
     const [backup, from] = typeof before === 'string' ? [null, null] : [before.backup, mark];
     const kept = await keeper.keep(this.#grant, { servers: next, backup }, from, { type: 'servers-changed', ...change });
     if (kept.status !== 'done') return kept;

@@ -5,6 +5,7 @@ import { it } from 'node:test';
 import { systemClock } from '../../../src/cli/clock.ts';
 import type { OperatorDesk } from '../../../src/core/operator/desk.ts';
 import { MAX_SECRETS, MAX_SERVERS } from '../../../src/core/servers/server.ts';
+import { shownEnds } from '../../../src/daemon/offer.ts';
 import { pageOf } from '../../../src/daemon/operator.ts';
 import { createEnvironment, EVERYTHING } from '../../../src/environment/index.ts';
 import { askServers, Quota, serveOperator } from '../../../src/link/index.ts';
@@ -26,6 +27,9 @@ it('are kept, listed whole, and offered to an agent', async () => {
   const opened = openVault(sealed.bytes, sealed.mark);
   assert.ok(opened !== null && opened !== 'newer', 'it can not be read');
   vault.open(opened, null);
+
+  const { ending, more_ending: more } = shownEnds(vault.servers, '2027-06-29');
+  assert.deepEqual([ending.length + more, ending[0]?.servers.length, ending[0]?.more_servers], [MAX_SECRETS, 20, MAX_SERVERS - 20]);
 
   const quota = new Quota({ pace: { burst: 99, perSecond: 9 }, callsInProgress: 9 }, () => 0);
   const servers = (after: string | null) => pageOf(vault.servers, after);

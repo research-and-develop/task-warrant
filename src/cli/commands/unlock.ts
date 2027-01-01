@@ -129,7 +129,7 @@ function serversIn(given: string | undefined): readonly string[] | null {
 
 function endingTexts({ ending, more_ending: more }: Offer): readonly string[] {
   const today = dayOf(Date.now());
-  return [...ending.map(({ secret, ends, servers }) => `${secret} ${endText(ends, today)}, on ${servers.join(', ')}`), ...(more > 0 ? [`and ${more} more`] : [])];
+  return [...ending.map(({ secret, ends, servers, more_servers: others }) => `${secret} ${endText(ends, today)}, on ${servers.join(', ')}${others > 0 ? ` and ${others} more: twarrant servers` : ''}`), ...(more > 0 ? [`and ${more} more`] : [])];
 }
 
 const questionOf = ({ agents }: Offer): string =>

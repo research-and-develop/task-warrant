@@ -29,7 +29,7 @@ const change: Schema<ServerChange> = object({ name: text(100), login: flag, key:
 type With<S extends BackupAnswer['status']> = Extract<BackupAnswer, { readonly status: S }>;
 const looked: Schema<With<'copy'>> = object({
   status: literal('copy'), number: integer({ min: 1, max: MAX_COPIES }), made: text(40), computer: text(40), is_damaged: flag, has_backup: flag,
-  brings: names, loses: names, changes: list(change, { maxItems: 100 }), more_changes: count, same: count,
+  brings: names, loses: names, changes: list(change, { maxItems: 100 }), more_changes: count, more_losing: count, same: count,
 });
 const [state, shown, done]: [Schema<With<'state'>>, Schema<With<'key'>>, Schema<With<'done'>>] = [
   object({ status: literal('state'), copy: orNull(copy) }), object({ status: literal('key'), key: text(100) }), object({ status: literal('done'), copy: orNull(copy) }),

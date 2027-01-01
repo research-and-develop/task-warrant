@@ -109,30 +109,30 @@ Type yes to lock and replace everything, Ctrl+C leaves it:
 
 ## Tasks
 
-- [ ] **1. Version 2 of the vault, and the file of a backup**
+- [x] **1. Version 2 of the vault, and the file of a backup**
   - Files: `src/vault/{content,sealed,backup}.ts`, `contracts/v1/backup.md`, `tests/fixtures/v1/backup.json`
   - Do: `secrets` with a value and an end (`never`, a date, or not said), `backup` with key, folder, id and number; the recovery key as text, with a check that finds a typing mistake
   - Proof: a vault of version 1 opens and stays version 1 until it needs 2; each bit changed is refused; another key, damage and a later version are told apart; the file opens with the fixture's key and nothing but `node:crypto`
-- [ ] **2. The outbox, and carrying it on**
+- [x] **2. The outbox, and carrying it on**
   - Files: `src/daemon/server-desk.ts`, `src/daemon/backup-desk.ts`, `src/local/{outbox,backup-folder}.ts`
   - Do: one copy after each change; write, read back, and then remove what is more than ten (decision 5)
   - Proof: a crash at each step, a folder that is gone, full, read-only or hangs; a clock that was set back; files of others, of another vault and the double names of a cloud stay; a lock and a sign-in take no longer while the folder hangs
-- [ ] **3. `twarrant backup`**
+- [x] **3. `twarrant backup`**
   - Files: `src/cli/commands/backup.ts`, `src/core/operator/desk.ts`, `src/link/desk-words.ts`, log and notices
   - Proof: with the real terminal; the key never shows up in the log, a file or the scrollback; nothing is switched on until the key was pasted back
-- [ ] **4. `twarrant restore`**
+- [x] **4. `twarrant restore`**
   - Files: `src/cli/commands/restore.ts`, `src/vault/differences.ts`, `src/daemon/backup-desk.ts`
   - Proof: on an empty folder with a new password, on a damaged vault, and over one that is in use, where jobs end first; the restored vault logs in to a server in a container; from Windows to Linux and back; 200 servers
-- [ ] **5. End dates**
+- [x] **5. End dates**
   - Files: `src/core/servers/ends.ts`, `src/cli/commands/secrets.ts`, `servers`, `src/vault/changes.ts`
   - Proof: dates that don't exist, in the past, `90d` over the end of a month; all servers or none; a secret of before says `no end given`
-- [ ] **6. Warnings before the end**
+- [x] **6. Warnings before the end**
   - Files: `src/daemon/offer.ts`, `src/cli/commands/unlock.ts`, `src/service/` for the day that begins, log, notices
   - Do: at every unlock from 14 days before, in short form for many servers. In a session that stays open also in the log and as a notice, at 14 days, 3 days and on the day
   - Proof: a session of months, a computer that slept over the day, a clock that jumps; each is told once
-- [ ] **7. An independent review** that tries things: to lose the vault, to restore something false, to get at the key, to make us delete something else
+- [x] **7. An independent review** that tries things: to lose the vault, to restore something false, to get at the key, to make us delete something else
 - [ ] **8. The owner's own trial:** `backup on` with OneDrive, `backup check`, and a restore into a second folder beside the real one
-- [ ] **Docs:** contracts, design, threat model, README, with the way back after a forgotten password
+- [x] **Docs:** contracts, design, threat model, README, with the way back after a forgotten password
 - [ ] **Roadmap review.** With it phase 4 and the MVP are complete, so an audit of the phase comes next, as after phases 2 and 3
 
 ## Not in this plan
@@ -144,6 +144,16 @@ Type yes to lock and replace everything, Ctrl+C leaves it:
 - Reminders while it is locked: nobody can read the dates then, and nothing uses the secrets
 
 ## Changes while building
+
+- **The recovery key stands on one line,** not on two: whoever copies it gets all of it. It has 56 characters, so it fits into every window.
+- **Files outside of our folder** are read and written only by `src/local/other-folder.ts`, and only commands use it.
+- **After a third wrong password** the command names the way back. The whole folder is renamed, and no single file deleted, so a step that went wrong can be undone.
+- **The independent review** found no way to the key, to a secret, past a sign-in or to a lost vault. What it found is fixed, each with a test: a renamed old copy counted as the newest; an unlock named
+  20 servers with an ending secret and not how many more; a folder of the service that was set back wrote over newer copies, so each copy now has a mark of its state; a damaged copy counted as there; a link in the
+  operator's folder was written through; a slow copy could bring a removed server back into the open vault; a clock that was wrong once silenced the warnings; one failed read of the vault switched the backup off; a later content read as damaged; a lock left an opened backup in memory.
+- **Left as it is:** a TaskWarrant from before this plan calls a vault of version 2 damaged. Nobody else has one.
+- **Proved on the way:** Ctrl+C ends a command at once whose folder hangs (a dead network folder, in a real terminal). A server whose vault came from a backup lets us in with the same key. A copy
+  that was made on Windows comes back on Linux, where the contract's test opens it.
 
 ## Review notes
 

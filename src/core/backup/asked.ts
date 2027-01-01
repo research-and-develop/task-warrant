@@ -39,6 +39,8 @@ export interface Differences {
   readonly changes: readonly ServerChange[];
   /** So many more that are not named. */
   readonly more_changes: number;
+  /** Of those, the ones that would lose a secret. */
+  readonly more_losing: number;
   readonly same: number;
 }
 
