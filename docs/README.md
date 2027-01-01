@@ -9,6 +9,7 @@ Work in progress comes first. How documents are named and labelled is in the
 
 | Status | Title | Topics | Updated |
 | --- | --- | --- | --- |
+| active | [Many servers](plans/202701/plan-20270101-many-servers.md) | jobs, servers, mcp, operator, scripts | 2027-01-01 |
 | complete | [Agents run scripts](plans/202612/plan-20261231-agents-run-scripts.md) | scripts, agents, warrants, mcp, security | 2026-12-31 |
 | complete | [The first real server](plans/202612/plan-20261231-first-real-server.md) | servers, vault, secrets, ssh, security | 2026-12-31 |
 | complete | [Run a script](plans/202612/plan-20261231-run-a-script.md) | scripts, running, secrets, security | 2026-12-31 |
