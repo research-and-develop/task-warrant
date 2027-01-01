@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Study and secure a server
-status: active
+status: complete
 created: 2026-12-31
 updated: 2027-01-01
 scope: [scripts, servers, security, guide]
@@ -100,7 +100,7 @@ agent     runs study-server and check-server, writes servers/web-01.md
   versions of databases. **No environment, no command line, no label, no line of a cron job and no content of a configuration file,** because passwords stand there. If it can't see something without `sudo`, it says so.
 - **`check-server` asks the programs what counts, not the files:** `sshd -T` for each user that can log in, `ss` or `netstat` for the ports, `apt`, `apk` or `dnf` for the updates. What it couldn't find out is `NOT SEEN`, never `OK`.
 - **`secure-logins`, step by step:**
-  1. Look: does it know the system, does somebody else have a key, is there a way to log in that it doesn't understand, such as `AuthenticationMethods` or `AuthorizedKeysCommand`? Then it changes nothing and says why.
+  1. Look: does it know the system, does somebody else have a key, is there a way to log in that it doesn't understand, such as `AuthenticationMethods` or a `Match` on an address? Then it changes nothing and says why.
   2. Take a lock on the server, so that two of them never run at once, also when the server was added twice.
   3. Write `00-taskwarrant.conf` and keep what stood there before. `sshd -t` must accept it, and `sshd -T` must show the effect for every user that can log in.
   4. Reload. The login that is open stays open and waits, at most 60 seconds.
@@ -126,32 +126,32 @@ What an attacker controls: the arguments of an agent, and everything a server th
 
 ## Tasks
 
-- [ ] **1. `secure-logins`,** first, because it can do the most harm
+- [x] **1. `secure-logins`,** first, because it can do the most harm
   - Files: new `library/secure-logins/`, `.gitignore`, `.gitattributes`
   - Proof: the trials above with the finished script, from Windows and Linux, on Debian 12 and 13, Ubuntu 22.04 and 24.04, Alpine, Fedora, Rocky 9 and Alma 10; the reload with systemd and with OpenRC; undo; a second run; an own file there before; no key of anybody else; `Match`, cloud-init and no `Include` line
-- [ ] **2. `npm run library`:** starts containers that are thrown away, and runs the scripts through a real `twarrantd` against them. By hand, because it needs Docker and the network
+- [x] **2. `npm run library`:** starts containers that are thrown away, and runs the scripts through a real `twarrantd` against them. By hand, because it needs Docker and the network
   - Files: new `scripts/library.ts`, `docs/development.md`
-- [ ] **3. `servers add` for these systems**
+- [x] **3. `servers add` for these systems**
   - Files: `src/cli/server-login.ts`, `src/cli/server-look.ts`, `contracts/v1/service.md`
   - Do: the block also for Alpine; for a server without the hybrid exchange say both reasons, too old or switched off, with the command for the second
   - Proof: the block twice on each system, then a login and `sudo -n`; Rocky 9 before and after the command
-- [ ] **4. `study-server`**
+- [x] **4. `study-server`**
   - Files: new `library/study-server/`
   - Proof: planted passwords in containers, cron, nginx, services and compose files never show up; a large server stays below 20 KiB; without `sudo`
-- [ ] **5. `check-server`**
+- [x] **5. `check-server`**
   - Files: new `library/check-server/`
   - Proof: for each point a server where it is `OK`, one where it is a `PROBLEM`, and one where it can't be seen
-- [ ] **6. `automatic-updates`**
+- [x] **6. `automatic-updates`**
   - Files: new `library/automatic-updates/`
   - Proof: on and undone on each system; a package manager that is busy; what the server had set before
-- [ ] **7. `twarrant help servers`:** how an agent gets to know a server, what belongs into the overview and what never does, in which order to repair, and when to ask you
+- [x] **7. `twarrant help servers`:** how an agent gets to know a server, what belongs into the overview and what never does, in which order to repair, and when to ask you
   - Files: new `src/cli/guide-servers.ts`, `src/cli/main.ts`, `contracts/v1/cli.md`. The page about scripts gets the way of a change that takes itself back
-- [ ] **8. In `npm test`:** all in `library/` are right for `twarrant scripts`, their parts for the server run against programs that only pretend, and the package contains them
+- [x] **8. In `npm test`:** all in `library/` are right for `twarrant scripts`, their parts for the server run against programs that only pretend, and the package contains them
   - Files: `tests/integration/`, `tests/guards/`, `package.json`, `scripts/smoke.ts`
-- [ ] **9. Real clients** with your quota: Claude Code and Codex get "get to know this server and secure it", against a container
-- [ ] **10. Your first server.** Handed over: you begin with `study-server` and `check-server`. I see neither the address nor the output, unless you show me
-- [ ] **Docs:** design, threat model, README, `AGENTS.md`
-- [ ] **Roadmap review**
+- [x] **9. Real clients** with your quota: Claude Code and Codex get "get to know this server and secure it", against a container
+- [x] **10. Your first server.** Handed over: you begin with `study-server` and `check-server`. I see neither the address nor the output, unless you show me
+- [x] **Docs:** design, threat model, README, `AGENTS.md`
+- [x] **Roadmap review**
 
 ## Not in this plan
 
@@ -166,6 +166,27 @@ What an attacker controls: the arguments of an agent, and everything a server th
 
 ## Changes while building
 
+All on 2027-01-01:
+
+- **Scripts share parts,** so they lie flat in `library/`, and what runs on a server in `library/server/`: who can log in (`people.sh`), open ports (`ports.sh`), whether updates are on (`updates.sh`).
+- **`npm run library` uses the runner of the service,** not a whole `twarrantd`. The check with real clients uses one.
+- **A reload also loads what somebody else changed and never loaded.** So `secure-logins` first looks whether the settings on the disk let TaskWarrant in.
+- **The second login could be answered by the old settings,** so it also asks without a key what the server takes.
+- **Alpine:** `netstat` shows a piece of the command line, so names come from `/proc/<pid>/comm`. Its `timeout` leaves a helper for a second, which would have held the lock.
+- **`AuthorizedKeysCommand` is no reason to refuse,** other than planned. Some providers set it in all their images, and keys in files go on working beside it.
+- **An independent review found twelve faults,** most of them by trying, in situations that no case had. All are fixed, each with a case that fails without the fix. The worst:
+  - Somebody with one command of `sudo`, or a key that gives no shell, counted as a person who could repair the server. Now it takes all rights that they can really use.
+  - Passwords for a certain address were missed in `Keyword=value`, and in files that are included twice over or inside a `Match`.
+  - `undo` emptied `sshd_config` when somebody had changed our end line. Now it changes nothing then.
+  - `check-server` took a check that failed for `OK`, and one rule against one address for a firewall.
+  - `automatic-updates` took settings that nothing starts for done, and `undo` didn't bring back timers as they were.
+- **A second review, only of `secure-logins`, found six more,** all by trying: a full `/run` could empty `sshd_config`; the last rule of `sudo` and `doas` decides; a broken key, one that sshd refuses,
+  one that counts from a single place, and our own key under another name counted as a way in. All are fixed, with cases.
+- **Real clients, on 2027-01-01:** Claude Code 2.1.358 and Codex 0.180.0 were told to get to know a server and to secure it. Each ran the four scripts in the right order, checked again, wrote an overview without a
+  secret, and named what was left. Claude Code found that Docker had opened a port that `check-server` didn't see, so Docker is asked now too.
+
+**Not tried:** a real server, the rules of SELinux, and a server with real Docker: a program that pretends stands for it, and what it is asked was compared with a real one. That an old encryption is a `PROBLEM` can't be tested through a normal login.
+
 ## Review notes
 
 - **Round 1, all angles:** a timer on the server that takes a change back would break the rule that nothing goes on after a script, and could be left behind. Waiting for a word needs none. The second login
@@ -176,4 +197,5 @@ What an attacker controls: the arguments of an agent, and everything a server th
 - **Round 4:** nothing new.
 - **Round 5, after the owner's wish for more systems:** tried instead of assumed. The block fails on Alpine, and our words about Rocky 9 are wrong, hence task 3. Parts for the server can't use Bash or `ss`.
 - **Round 6:** nothing new.
+- **Round 7, over the finished scripts:** two independent reviews, see [above](#changes-while-building). Both found faults that the trials had not.
 - **Verdict:** ready
