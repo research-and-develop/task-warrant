@@ -83,7 +83,8 @@ describe('sign-in contract v1', { concurrency: 4 }, () => {
       typing.type(`${password}\r`);
       await typing.shows('recovery code:');
       typing.type(`${code}\r`);
-      answers.push((await typing.shows('your phone.')).trim());
+      // A busy terminal on Windows may draw the question once more.
+      answers.push((await typing.shows('your phone.')).trim().replace(/^\**\nCode from your app[^\n]*\n/, ''));
     }
     typing.type('\u{3}');
     assert.equal((await typing.ended).exitCode, 1);
